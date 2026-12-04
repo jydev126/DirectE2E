@@ -77,7 +77,7 @@ class VisualInputsAndGT(object):
         imgs = imgs[0, :]
         for i in range(6):
             # tmp = bbv.draw_rectangle(imgs[i].permute(1, 2, 0).cpu().numpy(), results['gt_bboxes_2d'][i][0], bbox_color=[255, 0,0])
-            tmp = bbv.draw_multiple_rectangles(imgs[i].permute(1, 2, 0).cpu().numpy(), results['gt_bboxes_2d'][i].numpy().astype(np.int), bbox_color=[255, 0,0])
+            tmp = bbv.draw_multiple_rectangles(imgs[i].permute(1, 2, 0).cpu().numpy(), results['gt_bboxes_2d'][i].numpy().astype(np.int64), bbox_color=[255, 0,0])
             mmcv.imwrite(tmp[:,:,::-1], f'tmp_{i}.png')
         for i in range(6):
             # print(results['bbox3d_fields'])
@@ -1452,14 +1452,14 @@ class ObjectRangeFilter(object):
         # using mask to index gt_labels_3d will cause bug when
         # len(gt_labels_3d) == 1, where mask=1 will be interpreted
         # as gt_labels_3d[1] and cause out of index error
-        gt_labels_3d = gt_labels_3d[mask.numpy().astype(np.bool)]
+        gt_labels_3d = gt_labels_3d[mask.numpy().astype(np.bool_)]
 
         if 'instance_inds' in input_dict.keys():
-            input_dict['instance_inds'] = input_dict['instance_inds'][mask.numpy().astype(np.bool)]
+            input_dict['instance_inds'] = input_dict['instance_inds'][mask.numpy().astype(np.bool_)]
         
         if 'gt_agent_fut_traj' in input_dict.keys():
-            input_dict['gt_agent_fut_traj'] = input_dict['gt_agent_fut_traj'][mask.numpy().astype(np.bool)]
-            input_dict['gt_agent_fut_traj_mask'] = input_dict['gt_agent_fut_traj_mask'][mask.numpy().astype(np.bool)]
+            input_dict['gt_agent_fut_traj'] = input_dict['gt_agent_fut_traj'][mask.numpy().astype(np.bool_)]
+            input_dict['gt_agent_fut_traj_mask'] = input_dict['gt_agent_fut_traj_mask'][mask.numpy().astype(np.bool_)]
         # limit rad to [-pi, pi]
         gt_bboxes_3d.limit_yaw(offset=0.5, period=2 * np.pi)
         input_dict['gt_bboxes_3d'] = gt_bboxes_3d

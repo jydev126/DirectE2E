@@ -107,7 +107,7 @@ class PlanningMetric():
             rot_cos = torch.cos(rotate_angle)
             rot_mat = torch.Tensor([[rot_cos, -rot_sin], [rot_sin, rot_cos]])
             tmp = rc_ori @ rot_mat.cpu().numpy() -  (self.bx.cpu().numpy() / self.dx.cpu().numpy())
-            tmp = tmp.round().astype(np.int)
+            tmp = tmp.round().astype(np.int64)
             rc_yaw.append(tmp)
            
         rc_yaw = np.stack(rc_yaw)

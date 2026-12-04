@@ -321,7 +321,19 @@ def train_detector(model,
         cfg.resume_from = resume_from
 
     if cfg.resume_from:
-        runner.resume(cfg.resume_from)
+        runner.resume(cfg.resume_from, map_location='cpu')
+        if runner_type == 'IterBasedRunner' and cfg.get('resume_sampler_progress', False):
+            # Reconstruct the deterministic group sampler at the completed
+            # optimizer-step boundary without decoding skipped samples.
+            for loader in data_loaders:
+                sampler_iter = iter(loader.batch_sampler)
+                for _ in range(runner.iter):
+                    next(sampler_iter)
+            logger.info('Restored infinite scene sampler after %d completed batches.', runner.iter)
+            core_model = runner.model.module
+            if hasattr(core_model, 'do_history'):
+                core_model.do_history = True
+                logger.info('Online history state starts fresh after resume (not checkpointed).')
     elif cfg.load_from:
         runner.load_checkpoint(cfg.load_from)
     runner.run(data_loaders, cfg.workflow)

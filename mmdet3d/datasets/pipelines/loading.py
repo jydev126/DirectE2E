@@ -244,6 +244,9 @@ class LoadGTMotion(object):
         agent_fut_traj = torch.cat([agent_fut_traj, torch.ones_like(agent_fut_traj[..., 0:2])], dim=-1)
         if len(agent_fut_traj)>0:
             agent_fut_traj = (results['ego_pose_inv'] @ agent_fut_traj.unsqueeze(-1)).squeeze(-1)[..., :2] * agent_fut_traj_mask
+        else:
+            # Preserve the empty [0, T, 2] trajectory shape for filter_empty_gt=False.
+            agent_fut_traj = agent_fut_traj[..., :2]
             
         if self.with_ego_as_agent:
             gt_ego_fut_trajs = torch.cumsum(to_tensor(results['curr']['gt_ego_fut_trajs']), dim=0)[: 6]

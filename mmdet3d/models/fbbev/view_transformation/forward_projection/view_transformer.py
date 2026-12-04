@@ -146,8 +146,11 @@ class LSSViewTransformerFunction(BaseModule):
         combine = rots.matmul(torch.inverse(cam2imgs))
         points = combine.view(B, N, 1, 1, 1, 3, 3).matmul(points).squeeze(-1)
         points += trans.view(B, N, 1, 1, 1, 3)
-        points = bda.view(B, 1, 1, 1, 1, 3,
-                          3).matmul(points.unsqueeze(-1)).squeeze(-1)
+        # Explicit batch dimensions avoid the PPU singleton-broadcast matmul
+        # path, which corrupts batch-1 geometry. Same transform for every point.
+        point_shape = points.shape
+        points = torch.bmm(bda, points.reshape(B, -1, 3).transpose(1, 2))
+        points = points.transpose(1, 2).reshape(point_shape)
         return points
 
     def init_acceleration_v2(self, coor):

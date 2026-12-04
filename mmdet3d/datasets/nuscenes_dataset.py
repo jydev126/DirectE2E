@@ -179,9 +179,11 @@ class NuScenesDataset(Custom3DDataset):
                  point_cloud_range=[-51.2, -51.2, -5.0, 51.2, 51.2, 3.0],
                  map_eval_cfg=dict(),
                  load_fut_bbox_info=False,
+                 serialized_infos=False,
                 ):
         self.load_interval = load_interval
         self.use_valid_flag = use_valid_flag
+        self.serialized_infos = serialized_infos
 
         super().__init__(
             data_root=data_root,
@@ -262,6 +264,13 @@ class NuScenesDataset(Custom3DDataset):
         Returns:
             list[dict]: List of annotations sorted by timestamps.
         """
+        if self.serialized_infos:
+            from .indexed_infos import IndexedSerializedInfos
+            assert self.load_interval == 1
+            data_infos = IndexedSerializedInfos(self.ann_file)
+            self.metadata = dict(version=data_infos.version)
+            self.version = data_infos.version
+            return data_infos
         data = mmcv.load(ann_file, file_format='pkl')
 
         data_infos = data['infos'][::self.load_interval]
@@ -278,13 +287,16 @@ class NuScenesDataset(Custom3DDataset):
         Set each sequence to be a different group
         """
            
-        res = []
-        curr_sequence = 0
-        for idx in range(len(self.data_infos)):
-            if idx != 0 and len(self.data_infos[idx]['prev']) == 0:
-                # Not first frame and # of sweeps is 0 -> new sequence
-                curr_sequence += 1
-            res.append(curr_sequence)
+        if self.serialized_infos:
+            # Identical group numbering without decoding every annotation.
+            res = np.cumsum(self.data_infos.starts, dtype=np.int64) - 1
+        else:
+            res = []
+            curr_sequence = 0
+            for idx in range(len(self.data_infos)):
+                if idx != 0 and len(self.data_infos[idx]['prev']) == 0:
+                    curr_sequence += 1
+                res.append(curr_sequence)
         self.flag = np.array(res, dtype=np.int64)
         if self.sequences_split_num != 1:
             if self.sequences_split_num == 'all':
@@ -327,7 +339,7 @@ class NuScenesDataset(Custom3DDataset):
                     from lidar to different cameras.
                 - ann_info (dict): Annotation info.
         """
-        info = copy.deepcopy(self.data_infos[index])
+        info = self.data_infos[index] if self.serialized_infos else copy.deepcopy(self.data_infos[index])
         # standard protocol modified from SECOND.Pytorch
         input_dict = dict(
             index=index,
@@ -415,14 +427,15 @@ class NuScenesDataset(Custom3DDataset):
                 
 
                 if not input_dict['start_of_sequence']:
+                    prev_info = self.data_infos[index - 1]
                     input_dict['curr_to_prev_lidar_rt'] = torch.FloatTensor(nuscenes_get_rt_matrix(
-                        info, self.data_infos[index - 1],
+                        info, prev_info,
                         "lidar", "lidar"))
                     input_dict['prev_lidar_to_global_rt'] = torch.FloatTensor(nuscenes_get_rt_matrix(
-                        self.data_infos[index - 1], info,
+                        prev_info, info,
                         "lidar", "global")) # TODO: Note that global is same for all.
                     input_dict['curr_to_prev_ego_rt'] = torch.FloatTensor(nuscenes_get_rt_matrix(
-                       info, self.data_infos[index - 1],
+                       info, prev_info,
                         "ego", "ego"))
                 else:
                     input_dict['curr_to_prev_lidar_rt'] = torch.eye(4).float()

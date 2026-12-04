@@ -67,10 +67,11 @@ class MEGVIIEMAHook(Hook):
     Detection/BEVDepth/blob/main/callbacks/ema.py.
     """
 
-    def __init__(self, init_updates=0, decay=0.9990, resume=None, interval=-1):
+    def __init__(self, init_updates=0, decay=0.9990, resume=None, interval=-1, resume_updates=False):
         super().__init__()
         self.init_updates = init_updates
         self.resume = resume
+        self.resume_updates = resume_updates
         self.decay = decay
         self.interval = interval
 
@@ -89,7 +90,7 @@ class MEGVIIEMAHook(Hook):
         for bn_model, dist_group in zip(bn_model_list,
                                         bn_model_dist_group_list):
             bn_model.process_group = dist_group
-        runner.ema_model.updates = self.init_updates
+        runner.ema_model.updates = self.init_updates + (runner.iter if self.resume_updates else 0)
 
         if self.resume is not None:
             runner.logger.info(f'resume ema checkpoint from {self.resume}')
@@ -99,10 +100,11 @@ class MEGVIIEMAHook(Hook):
 
     def after_train_iter(self, runner):
         runner.ema_model.update(runner, runner.model.module)
-        curr_step = runner.iter
-        if self.interval>0:
-            if curr_step % self.interval==0 and curr_step>0:
-                self.save_checkpoint_iter(runner)
+        # after_train_iter runs at a zero-based runner.iter; the optimizer
+        # has completed iter+1. Align the EMA snapshot with regular checkpoint.
+        curr_step = runner.iter + 1
+        if self.interval > 0 and curr_step % self.interval == 0:
+            self.save_checkpoint_iter(runner, completed_iter=curr_step)
             
 
     def after_train_epoch(self, runner):
@@ -125,14 +127,17 @@ class MEGVIIEMAHook(Hook):
         runner.logger.info(f'Saving ema checkpoint at {save_path}')
     
     @master_only
-    def save_checkpoint_iter(self, runner):
+    def save_checkpoint_iter(self, runner, completed_iter=None):
+        completed_iter = runner.iter if completed_iter is None else completed_iter
         state_dict = runner.ema_model.ema.state_dict()
         ema_checkpoint = {
-            'iter': runner.iter,
+            'iter': completed_iter,
             'state_dict': state_dict,
             'updates': runner.ema_model.updates
         }
-        save_path = f'iter_{runner.iter}_ema.pth'
+        save_path = f'iter_{completed_iter}_ema.pth'
         save_path = os.path.join(runner.work_dir, save_path)
-        torch.save(ema_checkpoint, save_path)
+        temporary = save_path + '.tmp'
+        torch.save(ema_checkpoint, temporary)
+        os.replace(temporary, save_path)
         runner.logger.info(f'Saving ema checkpoint at {save_path}')

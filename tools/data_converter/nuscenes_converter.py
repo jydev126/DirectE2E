@@ -170,7 +170,11 @@ def _get_future_traj_info(nusc, sample, predict_steps=8, in_agent_frame=False):
     fut_traj_all = []
     fut_traj_valid_mask_all = []
     _, boxes, _ = nusc.get_sample_data(sd_rec['data']['LIDAR_TOP'], selected_anntokens=ann_tokens)
-    predict_helper = PredictHelper(nusc)
+    # Construct the nuScenes annotation lookup once, not once per keyframe.
+    predict_helper = getattr(nusc, '_directe2e_predict_helper', None)
+    if predict_helper is None:
+        predict_helper = PredictHelper(nusc)
+        nusc._directe2e_predict_helper = predict_helper
     for i, ann_token in enumerate(ann_tokens):
         box = boxes[i]
         instance_token = nusc.get('sample_annotation', ann_token)['instance_token']
@@ -213,6 +217,7 @@ def _get_can_bus_info(nusc, nusc_can_bus, sample):
         if pose['utime'] > sample_timestamp:
             break
         last_pose = pose
+    last_pose = last_pose.copy()  # do not mutate cached source CAN messages
     _ = last_pose.pop('utime')  # useless
     pos = last_pose.pop('pos')
     rotation = last_pose.pop('orientation')
@@ -233,6 +238,7 @@ def _fill_trainval_infos(nusc,
                          forecasting_length=13,
                          his_ts=2,
                          fut_ts=6,
+                         samples=None,
                          ):
     """Generate the train/val infos from the raw data.
 
@@ -255,7 +261,8 @@ def _fill_trainval_infos(nusc,
     for i, name in enumerate(nus_categories):
         cat2idx[name] = i
 
-    for sample in mmcv.track_iter_progress(nusc.sample):
+    # Optional complete-scene shard; keep original default iteration.
+    for sample in mmcv.track_iter_progress(nusc.sample if samples is None else samples):
         lidar_token = sample['data']['LIDAR_TOP']
         sd_rec = nusc.get('sample_data', sample['data']['LIDAR_TOP'])
         cs_record = nusc.get('calibrated_sensor',
@@ -617,7 +624,12 @@ def _fill_trainval_infos(nusc,
                 gt_2dlabels = []
                 depths = []
                 visibility = []
-                (height, width, _) = mmcv.imread(cam_info['data_path']).shape
+                # Image dimensions are recorded in the official sample_data table.
+                # Reading all 205k JPEGs only to determine dimensions is redundant.
+                mmcv.check_file_exist(cam_info['data_path'])
+                camera_sd = nusc.get('sample_data', cam_info['sample_data_token'])
+                height, width = camera_sd['height'], camera_sd['width']
+                assert height > 0 and width > 0
                 annos_cam = get_2d_boxes(nusc, cam_info['sample_data_token'], visibilities= ['', '1', '2', '3', '4'], mono3d=True)
                 for i, ann in enumerate(annos_cam):
                     if ann is None:

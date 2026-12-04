@@ -335,7 +335,11 @@ class BEVPlanner(CenterPoint):
         # transform to previous grid locations.
         rt_flow = (torch.inverse(feat2bev) @ self.history_forward_augs @ curr_to_prev_ego_rt
                    @ torch.inverse(forward_augs) @ feat2bev)
-        grid = rt_flow.view(n, 1, 1, 1, 4, 4) @ grid
+        # Avoid singleton-batch broadcast matmul on PPU (incorrect for large
+        # point sets). Explicit bmm preserves the same homogeneous transform.
+        grid_shape = grid.shape
+        grid = torch.bmm(rt_flow, grid.reshape(n, -1, 4).transpose(1, 2))
+        grid = grid.transpose(1, 2).reshape(grid_shape)
         
 
         # normalize and sample

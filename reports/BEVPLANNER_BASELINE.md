@@ -1,0 +1,288 @@
+# BEV-Planner nuScenes 基线实验
+
+更新：2026-12-04。训练 run：`bevplanner_ppu4_bs32_seed0_20261203_1908`。
+
+## 问题与当前结果
+
+本项目可用第 12 epoch 的 **final EMA** 作为 nuScenes 开环规划消融的主基线。
+对照模型为论文表 1 ID 10，无 ego-status 输入，使用四帧历史。官方配置启用
+自定义分布式验证钩子，钩子实际评测 EMA。选择这一权重遵循该入口的行为。
+论文表格未给出 ID 10 对应的权重哈希。[论文表 1](https://arxiv.org/html/2312.03031v2#S4.T1) ·
+[官方配置](https://github.com/NVlabs/BEV-Planner/blob/01c28d6db56a178ee3a65bf017fe7996360ef026/configs/bev_next/bev_planner.py#L10-L15) ·
+[官方验证钩子](https://github.com/NVlabs/BEV-Planner/blob/01c28d6db56a178ee3a65bf017fe7996360ef026/mmdet3d/models/fbbev/utils/eval_hook.py#L93-L99)
+
+| nuScenes val，三个预测时长的均值 | L2（m） | 车辆碰撞 CR（%） | 路缘碰撞 CCR（%） |
+|---|---:|---:|---:|
+| 论文表 1 ID 10 | 0.55 | 0.59 | 4.26 |
+| 本项目 final EMA，10,548 步 | **0.56784** | **0.61861** | **4.34330** |
+| EMA 减论文展示值 | +0.01784 m | +0.02861 个百分点 | +0.08330 个百分点 |
+| 同一步 final raw | 0.58273 | 0.60559 | 4.26516 |
+
+同一权重固定报告三项指标，后续改动可沿用同一 split、几何修复与评测入口比较。
+该结论支持本项目的实现和训练结果作为对照。当前只有一次独立训练，剩余差值的
+来源及跨训练波动尚未测定。
+
+旧推理代码的坐标变换错误使原 12 epoch raw 与 final EMA 验证全部无效。
+本地及用户明确授权的远端旧结果和曲线已删除；不能据其判断过拟合。
+有效训练日志和固定输入诊断对照不受影响。
+修复后的 final raw 于 2026-12-04 11:19:41 CST、final EMA于11:27:22 CST
+完成。二者均通过完整6019/5119校验，预测与汇总已取回本地；几何/分场景
+评分于11:31:59 CST全部完成，exit0，未新增OOM。修复后的12个raw epoch全量Val曲线已重建；final EMA单独列出。
+原因及控制实验见 [几何修复实验](BEVPLANNER_DIAGNOSIS.md)。
+
+## 配置与数据
+
+| 项目 | 实际配置 |
+|---|---|
+| 官方源码 | NVlabs BEV-Planner `01c28d6db56a178ee3a65bf017fe7996360ef026` |
+| 原训练代码 | `research/bevplanner-ppu`，`570e5014d6d26817d28e3df4744f6c66cee78c60` |
+| 恢复代码 | `d7b4701324c7265f4222d153e67b441096d89cc1`；indexed infos、sampler 恢复 |
+| 配置 | `configs/bev_next/bev_planner_ppu4.py`；恢复用 `bev_planner_ppu4_resume.py` |
+| 模型 | R50；71,367,359 参数；6 相机 256×704；128×128 BEV；4 帧历史；plan-only L1；无 ego status |
+| 数据 | nuScenes v1.0-trainval；700 train / 150 val scenes；28,130 / 6,019 帧 |
+| 有效未来 | train 23,930 / val 5,119 帧具有完整未来 3s；轨迹 6×0.5s |
+| 训练 | 4 PPU × batch8，global batch32；4 workers/rank；879 iter/epoch；12 epoch / 10,548 iter |
+| 优化 | AdamW，LR 1e-4，backbone 倍率 0.1，WD .01，warmup500，cosine min ratio .001，clip35，EMA、SyncBN |
+| 随机与精度 | seed0；FP32，保留官方 allow_tf32 设置 |
+| 运行栈 | Torch `2.9.0+ali.10.ppu2.1.0.cu130`；4×PPU-ZW810E；环境见 [env](../env/README.md) |
+
+R50 使用 [OpenMMLab nuImages 初始化](https://download.openmmlab.com/mmdetection3d/v0.1.0_models/nuimages_semseg/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth)，
+文件 308,515,644 bytes；318/318 backbone entries 严格匹配，官方
+`init_weights` 实际加载核验通过。这不是完整 planner checkpoint。
+2026-12-03 的公开渠道核查未找到原论文完整训练权重，因此采用自行训练。
+
+原生 infos 使用官方 converter/get_gt，保留原 split、标签、数据增强和损失。
+仅缓存重复 annotation/CAN 索引、按完整场景并行转换，并修复 NumPy 旧别名
+与空目标轨迹 shape。850 场景转换及 keyframe 路径检查通过；四个真实 train
+样本、val 动态目标/地图边界 GT 加载通过。共享原始数据只读。
+
+## 执行阶梯与停止条件
+
+先核查初始化权重、数据计数与真实 pipeline，再做单卡/四卡两步 smoke、
+首100步正式训练健康检查，然后完成原调度。非有限 loss/梯度、不可恢复数据
+错误、OOM 或持续设备失败时停止排障。工程 smoke 不用于论文指标比较。
+
+评测先校验 checkpoint、连续真实样本、原生 loss/metrics 与几何 scorer；
+几何修复后还须核对 batch1/训练 batch 与 CPU 的数值一致性。正式推理按完整
+scene 分给四个独立 rank，每卡 batch1、workers2，保持场景历史。
+只在 6,019 unique indices/tokens、150 scenes、5,119 完整未来帧及有限数值
+全部通过后汇总；任一 rank 失败或样本来源不匹配即停止。
+
+逐 epoch 比较采用全部12个 raw checkpoint，EMA 单独列出。Val loss 用原
+`NaivePlannerHead.loss` 对 eval prediction 计算，主值覆盖6,019帧，同时
+单列完整3s子集。原生 L2/CR/CCR 只计5,119完整未来帧；Train 为增强训练模式
+下的日志窗口均值，不能与 Val 视作完全相同的统计样本。
+
+## 修复后逐 epoch 验证
+
+每个raw checkpoint使用相同验证split和修复后的推理代码，均通过6019帧、150场景、5119个完整未来帧及有限数值检查；final EMA为独立点。训练loss为增强训练下的日志窗口均值，Val loss为eval预测的原生回归loss，统计样本和模式不同。
+
+| Epoch | Val loss 全部帧 | Val loss 完整未来 | L2 avg (m) | CR avg (%) | CCR avg (%) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.65444 | 0.71963 | 1.76240 | 1.01582 | 4.64283 |
+| 2 | 0.57216 | 0.62968 | 1.52094 | 0.89861 | 3.72469 |
+| 3 | 0.56297 | 0.61803 | 1.45036 | 0.97024 | 5.05958 |
+| 4 | 0.36034 | 0.40024 | 0.75351 | 0.83350 | 4.60376 |
+| 5 | 0.41411 | 0.45749 | 1.00143 | 0.99629 | 5.17679 |
+| 6 | 0.38637 | 0.42684 | 0.90302 | 0.78791 | 4.58423 |
+| 7 | 0.31869 | 0.35459 | 0.60152 | 0.67070 | 4.36283 |
+| 8 | 0.34029 | 0.37750 | 0.69015 | 0.67070 | 4.29771 |
+| 9 | 0.31384 | 0.34892 | 0.59133 | 0.65117 | 4.27167 |
+| 10 | 0.30728 | 0.34188 | 0.57431 | 0.66419 | 4.45399 |
+| 11 | 0.31457 | 0.34982 | 0.60277 | 0.65117 | 4.42795 |
+| 12 | 0.31033 | 0.34518 | 0.58273 | 0.60559 | 4.26516 |
+
+全部帧Val loss最低为epoch 10（0.30728）；各指标各自的最优epoch不一定相同。
+
+![修复后的训练与验证曲线](../figure/BEVPlanner_train_val.png)
+
+完整数据和代码/权重哈希见`eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/val_curve/`；逐帧预测和日志保留在服务器同名目录。
+
+源码现已提到项目根目录。表中训练/恢复提交仍指实际实验的历史代码；当前
+启动脚本改为显式配置/权重参数，恢复 counter 从 checkpoint 读取。上述历史
+实验没有因目录调整重跑，其 provenance 和有效数值保持原样。
+
+## 训练与恢复结果
+
+| 最小验证 | 两步 loss | 两步 grad norm | 峰值 PPU memory |
+|---|---|---|---|
+| 单卡 batch8 | 3.3161 / 3.2838 | 1.7818 / 1.6772 | 19,911 MiB |
+| 四卡 global batch32 | 2.6840 / 2.6728 | 1.5105 / 1.4933 | rank0 20,361 MiB |
+
+两项均保存 raw/EMA checkpoint 和 TensorBoard；四卡 smoke exit0。
+正式首100步 loss/grad 均有限，10-step窗口 loss 2.06743→1.18199，
+iter100 grad norm 2.83759，rank0峰值20,625 MiB；TensorBoard标量回读通过。
+
+2026-12-03 21:22 CST，iter7032保存时触发主机 cgroup 128 GiB OOM，
+rank0被杀；PPU显存约20,915 MiB，并非设备显存耗尽。最新可用
+`iter_6153.pth` 严格加载569 tensors、optimizer step6153；不存在有效iter7032。
+大对象 infos 的 worker copy-on-write 增长及保存峰值是工程解释，未观测到完整
+分进程峰值，不能精确归因到单一分配器。
+
+恢复采用只读 indexed mmap annotations（train blob 1,531,111,861 bytes），
+28,130唯一token、700场景、2,800 train groups核验通过；代表样本round-trip
+轨迹/mask和真实pipeline通过，四rank sampler精确跳过6153个已完成batch。
+保留四卡、每卡batch8、4 workers及原优化调度；训练中不额外持有val数据集。
+历史BEV及随机增强RNG未保存在旧checkpoint，不能宣称逐位恢复。
+EMA无匹配6153历史文件，从该raw权重重置，后续每879步与raw同步保存。
+
+恢复稳定窗口中位1.059s/iter，原窗口1.098s/iter；恢复后507步时
+RSS23.97 GiB、文件缓存32.90 GiB，未新增OOM。
+2026-12-04 00:31:09 CST训练exit0；final `iter_10548.pth`（818M）和
+`iter_10548_ema.pth`（273M）保存完成，末尾OOM kill计数仍为1。
+iter10540 loss0.3020、grad norm1.5127。
+
+训练曲线排除原分支iter6153之后回滚的窗口，拼接原10–6150与恢复6160–10540，
+共1,054个10-step日志窗口。epoch按窗口终点iter分组，均值不是逐样本精确归约。
+epoch1/12平均loss为0.62148/0.29615，下降52.35%。
+
+![有效训练曲线](../figure/BEVPlanner_train_loss.png)
+
+## 修复后完整验证
+
+final raw `iter_10548.pth`；seed0、相同test pipeline及权重，只等价修复两处
+广播matmul为显式bmm。6,019 unique frames / 5,119完整未来帧，四rank PASS。
+
+| 指标 | 1s | 2s | 3s | Avg |
+|---|---:|---:|---:|---:|
+| L2 (m) | 0.31140 | 0.54797 | 0.88881 | 0.58273 |
+| CR (%) | 0.13675 | 0.42977 | 1.25024 | 0.60559 |
+| CCR (%) | 0.84001 | 3.69213 | 8.26333 | 4.26516 |
+
+Val原生回归loss为0.310331（全部帧）/0.345181（完整3s子集）。
+Avg L2比论文高0.03273m（约5.95%），CR高0.01559个百分点，CCR高0.00516
+个百分点。各epoch比较见上表；最低loss不代表所有指标同时最优。
+
+final EMA `iter_10548_ema.pth`，相同完整split和校验：
+
+| 指标 | 1s | 2s | 3s | Avg |
+|---|---:|---:|---:|---:|
+| L2 (m) | 0.30155 | 0.53285 | 0.86913 | **0.56784** |
+| CR (%) | 0.13675 | 0.44931 | 1.26978 | **0.61861** |
+| CCR (%) | 0.87908 | 3.92655 | 8.22426 | **4.34330** |
+
+Val loss0.306327（全部6019帧）/0.340987（完整3s子集）。相对论文Avg
+L2高0.01784m（约3.24%），CR高0.02861个百分点，CCR高0.08330个百分点。
+与论文 1/2/3 s 的 0.30/0.52/0.83 m 比较，EMA 的累计 L2 分别高
+0.00155/0.01285/0.03913 m。这里的 3 s L2 是六个轨迹点的平均距离。
+
+### 独立复核与差异定位
+
+从 raw、EMA 各四份逐帧预测重算。两组的 6,019 个不重复 token、索引、GT、指令和
+mask 逐一相同，各有 150 个完整场景，每场景从首帧开始且在同一 rank 连续。
+两组都按六步 mask 筛出 5,119 帧，符合作者明确给出的分母。对这些帧用 CPU
+双精度从预测和 GT 坐标重新计算前 2/4/6 点的平均欧氏距离，相对逐帧原生 L2
+的最大绝对差为 raw 4.12e-7 m、EMA 4.23e-7 m。另按原生逐帧二值标记重新计数，
+EMA 在三个时长的车辆碰撞分别是 7/23/65 帧，路缘碰撞是 45/201/421 帧，
+汇总与结果文件一致。此次计数复核沿用原生碰撞判定，CCR 的栅格只含地图边界。
+[论文补充材料 B](https://openaccess.thecvf.com/content/CVPR2024/supplemental/Li_Is_Ego_Status_CVPR_2024_supplemental.pdf) ·
+[原生碰撞标签](../mmdet3d/datasets/pipelines/loading.py#L405)
+
+论文另按驾驶指令给出分组，可用来查看偏差出现的位置。[正文表 4、5](https://openaccess.thecvf.com/content/CVPR2024/papers/Li_Is_Ego_Status_All_You_Need_for_Open-Loop_End-to-End_Autonomous_CVPR_2024_paper.pdf#page=6)
+
+| 指令 | 本地有效帧 | 论文 L2 1/2/3 s（m） | 本地 EMA L2 1/2/3 s（m） | 论文 / 本地 EMA 平均 CR（%） |
+|---|---:|---|---|---|
+| 直行 | 4,437 | 0.27 / 0.47 / 0.78 | 0.28436 / 0.49763 / 0.81169 | 0.40 / 0.34558 |
+| 左右转合计 | 682 | 0.43 / 0.78 / 1.23 | 0.41338 / 0.76198 / 1.24280 | 2.25 / 2.39492 |
+
+EMA 在直行三个时长均略高，转弯在 1/2 s 略低、3 s 略高。论文表 4 的直行
+Avg 刊为 0.48 m，同一行三个展示值的算术平均约为 0.507 m，两者的差距超出
+两位小数的舍入范围。因此只按分时数值比对，不用该分组均值拆解总体差距。
+
+已实证的故障发生在旧版 PPU batch1 推理的两处几何变换。固定权重、输入和
+测试流程，只修运算实现，4 场景对照的平均 L2 从 3.59301 降至 0.63623 m。
+修复后的几何数值、全量 GT 及逐帧指标均有对应检查。[几何实验](BEVPLANNER_DIAGNOSIS.md)
+
+论文使用 8 张 V100 × 4，本地为 4 张 PPU × 8，二者总 batch 均为 32，训练均为
+12 epoch。本次从第 6,153 步恢复，EMA 从该步 raw
+重新初始化，历史 BEV 和增强 RNG 也未随 checkpoint 恢复。本项目没有作者
+完整权重或逐帧输出，也没有用本地相同权重、同一段连续输入在参考 NVIDIA 栈
+上重放。现有证据无法把剩余偏差定为设备误差或量化各项贡献。后续若需区分
+推理栈与训练的影响，可先用当前 EMA 在两端从场景首帧做固定权重对照，比较
+几何、BEV 特征及轨迹。训练波动需要独立训练对照。[论文 §4.1](https://arxiv.org/html/2312.03031v2#S4.SS1)
+
+
+## 论文参照（非本项目实测）
+
+[BEV-Planner paper Table 1](https://arxiv.org/html/2312.03031v2), no ego status
+BEV-Planner ID10 vs UniAD ID1 and two ego-status variants. Values cumulative
+and 3s-complete protocol (L2 in m, CR/CCR %), 1s / 2s / 3s / average:
+
+| Model | L2 | CR | CCR |
+|---|---|---|---|
+| BEV-Planner ID10 | 0.30 / 0.52 / 0.83 / 0.55 | 0.10 / 0.37 / 1.30 / 0.59 | 0.78 / 3.79 / 8.22 / 4.26 |
+| UniAD ID1 (no ego) | 0.59 / 1.01 / 1.48 / 1.03 | 0.16 / 0.51 / 1.64 / 0.77 | 0.35 / 1.46 / 3.99 / 1.93 |
+| UniAD ID2 (ego in BEV) | 0.35 / 0.63 / 0.99 / 0.66 | 0.16 / 0.43 / 1.27 / 0.62 | 0.21 / 1.32 / 3.63 / 1.72 |
+| UniAD ID3 (ego in BEV+planner) | 0.20 / 0.42 / 0.75 / 0.46 | 0.02 / 0.25 / 0.84 / 0.37 | 0.20 / 1.33 / 3.24 / 1.59 |
+
+Original UniAD CVPR 2023 endpoint metrics: L2 0.48/0.96/1.65/1.03;
+collision 0.05/0.17/0.71/0.31%. [UniAD official repo](https://github.com/OpenDriveLab/UniAD)
+also reports newer endpoint L2 0.29/0.89/1.53/0.90 and collision
+0.15/0.20/0.53/0.29%. Keep these reference columns separate: validity masks,
+endpoint vs cumulative and collision implementation matter. No published
+matching fine-grained scenario scores are assumed; no fabricated UniAD cells.
+
+## 几何评分协议与边界
+
+Official NAVSIM PDM score uses NAVSIM's data and PDM controller simulation at
+4s/10Hz. Current BEV-Planner predicts only 3s on nuScenes; there is no established
+NAVSIM conversion/evaluation here. UniAD repo NAVSIM R34 published PDMS 83.4,
+NC 97.8, DAC 91.9, TTC 92.9, Comfort 100, EP 78.8. [DriveArena](https://github.com/PJLab-ADG/DriveArena)
+publishes UniAD nuScenes open-loop PDMS 0.910 (NC .993, DAC .995, EP .914,
+TTC .947, C .848), also not the same evaluator. Do not claim either reference
+as directly comparable to this project diagnostic.
+
+Declared `nuScenes-PDMS3`: use 3s/10Hz natural cubic spline of 0.5s planner
+waypoints, oriented ego footprint (4.084×1.85 m, native reference offset),
+logged labeled valid actors interpolated by instance, map drivable-area union,
+any collision NC, full-footprint DAC, positive expert-route projected progress
+EP (short reference <=5m gets 1), constant-velocity 1s TTC, comfort C with
+NAVSIM-inspired acceleration/jerk/yaw thresholds. Per-token score
+`NC*DAC*(5*EP+5*TTC+2*C)/12`, aggregate per scenario; GT trajectory baseline
+also scored. This is an explicitly adapted open-loop proxy, **not official
+NAVSIM PDMS, DriveArena PDMS, or closed-loop simulation**. The evaluator writes code provenance and per-token
+components into each corrected output directory when scoring completes. Metric interpretation: no fault attribution,
+interpolated tracked valid boxes rather than simulator, GT progress denominator,
+not exact NAVSIM smoothing. See [NAVSIM v1.1 scorer](https://github.com/autonomousvision/navsim/blob/v1.1/navsim/planning/simulation/planner/pdm_planner/scoring/pdm_scorer.py).
+
+
+最终几何评分包含endpoint L2/碰撞、3s FDE90、PDMS3及分量、每场景、转向、
+速度、地点、路口、30m交通密度、heading change、描述中的雨夜等分组；只在
+有效样本上计分并记录分组数量，各维度可重叠。匹配公开基线不存在时留空。
+修复后raw/EMA各5119个有效样本、175个总计/场景/属性分组均已完成，
+本地已取回metrics.json及scenario_metrics.csv，原生指标与curve_summary
+一致。此处PDMS3按0–100显示，仅为上述独立诊断proxy：
+
+| 几何诊断 | raw | EMA | GT |
+|---|---:|---:|---:|
+| nuScenes-PDMS3 | 85.63964 | 85.93136 | 89.09781 |
+| NC | 97.55812 | 97.57765 | 99.19906 |
+| DAC | 91.01387 | 90.97480 | 98.45673 |
+| EP | 93.50550 | 94.65628 | 100.00000 |
+| TTC | 95.52647 | 95.35065 | 99.47255 |
+| C | 99.98046 | 100.00000 | 48.27115 |
+| 3s FDE90 (m) | 3.95204 | 3.87843 | — |
+
+GT comfort仅48.27%，说明此插值/阈值协议对原始日志轨迹敏感，尚未完成
+comfort proxy校准；不能把模型C接近100解读为驾驶优于人类，也不能将
+PDMS3与官方NAVSIM/DriveArena分数直接比较。这项限制不影响原生L2/CR/CCR。
+
+## 产物与复现入口
+
+服务器路径均相对 `/ada/yjy/DirectE2E`；本地仅保留已取回的证据。
+
+- 训练：`work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/`；
+  原始日志 `20261203_190828.log.json`、`20261203_231309.log.json`，
+  本地副本为 `original.log.json`、`resumed.log.json`；含checkpoint、TensorBoard、恢复内存日志。
+- [首100步记录](../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/first100.json)、
+  [逐epoch训练数据](../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/epoch_train.csv)、
+  [日志窗口](../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/train_windows.csv)。
+- 修复后评测：`eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/`；
+  远端含source.patch、代码/权重SHA256、rank日志和逐帧预测。
+  本地[raw汇总](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/curve_summary.json)、
+  [EMA汇总](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/curve_summary.json)、
+  [raw分组](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/scenario_metrics.csv)、
+  [EMA分组](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/scenario_metrics.csv)
+  与两份checkpoint各四rank逐帧预测、provenance及exit_status已保留。
+- 训练与恢复入口：`env/train_ppu4.sh`、`env/resume_bevplanner.sh`；
+  复评：`env/evaluation/reevaluate_geometry.py`；图件：`python env/evaluation/plot_train.py`。
