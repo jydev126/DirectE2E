@@ -1,6 +1,6 @@
 """Validate indexed train data and the deterministic sampler resume position."""
 import os, time, argparse, torch
-from runtime import load_config, resolve
+from runtime import configure_training_batch, load_config, resolve
 from pathlib import Path
 import numpy as np
 from mmcv import Config
@@ -12,9 +12,10 @@ os.chdir(root)
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--config',type=resolve,required=True)
 parser.add_argument('--checkpoint',type=resolve,required=True)
-parser.add_argument('--world-size',type=int,default=4)
+parser.add_argument('--world-size',type=int,required=True)
 args=parser.parse_args()
 cfg=load_config(args.config)
+configure_training_batch(cfg,args.world_size)
 checkpoint=torch.load(args.checkpoint,map_location='cpu',weights_only=False)
 step=checkpoint.get('meta',{}).get('iter',checkpoint.get('iter'))
 assert isinstance(step,int) and step>=0

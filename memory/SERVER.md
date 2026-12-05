@@ -1,6 +1,6 @@
 # 研究服务器
 
-最后更新：2026-12-04
+最后更新：2026-12-05
 
 ## 当前连接
 
@@ -11,9 +11,8 @@
   布局及单一Git仓库（`main`，基线`61d4298bc5f8379241ffa4438b202906894b0da5`）。
   直接在根目录`source env/ppu-env.sh`并使用`env/train.py`/评测CLI；不再进入
   `bevplanner/`。数据、权重、原venv与SDK保持原位。
-- 同步前源码、文档及旧运维日志备份：
-  `work_dirs/server_sync_20261204_200928/before/`；原研究Git在`.git/legacy/bevplanner.git`。
-  本地私密目录未上传；同步核验日志与manifest位于同一server_sync运行目录。
+- 服务器源码同步与迁移证据见[STATUS](STATUS.md)；历史研究Git保留在
+  `.git/legacy/bevplanner.git`。本地私密目录不上传。
 - 数据 PFS：`/dataset`；当前已核对 `/dataset/nuscenes` 有 samples、sweeps、
   v1.0-trainval、maps、can_bus。优先 keyframe 根仍存在；DirectE2E 使用
   完整根下的对应子目录链接（未审计所有 sweep 文件）。

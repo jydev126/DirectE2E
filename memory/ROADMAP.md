@@ -5,52 +5,29 @@
 1. 先复现 BEV-Planner（[NVlabs 官方代码](https://github.com/NVlabs/BEV-Planner)，
    [CVPR 2024 论文](https://openaccess.thecvf.com/content/CVPR2024/papers/Li_Is_Ego_Status_All_You_Need_for_Open-Loop_End-to-End_Autonomous_CVPR_2024_paper.pdf)），
    建立可运行、可追溯的 open-loop planning 基线。
-2. 基线成立后，优先进行下述 Ego State Query 条件化B-only训练，用户于2026-12-04
-   已授权接入并训练，暂不开展融合位置消融。
-3. ParaDrive 式并行的感知/预测/规划架构或更强的 backbone 留作后续候选，
+2. `bev_planner_ego_query.py`：用户于2026-12-04授权接入并训练，暂不开展
+   融合位置消融。已执行结果统一见[STATUS](STATUS.md)和[基线报告](../reports/BEVPLANNER_BASELINE.md)。
+3. ParaDrive式并行的感知/预测/规划架构或更强的backbone留作后续候选，
    具体方向由用户选择，不预先承诺模型收益。
 
-除下述已获授权的B-only训练外，其余路线仍为研究意图；运行事实见STATUS。
+## `bev_planner_ego_query.py`
 
-## BEV-Planner Ego State Query 条件化
+用户指定框架：保留Driving Command的 `MLN(3)`，新增单层 `nn.Linear(9,256)`，
+在Command条件化之后、场景Attention之前相加：
+`Q = MLN(Q_learned, command) + Linear(ego_state)`。
+关闭BEV状态注入与回归前状态拼接，回归层接收256维Planning Feature。
+状态输入沿用9维 `gt_ego_lcf_feat`，输出仍为 `[B,3,6,2]`。
 
-用户指定框架：保留 Driving Command 的 `MLN(3)`，新增单层
-`nn.Linear(9, 256)`，在 Command 条件化之后、场景 Attention 之前相加：
-`Q = MLN(Q_learned, command) + Linear(ego_state)`。B-only关闭BEV状态注入，
-回归层直接接收256维Planning Feature。状态输入沿用现有9维
-`gt_ego_lcf_feat`，轨迹仍为`[B, 3, 6, 2]`。
+配置直接继承 `bev_planner.py`，只覆盖顶层和head的状态选项。
+`naive_planner.py` 的 `ego_status_fusion='late'` 保留已有回归前拼接；
+`query` 使用线性映射相加。Linear默认初始化，不添加归一化、激活、门控
+或checkpoint迁移。Attention、memory、loss和评测沿用已有实现。
 
-实现集中在`mmdet3d/models/fbbev/planner_head/naive_planner.py`：增加
-`ego_status_fusion='late'`并保留`with_ego_status`。状态开启且选择query时构建
-Linear，以`.to(ego_query)`对齐输入后相加，再unsqueeze；late沿用265维回归
-输入，query保持`[B, 1, 256]`。Attention后的状态拼接限定为late。
-
-本次只运行B-only，新增小配置`configs/bev_next/bev_planner_ego_query.py`
-直接继承`bev_planner_ppu4_resume.py`，关闭顶层状态、开启head状态并选query。
-沿用4×8、4 workers/rank、12epoch/10,548iter、indexed infos以及既有优化器、
-LR、EMA、日志与保存设置。不会因基配置名带resume而恢复旧训练；实际run从
-nuImages视觉初始化开始，planner/optimizer/EMA新建，不指定resume/load权重。
-
-实现保持克制：Linear默认初始化，不增加状态归一化、激活、门控、额外
-LayerNorm、异常兜底、配置校验框架或checkpoint迁移机制。Attention/Map
-Attention、memory、loss及评测沿用现有实现。Planning Head比late净增256参数，
-比无状态head增加2,560；本次BEV状态模块关闭。
-
-本次问题是验证B-only架构能按既有协议健康训练并产出独立权重；暂不执行
-A-only或其他融合组合。固定9维状态、
-Command MLN、R50 nuImages初始化、数据/split、采样、全局batch32、12epoch、
-优化器/LR、seed0、FP32/TF32和EMA；训练末尾验证失败后按用户请求独立评测
-final EMA，不另开消融或逐epoch评测任务。
-
-执行阶梯为静态核对、服务器batch1/8的head数值与梯度检查、真实小样本单卡
-和四卡各两步smoke、正式B-only训练前100iter跟踪。验证产物在run的preflight
-目录，正式run留存experiment.json、解析配置、源码哈希、初始化权重哈希和
-日志。非有限loss/grad、状态路径或形状错误、数值/旧分支回归、数据异常、
-设备失败或OOM时停止推进并定位。100iter健康后结束训练主动跟踪；
-实际结果见STATUS。
-
-上述接入、数值检查、单/四卡smoke和12 epoch训练迭代已完成；内置末尾验证
-失败后独立入口已完成最终EMA全量评测，实际状态及结果见STATUS。
+授权实验固定R50 nuImages初始化、数据/split、global batch32、12epoch、
+优化器/LR、seed0、FP32/TF32和EMA，planner/optimizer/EMA新建。
+执行阶梯为静态与head数值/梯度检查、真实单/四卡两步smoke、正式训练首100步
+健康检查；异常数值、数据/设备错误或OOM时停止推进。训练末尾验证失败后，
+按用户请求独立评测final EMA，不另开消融或逐epoch评测任务。
 
 
 ## NAVSIM 待定路线

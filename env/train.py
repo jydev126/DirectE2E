@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from runtime import ROOT, atomic_json, code_identity, digest, load_config, resolve, snapshot_config
+from runtime import ROOT, atomic_json, code_identity, configure_training_batch, digest, load_config, resolve, snapshot_config
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
     weights.add_argument('--resume-from', type=resolve, help='Restore model, optimizer and iteration')
     weights.add_argument('--load-from', type=resolve, help='Initialize model weights only')
     parser.add_argument('--ema-checkpoint', type=resolve, help='Matching EMA for resume; omit to reset EMA explicitly')
-    parser.add_argument('--gpus', default='0,1,2,3')
+    parser.add_argument('--gpus', required=True, help='Visible device IDs, e.g. 0 or 0,1; no fixed device count')
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--no-validate', action='store_true')
     parser.add_argument('--smoke', action='store_true', help='Exactly two iterations, no validation; use a small dataset config')
@@ -37,6 +37,12 @@ def main():
         parser.error('--ema-checkpoint requires --resume-from')
     os.chdir(ROOT)
     cfg = load_config(args.config, args.cfg_options)
+    try:
+        configure_training_batch(cfg, len(devices))
+    except ValueError as error:
+        parser.error(str(error))
+    print(f'Batch: {len(devices)} devices x {cfg.data.samples_per_gpu} samples; '
+          f'max_iters={cfg.runner.max_iters}', flush=True)
     if cfg.get('resume_from') or cfg.get('load_from'):
         parser.error('Select weights with --resume-from/--load-from; remove weight selection from config')
     cfg.resume_from = str(args.resume_from) if args.resume_from else None

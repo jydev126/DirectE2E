@@ -8,8 +8,59 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'evaluation'))
-from runtime import atomic_json, bind_identity
+from runtime import ROOT, atomic_json, bind_identity, configure_training_batch, load_config
 from val_curve import artifact_hashes, summarize
+
+
+class TrainingBatchTests(unittest.TestCase):
+    def config(self, *overrides):
+        return load_config(ROOT / 'configs/bev_next/bev_planner_ego_query.py', overrides)
+
+    def test_device_counts_preserve_protocol(self):
+        for devices in (1, 2, 4, 8):
+            cfg = self.config()
+            configure_training_batch(cfg, devices)
+            self.assertEqual(cfg.data.samples_per_gpu * devices, 32)
+            self.assertEqual(cfg.runner.max_iters, 10548)
+            self.assertEqual(cfg.optimizer.lr, 1e-4)
+            self.assertEqual(cfg.checkpoint_config.interval, 879)
+            self.assertTrue(cfg.data.train.serialized_infos)
+
+    def test_global_batch_override_preserves_epochs(self):
+        cfg = self.config('global_batch_size=8', 'data.workers_per_gpu=2')
+        configure_training_batch(cfg, 2)
+        self.assertEqual(cfg.data.samples_per_gpu, 4)
+        self.assertEqual(cfg.data.workers_per_gpu, 2)
+        self.assertEqual(cfg.num_iters_per_epoch, 3516)
+        self.assertEqual(cfg.runner.max_iters, 42192)
+        self.assertEqual(cfg.checkpoint_config.interval, 3516)
+        self.assertEqual(cfg.evaluation.interval, 42192)
+        self.assertEqual(cfg.custom_hooks[0].interval, 7032)
+        self.assertEqual(cfg.optimizer.lr, 1e-4)
+
+    def test_resolved_snapshot_can_be_loaded_again(self):
+        cfg = self.config('global_batch_size=8')
+        configure_training_batch(cfg, 2)
+        before = copy.deepcopy(cfg._cfg_dict)
+        configure_training_batch(cfg, 2)
+        self.assertEqual(cfg._cfg_dict, before)
+
+    def test_invalid_allocation_rejected(self):
+        for devices in (0, 3, 64):
+            with self.assertRaises(ValueError):
+                configure_training_batch(self.config(), devices)
+        with self.assertRaises(ValueError):
+            configure_training_batch(self.config('data.samples_per_gpu=4'), 4)
+
+    def test_custom_iteration_schedule_not_silently_rescaled(self):
+        with self.assertRaises(ValueError):
+            configure_training_batch(self.config('global_batch_size=8', 'runner.max_iters=100'), 2)
+
+    def test_upstream_config_without_global_batch_unchanged(self):
+        cfg = load_config(ROOT / 'configs/bev_next/bev_planner_plus.py')
+        before = copy.deepcopy(cfg._cfg_dict)
+        configure_training_batch(cfg, 8)
+        self.assertEqual(cfg._cfg_dict, before)
 
 
 class CacheTests(unittest.TestCase):

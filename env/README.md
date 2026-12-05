@@ -3,13 +3,13 @@
 源码位于项目根目录。以下设备命令在服务器个人项目中执行，实际入口与
 依赖位置见 [SERVER](../memory/SERVER.md)。正式训练/全量评测仍须按项目规则授权。
 
-## 环境
+## 当前 PPU 服务器环境
 
 ```bash
 cd /ada/yjy/DirectE2E
 source env/ppu-env.sh
-python env/preflight.py --config configs/bev_next/bev_planner_ppu4.py
-python env/verify_bevplanner.py --config configs/bev_next/bev_planner_ppu4.py
+python env/preflight.py --config configs/bev_next/bev_planner.py
+python env/verify_bevplanner.py --config configs/bev_next/bev_planner.py
 ```
 
 重建顺序：`bash env/bootstrap.sh` → `source env/ppu-env.sh` →
@@ -32,13 +32,27 @@ python env/verify_bevplanner.py --config configs/bev_next/bev_planner_ppu4.py
 配置与输出必须显式选择。初始化和恢复是两个互斥参数，入口不会寻找最新权重。
 相对路径在启动时解析；模型配置内的数据路径相对项目根目录。
 
+`bev_planner.py` 是当前无状态基线；`bev_planner_ego_query.py` 直接继承它，
+只改变自车状态融合方式。两者共用 indexed infos，新训练和恢复使用同一配置。
+配置不指定卡型或卡数；`--gpus` 必须显式选择设备，global batch 默认32，
+启动时按实际卡数分配每卡batch（例如8卡×4、4卡×8、2卡×16）。
+显存不足时可用 `--cfg-options global_batch_size=8 data.workers_per_gpu=2`
+调整总batch和worker；入口同步换算每epoch步数、保存、验证和EMA保存间隔，
+保持epoch预算。总batch必须能被卡数整除，学习率不会自动缩放。
+改变总batch是实验协议变更，不能与原batch32结果直接当作同设置比较。
+
+其他服务器使用其已配置的Torch/CUDA及OpenMMLab环境，直接调用Python入口；
+`ppu-env.sh`、`bootstrap.sh`、`preflight.py` 是当前PPU服务器专用工具，
+不在其他硬件上套用。数据和初始化权重路径可通过 `--cfg-options` 覆盖。
+只验证了当前PPU栈；配置可选择其他卡数不代表已验证其他硬件运行。
+
 ```bash
 # 仅校验参数、解析配置和记录命令，不启动训练
-python env/train.py --config configs/bev_next/bev_planner_ppu4.py \
+python env/train.py --config configs/bev_next/bev_planner.py \
   --work-dir work_dirs/my_experiment --gpus 0,1,2,3 --seed 0 --dry-run
 
 # 从指定 checkpoint 恢复；移除 --dry-run 才执行
-python env/train.py --config configs/bev_next/bev_planner_ppu4_resume.py \
+python env/train.py --config configs/bev_next/bev_planner.py \
   --work-dir work_dirs/my_resume --resume-from /path/to/raw.pth \
   --ema-checkpoint /path/to/matching_ema.pth --gpus 0,1,2,3 --dry-run
 ```
@@ -53,22 +67,21 @@ python env/train.py --config configs/bev_next/bev_planner_ppu4_resume.py \
   CLI；若配置另设非空 `load_from`/`resume_from`，入口报错避免歧义。
 - 每次执行在指定 work-dir 下产生独立 `attempt_*`，记录解析后配置、源码/
   权重哈希、命令、日志和退出状态；`launch.lock` 避免同一run并发启动。
-- `train_ppu4.sh`、`resume_bevplanner.sh` 为相同 CLI 的环境包装入口。
-  `smoke_train.sh` 额外强制两步、0 worker、无验证；须显式选择小样本配置。
-  通用入口也支持 `--smoke`；smoke不能代替正式指标复现。
+- 同一 `env/train.py` 的 `--smoke` 强制两步、0 worker、无验证；
+  数据子集用 `--cfg-options` 指定。smoke不能代替正式指标复现。
 
 ## 推理与 checkpoint 比较
 
 ```bash
 # 两帧最小验证：报告会标记为 subset
 python env/evaluation/val_curve.py \
-  --config configs/bev_next/bev_planner_ppu4_resume.py \
+  --config configs/bev_next/bev_planner.py \
   --checkpoints /path/to/raw.pth /path/to/ema.pth --labels raw ema \
   --out eval_results/my_probe --gpus 0 --workers 0 --limit 2
 
 # 完整 split；选定哪些 epoch 就显式传哪些文件，按参数顺序展示
 python env/evaluation/val_curve.py \
-  --config configs/bev_next/bev_planner_ppu4_resume.py \
+  --config configs/bev_next/bev_planner.py \
   --checkpoints /path/to/epoch1.pth /path/to/epoch2.pth \
   --labels epoch1 epoch2 --out eval_results/my_curve --gpus 0,1,2,3
 ```
@@ -90,8 +103,8 @@ python env/evaluation/val_curve.py \
 
 `infer.py` 为单rank底层入口，要求 `--config --checkpoint --out`，可选择
 `--rank --world-size --workers --limit --cfg-options`；其独立输出没有曲线级缓存
-凭证，正式比较用 `val_curve.py`。`fixed_val_curve.py` 和
-`reevaluate_geometry.py` 是同一通用评测入口的兼容名称。
+凭证，正式比较用 `val_curve.py`。单rank入口的 `--world-size` 默认1；
+分布式入口显式传入实际rank数量。
 
 若要等待指定训练完成：
 `bash env/evaluation/run_after_train.sh --run-dir RUN --config CONFIG --checkpoints CKPT ... --out OUT`。
@@ -104,7 +117,7 @@ python env/evaluation/collect_fixed_curve.py --host USER@HOST --port PORT --remo
   --remote-dir /absolute/project/eval_results/my_curve \
   --dest eval_results/my_curve --figure figure/my_validation.png
 
-python env/evaluation/plot_train.py --config configs/bev_next/bev_planner_ppu4.py \
+python env/evaluation/plot_train.py --config configs/bev_next/bev_planner.py \
   --logs /path/to/first.log.json /path/to/resumed.log.json \
   --end-iters 6153 10548 --out figure/my_training.png \
   --data-out work_dirs/my_run/plot_data

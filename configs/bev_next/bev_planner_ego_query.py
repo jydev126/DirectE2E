@@ -1,4 +1,4 @@
-_base_ = './bev_planner_ppu4_resume.py'
+_base_ = './bev_planner.py'
 
 # Ego state conditions the planning query after Command MLN.
 model = dict(

@@ -6,10 +6,10 @@
 
 
 
-# we follow the online training settings  from solofusion
-num_gpus = 8
-samples_per_gpu = 4
-num_iters_per_epoch = int(28130 // (num_gpus * samples_per_gpu) )
+# Experiment protocol; device count and per-device batch are resolved at launch.
+global_batch_size = 32
+num_train_samples = 28130
+num_iters_per_epoch = num_train_samples // global_batch_size
 num_epochs = 12
 checkpoint_epoch_interval = 1
 use_custom_eval_hook=True
@@ -319,8 +319,8 @@ test_data_config = dict(
     ann_file=data_root + 'bev-next-nuscenes_infos_val.pkl')
 
 data = dict(
-    samples_per_gpu=samples_per_gpu,
-    workers_per_gpu=2,
+    samples_per_gpu=None,  # global_batch_size / actual distributed world size
+    workers_per_gpu=4,
     test_dataloader=dict(runner_type='IterBasedRunnerEval'),
     train=dict(
         type=dataset_type,
@@ -339,6 +339,10 @@ data = dict(
 
 for key in ['train', 'val', 'test']:
     data[key].update(share_data_config)
+    data[key] = dict(data[key], serialized_infos=True)
+
+# Resume is selected with --resume-from, using this same configuration.
+resume_sampler_progress = True
 
 
 optimizer = dict(
@@ -367,9 +371,10 @@ evaluation = dict(
 
 
 log_config = dict(
-    interval=50,
+    interval=10,
     hooks=[
         dict(type='TextLoggerHook'),
+        dict(type='TensorboardLoggerHook', log_dir=None),
     ])
 custom_hooks = [
     dict(

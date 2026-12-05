@@ -30,7 +30,7 @@
 评分于11:31:59 CST全部完成，exit0，未新增OOM。修复后的12个raw epoch全量Val曲线已重建；final EMA单独列出。
 原因及控制实验见 [几何修复实验](BEVPLANNER_DIAGNOSIS.md)。
 
-## Ego State Query B-only 与论文 ++
+## `bev_planner_ego_query.py` 与论文 ++
 
 问题：自车状态只通过 `Linear(9,256)` 注入 command 条件化后的 planning
 query，关闭 BEV 状态注入和回归前状态拼接；与论文 BEV-Planner++ 及项目
@@ -52,11 +52,11 @@ Val loss 全帧 0.21723，完整未来帧 0.24360。
 | 模型 | L2（m） | CR（%） | CCR（%） |
 |---|---:|---:|---:|
 | [论文 BEV-Planner++，表1 ID12](https://arxiv.org/html/2312.03031v2#S4.T1) | 0.35 | 0.34 | 3.16 |
-| 本项目 B-only final EMA | 0.32299 | 0.47535 | 3.11910 |
-| B-only 减论文展示值 | −0.02701 m | +0.13535 个百分点 | −0.04090 个百分点 |
+| `bev_planner_ego_query.py` final EMA | 0.32299 | 0.47535 | 3.11910 |
+| `bev_planner_ego_query.py` 减论文展示值 | −0.02701 m | +0.13535 个百分点 | −0.04090 个百分点 |
 | 本项目无状态基线 final EMA | 0.56784 | 0.61861 | 4.34330 |
 
-| 指标 | B-only 1s | 2s | 3s | 论文 ++ 1s / 2s / 3s |
+| 指标 | `bev_planner_ego_query.py` 1s | 2s | 3s | 论文 ++ 1s / 2s / 3s |
 |---|---:|---:|---:|---|
 | L2（m） | 0.13821 | 0.28927 | 0.54147 | 0.16 / 0.32 / 0.57 |
 | CR（%） | 0.00000 | 0.31256 | 1.11350 | 0.00 / 0.29 / 0.73 |
@@ -76,7 +76,7 @@ Val loss 全帧 0.21723，完整未来帧 0.24360。
 | 官方源码 | NVlabs BEV-Planner `01c28d6db56a178ee3a65bf017fe7996360ef026` |
 | 原训练代码 | `research/bevplanner-ppu`，`570e5014d6d26817d28e3df4744f6c66cee78c60` |
 | 恢复代码 | `d7b4701324c7265f4222d153e67b441096d89cc1`；indexed infos、sampler 恢复 |
-| 配置 | `configs/bev_next/bev_planner_ppu4.py`；恢复用 `bev_planner_ppu4_resume.py` |
+| 配置 | 当前入口 `configs/bev_next/bev_planner.py`；训练当时的四卡和恢复配置见Git `1892552:configs/bev_next/`及原run快照 |
 | 模型 | R50；71,367,359 参数；6 相机 256×704；128×128 BEV；4 帧历史；plan-only L1；无 ego status |
 | 数据 | nuScenes v1.0-trainval；700 train / 150 val scenes；28,130 / 6,019 帧 |
 | 有效未来 | train 23,930 / val 5,119 帧具有完整未来 3s；轨迹 6×0.5s |
@@ -323,5 +323,5 @@ PDMS3与官方NAVSIM/DriveArena分数直接比较。这项限制不影响原生L
   [raw分组](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/scenario_metrics.csv)、
   [EMA分组](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/scenario_metrics.csv)
   与两份checkpoint各四rank逐帧预测、provenance及exit_status已保留。
-- 训练与恢复入口：`env/train_ppu4.sh`、`env/resume_bevplanner.sh`；
-  复评：`env/evaluation/reevaluate_geometry.py`；图件：`python env/evaluation/plot_train.py`。
+- 当前训练与恢复入口：`env/train.py`；评测：`env/evaluation/val_curve.py`；
+  图件：`env/evaluation/plot_train.py`。

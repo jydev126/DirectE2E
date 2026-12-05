@@ -12,17 +12,9 @@
 - 两者根 tree 均为 `636adb86bd0d00ab340a95df6230a20fd9335cb5`：481个官方文件，
   内容、路径和文件模式完全一致。独立根提交的作者/历史不同，因此 commit ID 不同。
 
-首提交只含官方源码。当前适配、环境、实验工具和文档保留为未提交 diff；
-新增文件使用 intent-to-add，`git diff` 可直接审阅全部变更。
-
-```bash
-git show --no-patch --format=full HEAD
-git rev-parse HEAD^{tree}
-git diff --stat
-git diff -- configs mmdet3d tools env
-```
-
-`upstream` 指向官方仓库，尚未配置本项目 `origin` 或推送。
+当前项目适配已独立提交；历史版本通过Git查看，当前文件只维护有效实现。
+`origin` 为 [jydev126/DirectE2E](https://github.com/jydev126/DirectE2E)，
+`upstream` 指向官方仓库。
 原嵌套研究仓库保留在本机 `.git/legacy/bevplanner.git`，仍可查看训练提交
 `570e5014d6d26817d28e3df4744f6c66cee78c60` 和恢复提交
 `d7b4701324c7265f4222d153e67b441096d89cc1`。历史实验 provenance 保留原值；
@@ -36,7 +28,8 @@ git diff -- configs mmdet3d tools env
 - `memory/`：live 项目记忆；`reports/`、`figure/`：实验报告及有效图件。
 - `data/`、`ckpts/`、`work_dirs/`、`eval_results/`、`temp/`、环境及私密资料不入 Git。
 
-训练显式选择 `--config` 和 `--work-dir`，可用 `--load-from` 初始化或
+`bev_planner_ego_query.py` 直接继承 `bev_planner.py`；卡数由启动参数决定，
+新训练和恢复共用配置。训练显式选择 `--config`、`--work-dir` 和 `--gpus`，可用 `--load-from` 初始化或
 `--resume-from` 恢复；评测显式选择 `--config`、`--checkpoints` 和 `--out`。
 没有默认实验日期、固定 checkpoint 或自动寻找最新权重的行为。
 

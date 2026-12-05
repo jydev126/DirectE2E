@@ -131,7 +131,7 @@ def main():
     parser.add_argument('--checkpoints', type=resolve, nargs='+', required=True)
     parser.add_argument('--labels', nargs='+')
     parser.add_argument('--out', type=resolve, required=True)
-    parser.add_argument('--gpus', default='0,1,2,3')
+    parser.add_argument('--gpus', required=True, help='Visible device IDs to use for evaluation')
     parser.add_argument('--workers', type=int, default=2)
     parser.add_argument('--limit', type=int, default=0, help='Frames per rank; 0 means full split')
     parser.add_argument('--cfg-options', nargs='+', default=[])

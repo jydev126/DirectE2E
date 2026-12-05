@@ -36,6 +36,39 @@ def load_config(path, overrides=()):
     return cfg
 
 
+def configure_training_batch(cfg, world_size):
+    """Resolve a hardware-independent global batch and its epoch schedule."""
+    if 'global_batch_size' not in cfg:
+        return  # Other upstream configs retain their explicit per-device batch.
+    batch = cfg.global_batch_size
+    if type(world_size) is not int or world_size <= 0:
+        raise ValueError('world_size must be a positive integer')
+    if type(batch) is not int or batch <= 0 or batch % world_size:
+        raise ValueError('global_batch_size must be positive and divisible by the selected device count')
+    per_device = batch // world_size
+    selected = cfg.data.get('samples_per_gpu')
+    if selected is not None and (type(selected) is not int or selected != per_device):
+        raise ValueError('data.samples_per_gpu * device count must equal global_batch_size; '
+                         'use data.samples_per_gpu=None for automatic allocation')
+
+    old_steps = cfg.num_iters_per_epoch
+    steps = cfg.num_train_samples // batch
+    if steps < 1:
+        raise ValueError('global_batch_size exceeds the training sample count')
+    if steps != old_steps:
+        # Preserve epoch boundaries when CLI overrides change the global batch.
+        schedules = [(cfg.runner, 'max_iters'), (cfg.checkpoint_config, 'interval'),
+                     (cfg.evaluation, 'interval')]
+        schedules += [(hook, 'interval') for hook in cfg.get('custom_hooks', [])
+                      if hook['type'] == 'MEGVIIEMAHook']
+        if any(schedule[field] % old_steps for schedule, field in schedules):
+            raise ValueError('Changing global_batch_size requires epoch-aligned iteration intervals')
+        for schedule, field in schedules:
+            schedule[field] = schedule[field] // old_steps * steps
+        cfg.num_iters_per_epoch = steps
+    cfg.data.samples_per_gpu = per_device
+
+
 def code_identity():
     """Hash actual code, including dirty/untracked files; independent of Git HEAD."""
     files = {}

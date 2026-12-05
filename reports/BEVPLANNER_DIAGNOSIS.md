@@ -47,7 +47,7 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
 修复只将上述两处变换写为 `bmm(matrix, points.transpose(...))`，
 数学公式、模型结构、权重、梯度目标和运行参数保持原意。
 
-将修复用于新的B-only训练时，真实batch8 smoke发现BDA的bmm结果经transpose
+将修复用于`bev_planner_ego_query.py`训练时，真实batch8 smoke发现BDA的bmm结果经transpose
 恢复形状后内存不连续，进入`voxel_pooling_prepare_v2`的`coor.long().view`
 报错。已在`get_lidar_coor`返回前增加一处`.contiguous()`恢复连续布局。
 真实相机标定的CPU/PPU、batch1/8、单位与旋转缩放BDA及历史恒等映射复核通过，
@@ -100,8 +100,8 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
 本实验保留的是算子、标签审计及固定输入的修复对照；错误代码产生的旧全量
 推理结果及曲线已从本地删除；用户明确授权后，远端旧`raw/ema/val_curve`
 及本轮旧对照图也已删除，[清理记录](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/obsolete_cleanup.json)。
-修复后完整raw/EMA及几何评分均已核验完成，见基线实验；没有重训或补造
-完整12epoch曲线。修复后结果与固定输入诊断对照均保留。
+修复后完整raw/EMA、12个raw epoch评测及几何评分见基线实验；未重训。
+固定输入诊断对照与全量结果分别保留，不混用为同一评测规模。
 
 - [修复后预测审计](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/corrected_prediction_audit.json)
 - [修复补丁](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix.patch)
@@ -110,7 +110,7 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
   batch1/8、旋转缩放增强对独立NumPy参考及历史恒等映射全部通过；
   PPU几何最大误差不超过2.29e-5m，历史恒等映射最大误差1.55e-5。
 - [诊断程序](../env/evaluation/diagnose.py)、[最小算子复现](../env/evaluation/check_geometry_matmul.py)、
-  [标签审计](../env/evaluation/audit_labels.py)、[复评](../env/evaluation/reevaluate_geometry.py)
+  [标签审计](../env/evaluation/audit_labels.py)、[复评](../env/evaluation/val_curve.py)
 
 新增数值preflight须包含batch1、训练batch及CPU参考；仅有限loss、算子smoke
 或checkpoint strict load不足以证明完整精度链路正确。

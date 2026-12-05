@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--checkpoint",type=resolve,required=True)
     ap.add_argument("--out",type=resolve,required=True)
     ap.add_argument("--rank",type=int,default=0)
-    ap.add_argument("--world-size",type=int,default=4)
+    ap.add_argument("--world-size",type=int,default=1)
     ap.add_argument("--workers",type=int,default=2)
     ap.add_argument("--limit",type=int,default=0)
     args=ap.parse_args()

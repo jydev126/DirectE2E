@@ -22,6 +22,7 @@ from mmdet3d.utils import collect_env, get_root_logger
 from mmdet.apis import set_random_seed
 from mmseg import __version__ as mmseg_version
 from collections import OrderedDict
+from env.runtime import configure_training_batch
 import torch.multiprocessing as mp
 
 
@@ -185,6 +186,8 @@ def main():
         cfg.gpu_ids = range(world_size)
         gpu = rank % torch.cuda.device_count()
         os.environ['LOCAL_RANK'] = str(gpu)
+
+    configure_training_batch(cfg, len(cfg.gpu_ids))
 
     for each in cfg.log_config['hooks']:
         if each['type'] == 'WandbLoggerHook':
