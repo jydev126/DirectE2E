@@ -47,6 +47,14 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
 修复只将上述两处变换写为 `bmm(matrix, points.transpose(...))`，
 数学公式、模型结构、权重、梯度目标和运行参数保持原意。
 
+将修复用于新的B-only训练时，真实batch8 smoke发现BDA的bmm结果经transpose
+恢复形状后内存不连续，进入`voxel_pooling_prepare_v2`的`coor.long().view`
+报错。已在`get_lidar_coor`返回前增加一处`.contiguous()`恢复连续布局。
+真实相机标定的CPU/PPU、batch1/8、单位与旋转缩放BDA及历史恒等映射复核通过，
+10项检查最大误差2.29e-5；单卡和四卡每卡batch8的两步训练及raw/EMA保存通过。
+证据在`work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118/preflight/`。
+该修复仅改变内存布局；已有有效batch1推理结果不因此作废。
+
 | 相同八帧对照（局部诊断） | Avg L2 (m) |
 |---|---:|
 | 原始错误实现 | 6.91901 |
@@ -67,7 +75,7 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
 - 官方 split 精确匹配700/150 scenes；每场景 prev-token链顺序正确。
 - 全6019 val 原始 pickle 与 indexed缓存的 token、轨迹、mask、
   ego feature及位姿字段逐条一致，排除恢复时缓存转换污染这些字段。
-- 原模型代码相对官方 `01c28d6` 的 PPU 适配未改 planner 结构或
+- 原无状态基线代码相对官方 `01c28d6` 的 PPU 适配未改 planner 结构或
   轨迹 loss；此次几何修复前两处错误代码也与官方一致。
 - BN训练计数在epoch1/7/12分别879/6153/10548；冻结 backbone BN
   计数0且running statistics不变。冻结状态与checkpoint步数核验通过。

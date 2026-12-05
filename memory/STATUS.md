@@ -1,10 +1,30 @@
 # DirectE2E 当前状态
 
-最后更新：2026-12-04。BEV-Planner 状态已由服务器实时日志与取回产物核验；
+最后更新：2026-12-05。BEV-Planner 状态已由服务器实时日志与取回产物核验；
 NAVSIM沿用已留存快照，未额外跟踪。
 
 ## BEV-Planner
 
+- 用户已授权直接训练B-only，暂不做消融。Command MLN后新增Linear(9,256)
+  加到Query，关闭BEV状态注入与回归前状态拼接；新增配置
+  `configs/bev_next/bev_planner_ego_query.py`继承既有PPU/indexed配置。
+  batch1/8的head数值与梯度、旧分支同权重回归通过；单卡和四卡真实两步
+  smoke均exit0，raw/EMA保存通过。smoke发现既有bmm输出非连续导致batch8
+  pooling的view报错，已补一处contiguous，真实几何CPU/PPU复核通过。
+  正式run`work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118`：
+  4×8、4 workers/rank、seed0、FP32/TF32、12epoch/10,548iter，nuImages
+  视觉初始化，planner/optimizer/EMA新建。2026-12-05 00:34 CST到达
+  10,548步并保存final raw/EMA；末尾分布式验证因MMCV与Torch封装不兼容、
+  `_use_replicated_tensor_module`属性缺失而失败，训练attempt退出码1。
+  根据用户请求，既有独立评测入口的两帧预检及final EMA全量val均通过：
+  150场景、6,019帧、5,119完整未来帧，exit0。Val loss 0.21723，平均
+  L2 0.32299m、CR 0.47535%、CCR 3.11910%；对论文++ ID12的0.35m、
+  0.34%、3.16%，分别为−0.02701m、+0.13535和−0.04090个百分点。
+  模型结构不同且只有一个种子；基线训练曾回滚重置EMA，不能将差异单独归因
+  融合位置。逐帧L2 CPU复算最大差3.84e-7m，碰撞标记计数与汇总一致；
+  预测及评测证据已取回`eval_results/bevplanner_b/ppu4_bs32_seed0_20261204_2118/final_ema/`。
+  详见[基线实验报告](../reports/BEVPLANNER_BASELINE.md)。
+  框架及执行边界见[ROADMAP](ROADMAP.md)。
 - 官方NVlabs `01c28d6`；原研究分支`research/bevplanner-ppu`已在本地归档。
   原训练commit `570e501`，恢复commit `d7b4701`；PPU/NumPy兼容、数据转换
   加速和indexed infos不改变模型/标签语义。推理另有两处等价bmm修复。
@@ -97,7 +117,10 @@ metadata2/2、maps1/1。四地区地图、索引和LICENSE核验通过，
 `01c28d6db56a178ee3a65bf017fe7996360ef026` 完全一致（481个文件），
 标签 `upstream/bevplanner-01c28d6`。上移前首提交在本机
 `refs/archive/prefixed-baseline`；原研究历史仍在 `.git/legacy/bevplanner.git`。
-当前项目修改未提交，新增文件以 intent-to-add 展示 diff；没有配置本项目远端或推送。
+本地既有项目适配已纳入提交`941be31`；B模式Head、新配置及几何布局
+修复纳入后续项目提交。GitHub目标仓库为`jydev126/DirectE2E`，官方仓库保留
+为`upstream`。服务器仍是官方根基线加未提交项目适配；正式run的provenance
+按实际源码内容记录哈希，不以两端Git HEAD相同为前提。
 
 `env/train.py` 显式选择配置、work-dir、初始化/恢复权重和可选匹配EMA；
 EMA counter从实际checkpoint iteration推导。`val_curve.py` 显式选择配置、
@@ -117,12 +140,13 @@ checkpoint列表和输出，按数据推导样本范围；缓存绑定代码/配
 这些是代码迁移的有限回归，未训练、未跑全量验证；现有实验图件/原始结果保持原样。
 2026-12-04 用户随后授权同步服务器正式项目。`/ada/yjy/DirectE2E` 已切换为
 相同根目录布局和Git基线；532个源码/脚本/文档/图件逐文件SHA256及权限一致，
-工作区改动继续保持未提交。旧源码、独有文档和原始运维日志完整归档至
+同步时工作区改动保持未提交。旧源码、独有文档和原始运维日志完整归档至
 `work_dirs/server_sync_20261204_200928/before/`；原远端研究Git仍保留在
 根仓库`.git/legacy/bevplanner.git`。数据、21个checkpoint、venv、缓存及已有
 评测产物保留；final raw/EMA SHA256和迁移的BEVPoolv2扩展哈希核验通过。
 旧隔离测试目录的扩展链接已指向新的根目录扩展。
 
 同步后的服务器正式根目录已通过12项回归、PPU环境preflight和训练入口dry-run；
-现有raw权重两帧推理与历史有效预测最大差为0。没有启动训练或全量评测。
+现有raw权重两帧推理与历史有效预测最大差为0。该同步验证阶段未启动训练
+或全量评测；随后新启动的B-only训练见上文。
 同步及运行证据同时保存在本地和服务器的`work_dirs/server_sync_20261204_200928/`。

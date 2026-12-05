@@ -1,6 +1,6 @@
 # BEV-Planner nuScenes 基线实验
 
-更新：2026-12-04。训练 run：`bevplanner_ppu4_bs32_seed0_20261203_1908`。
+更新：2026-12-05。基线训练 run：`bevplanner_ppu4_bs32_seed0_20261203_1908`。
 
 ## 问题与当前结果
 
@@ -29,6 +29,45 @@
 完成。二者均通过完整6019/5119校验，预测与汇总已取回本地；几何/分场景
 评分于11:31:59 CST全部完成，exit0，未新增OOM。修复后的12个raw epoch全量Val曲线已重建；final EMA单独列出。
 原因及控制实验见 [几何修复实验](BEVPLANNER_DIAGNOSIS.md)。
+
+## Ego State Query B-only 与论文 ++
+
+问题：自车状态只通过 `Linear(9,256)` 注入 command 条件化后的 planning
+query，关闭 BEV 状态注入和回归前状态拼接；与论文 BEV-Planner++ 及项目
+无状态基线比较。论文 ++ 在 BEV 和 planner 两处使用状态，故模型并不相同。
+
+训练 run `work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118`：R50
+nuImages 视觉初始化，planner/optimizer/EMA 新建，nuScenes train，seed0，
+FP32/TF32，4×8，12 epoch / 10,548 步；训练迭代完成并保存 final raw/EMA。
+内置末尾验证因 MMCV 的 `_use_replicated_tensor_module` 属性与当前 Torch
+不兼容而失败，整个训练 attempt exit 1。评测使用独立入口、几何修复后的
+实际源码和 final EMA（SHA256
+`075aec19e4dc3fd48c58807359c6c6d471c36036ab75e553e1425aea53113b43`）；
+训练与评测的模型和配置源码哈希一致。
+
+nuScenes val 全量评测 exit 0，150 个场景、6,019 帧，L2/CR/CCR 使用其中
+5,119 个完整 3 秒未来帧；各项为 1/2/3 秒累计指标的均值，越低越好。
+Val loss 全帧 0.21723，完整未来帧 0.24360。
+
+| 模型 | L2（m） | CR（%） | CCR（%） |
+|---|---:|---:|---:|
+| [论文 BEV-Planner++，表1 ID12](https://arxiv.org/html/2312.03031v2#S4.T1) | 0.35 | 0.34 | 3.16 |
+| 本项目 B-only final EMA | 0.32299 | 0.47535 | 3.11910 |
+| B-only 减论文展示值 | −0.02701 m | +0.13535 个百分点 | −0.04090 个百分点 |
+| 本项目无状态基线 final EMA | 0.56784 | 0.61861 | 4.34330 |
+
+| 指标 | B-only 1s | 2s | 3s | 论文 ++ 1s / 2s / 3s |
+|---|---:|---:|---:|---|
+| L2（m） | 0.13821 | 0.28927 | 0.54147 | 0.16 / 0.32 / 0.57 |
+| CR（%） | 0.00000 | 0.31256 | 1.11350 | 0.00 / 0.29 / 0.73 |
+| CCR（%） | 0.27349 | 2.50049 | 6.58332 | 0.35 / 2.62 / 6.51 |
+
+逐帧预测、provenance 与汇总位于
+`eval_results/bevplanner_b/ppu4_bs32_seed0_20261204_2118/final_ema/`；
+全量 token 唯一和场景数已核对。CPU 从保存的预测/GT复算逐帧累计 L2，
+各时长最大差 3.84e-7 m；原生碰撞标记计数与汇总一致。当前仅一个种子，
+论文值只有展示精度且权重未知；项目无状态基线训练曾回滚并重置 EMA，
+所以差值是本次运行的比较，不能单独归因于融合位置或作为统计显著性结论。
 
 ## 配置与数据
 

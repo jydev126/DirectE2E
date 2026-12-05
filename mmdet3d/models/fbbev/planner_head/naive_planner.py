@@ -70,6 +70,7 @@ class NaivePlannerHead(BaseModule):
                  loss_plan_reg=dict(type='L1Loss', loss_weight=5.0),
                  loss_plan_col=dict(type='PlanCollisionLoss', loss_weight=5.0),
                  with_ego_status=False,
+                 ego_status_fusion='late',
                  dist_func_type='MDE',
                  use_map_info=False,
                 **kwargs):
@@ -81,6 +82,7 @@ class NaivePlannerHead(BaseModule):
         self.use_map_info = use_map_info
 
         self.with_ego_status = with_ego_status
+        self.ego_status_fusion = ego_status_fusion
         self.num_query = num_query
         self.in_channels = in_channels
         self.num_reg_fcs = num_reg_fcs
@@ -186,7 +188,10 @@ class NaivePlannerHead(BaseModule):
         ego_fut_decoder = []
         ego_fut_dec_in_dim = self.embed_dims
         if self.with_ego_status:
-            ego_fut_dec_in_dim += 9
+            if self.ego_status_fusion == 'late':
+                ego_fut_dec_in_dim += 9
+            elif self.ego_status_fusion == 'query':
+                self.ego_status_encoder = nn.Linear(9, self.embed_dims)
         
         for i in range(self.num_reg_fcs):
             if i ==0: 
@@ -273,7 +278,10 @@ class NaivePlannerHead(BaseModule):
         self.pre_update_memory(data, fut_traj_from_velo)
         bs = img_context.size(0)
         ego_query = self.query_feat_embedding.weight.repeat(bs, 1)
-        ego_query = self.ego_info(ego_query, gt_ego_fut_cmd.to(ego_query.dtype)).unsqueeze(1)
+        ego_query = self.ego_info(ego_query, gt_ego_fut_cmd.to(ego_query.dtype))
+        if self.with_ego_status and self.ego_status_fusion == 'query':
+            ego_query = ego_query + self.ego_status_encoder(gt_ego_lcf_feat.to(ego_query))
+        ego_query = ego_query.unsqueeze(1)
 
         init_ego_traj =  self.memory_traj[:, 0:1]
 
@@ -298,7 +306,7 @@ class NaivePlannerHead(BaseModule):
                 key = img_context,
                 val = img_context,
                 )
-        if self.with_ego_status:
+        if self.with_ego_status and self.ego_status_fusion == 'late':
             ego_query = torch.cat([ego_query[:, 0], gt_ego_lcf_feat], -1)
         outputs_ego_trajs = self.ego_fut_decoder(ego_query)
         outputs_ego_trajs = outputs_ego_trajs.reshape(outputs_ego_trajs.shape[0], 

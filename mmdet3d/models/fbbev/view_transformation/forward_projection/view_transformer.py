@@ -150,7 +150,7 @@ class LSSViewTransformerFunction(BaseModule):
         # path, which corrupts batch-1 geometry. Same transform for every point.
         point_shape = points.shape
         points = torch.bmm(bda, points.reshape(B, -1, 3).transpose(1, 2))
-        points = points.transpose(1, 2).reshape(point_shape)
+        points = points.transpose(1, 2).reshape(point_shape).contiguous()
         return points
 
     def init_acceleration_v2(self, coor):
