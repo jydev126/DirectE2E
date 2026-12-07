@@ -118,7 +118,19 @@ def main():
         for row in rows[a.rank::a.shards]:
             if not all(row['valid_mask']): continue
             i=row['index']; info=ds.data_infos[i]; assert row['token']==info['token']==meta['tokens'][i]
-            sample=ds[i]
+            sample=ds.get_data_info(i)
+            # Native validation has identity BDA. Supply its metadata without
+            # decoding images/point clouds solely to obtain collision labels.
+            sample.update(ori_ego_pose=sample['ego_pose'].clone(),rotate_bda=0.,flip_dx=False,flip_dy=False)
+            map_stage,box_stage=ds.pipeline.transforms
+            sample=map_stage(sample)
+            if not sample['has_valid_map']:
+                # Do not let the native loader's Boston fallback enter metrics.
+                from types import SimpleNamespace
+                from mmcv.parallel import DataContainer
+                sample['map_gt_labels_3d']=DataContainer(torch.empty(0,dtype=torch.long))
+                sample['map_gt_bboxes_3d']=DataContainer(SimpleNamespace(fixed_num_sampled_points=torch.empty(0,20,2)),cpu_only=True)
+            sample=box_stage(sample)
             def mask(key):
                 value=sample[key]
                 while not isinstance(value,torch.Tensor): value=value.data if hasattr(value,'data') else value[0]
