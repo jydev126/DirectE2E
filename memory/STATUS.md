@@ -129,6 +129,9 @@ FB-MMP 验证帧 4504 两轴归因相对原 NPZ 的最大绝对差为 9.32e-10 �
 
 完整配置、训练历史、指标与证据边界统一见[基线实验](../reports/BEVPLANNER_BASELINE.md)，
 算子因果证据见[推理几何修复](../reports/BEVPLANNER_DIAGNOSIS.md)，研究方向见[ROADMAP](ROADMAP.md)。
+跨模型的配对换图、异步几何冻结、伪 GT 与选轨归因见[五分钟阶段报告](../reports/VISUAL_PLANNING_BRIEF.md)和[内嵌配图 PDF](../reports/VISUAL_PLANNING_BRIEF.pdf)。
+报告复用了既有权重与逐帧结果。回放中的 `scene-0013 / 118`、`scene-0016 / 236、239` 分别仅余 0.5、1.5、0 秒专家未来；
+完整三秒转弯和直行选速反例可分别查看 `scene-0632 / 3018` 与 `scene-0271 / 1402`。
 
 ## 环境与nuScenes
 
