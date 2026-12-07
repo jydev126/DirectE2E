@@ -1,0 +1,94 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>验证集推理 · DirectE2E</title>
+<style>
+:root{color-scheme:dark;font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#e3edeb;background:#101719}*{box-sizing:border-box}body{margin:0}main{max-width:1880px;margin:auto;padding:20px 2.2vw 8px}h1{margin:0 0 14px;font-size:clamp(24px,2.5vw,36px);font-weight:620}form,.jobs{display:flex;align-items:end;gap:10px 16px;flex-wrap:wrap}label{display:grid;gap:4px;color:#adc0bc;font-size:13px}button,select{font:14px system-ui;color:#dee9e6;background:#203033;border:1px solid #425553;border-radius:5px;padding:8px 10px;min-height:36px}button{background:#b3dece;color:#142b24;font-weight:650;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.historyWeights{display:flex;align-items:center;min-height:36px;cursor:pointer}.historyWeights input{accent-color:#91cdb6}.jobs{border-top:1px solid #384a4a;margin-top:17px;padding-top:12px;align-items:center}.jobs label{display:flex;align-items:center}.status{font-size:14px;color:#b5c8c4}#error{color:#ffaea0}a{color:#9edbc6}iframe{width:100%;border:0;display:block}iframe[hidden],a[hidden]{display:none}select{max-width:min(96vw,38em)}progress{accent-color:#8bcbb5;width:105px;height:6px}a{font-size:14px}
+</style><main><h1>验证集推理</h1>
+<form id="run"><label>数据集<select id="dataset"><option>nuScenes</option><option disabled>NAVSIM（暂未接入）</option></select></label>
+<label>Config<select id="config" required></select></label><label>权重<select id="weight" required></select></label>
+<label class="historyWeights"><input id="allWeights" type="checkbox">显示历史权重</label>
+<button id="start" disabled>开始推理</button><span class="status">val · 150 个场景 · 6,019 帧 · 含 x/y 归因</span></form>
+<div class="jobs"><label>推理记录<select id="history"><option>暂无任务</option></select></label>
+<span class="status" id="status" role="status"></span><progress hidden id="progress" max="150"></progress>
+<label>回放场景<select id="scene" disabled><option>等待场景</option></select></label><a id="open" hidden target="_blank" rel="noopener">单独打开回放 ↗</a></div>
+<div id="viewStatus" class="status" role="status"></div><div id="error" role="alert"></div></main>
+<iframe title="六相机与 BEV 回放" id="screen" hidden></iframe>
+<script>
+const $=s=>document.getElementById(s);
+let models={},current='',generation=0,viewGeneration=0,shown='',timer,jobBusy=false;
+async function api(path,body){
+ const res=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Replay-Request':'1'},body:JSON.stringify(body)});
+ const result=await res.json();if(!res.ok)throw Error(result.error||res.statusText);return result;
+}
+function weights(){
+ const all=models[$('config').value], previous=$('weight').value;
+ const step=w=>Number(w.match(/^iter_(\d+)/)[1]),last=step(all[0]);
+ const visible=$('allWeights').checked?all:all.filter(w=>step(w)===last);
+ $('weight').replaceChildren(...visible.map(w=>{
+  const kind=w.endsWith('_ema.pth')?'EMA':'raw', label=(step(w)===last?'最终 ':'')+kind+' · '+w;
+  return new Option(label,w)
+ }));
+ if(visible.includes(previous))$('weight').value=previous;
+}
+$('allWeights').onchange=weights;
+$('config').onchange=weights;
+function resetView(){
+ viewGeneration++;shown='';$('screen').hidden=true;$('screen').removeAttribute('src');$('open').hidden=true;$('viewStatus').textContent='';
+}
+async function prepare(){
+ const scene=$('scene').value,job=current;
+ if(!scene||shown===job+scene)return;
+ resetView();shown=job+scene;const seq=viewGeneration;
+ $('viewStatus').textContent='正在读取 '+scene+' 的地图、目标与伪 GT…';
+ try{
+  while(seq===viewGeneration){
+   const result=await api('/api/prepare/'+job+'/'+scene,{});
+   if(seq!==viewGeneration)return;
+   if(result.state==='ready'){
+    $('screen').src=result.url;$('screen').hidden=false;$('open').href=result.url;$('open').hidden=false;$('viewStatus').textContent='';return;
+   }
+   if(result.state==='failed')throw Error(result.error);
+   await new Promise(r=>setTimeout(r,1200));
+  }
+ }catch(e){if(seq===viewGeneration){$('viewStatus').textContent='回放准备失败：'+e.message;shown='';}}
+}
+$('screen').onload=()=>{const doc=$('screen').contentDocument;if(!doc||!doc.querySelector('canvas'))return;
+ doc.documentElement.classList.add('embedded');
+ const fit=()=>{$('screen').style.height=Math.ceil(doc.body.getBoundingClientRect().height+4)+'px'};
+ new ResizeObserver(fit).observe(doc.body);fit();
+};
+$('scene').onchange=prepare;
+async function poll(seq){
+ try{
+  const job=await api('/api/jobs/'+current);if(seq!==generation)return;
+  const running=job.state==='running',scenes=job.scenes;
+  $('start').disabled=jobBusy||running;$('progress').hidden=false;$('progress').value=scenes.length;
+  $('status').textContent=(running?'推理中':job.state==='complete'?'推理完成':'任务失败')+' · '+scenes.length+' / 150 场景'+(job.frames?' · '+job.frames+' 帧':'');
+  if(job.error)$('error').textContent=job.error;
+  const active=$('scene').value;
+  $('scene').replaceChildren(...scenes.map(n=>new Option(n,n)));$('scene').disabled=!scenes.length;
+  if(scenes.includes(active))$('scene').value=active;
+  if(scenes.length)prepare();
+  if(!running)return;
+ }catch(e){if(seq!==generation)return;$('error').textContent=e.message;}
+ timer=setTimeout(()=>poll(seq),2000);
+}
+function selectJob(id){
+ clearTimeout(timer);generation++;resetView();current=id;
+ $('error').textContent='';$('status').textContent='';$('scene').replaceChildren();$('scene').disabled=true;
+ if(id)poll(generation);
+}
+function option(j){return new Option(new Date(j.created*1000).toLocaleString()+' · '+j.model+' · '+j.weight,j.id)}
+$('history').onchange=()=>selectJob($('history').value);
+$('run').onsubmit=async e=>{
+ e.preventDefault();if(jobBusy)return;jobBusy=true;$('start').disabled=true;$('error').textContent='';
+ try{
+  const {id}=await api('/api/jobs',{dataset:$('dataset').value,config:$('config').value,weight:$('weight').value});
+  const cat=await api('/api/catalog');$('history').replaceChildren(...cat.jobs.map(option));$('history').value=id;selectJob(id);
+ }catch(err){$('error').textContent=err.message;$('start').disabled=false}
+ finally{jobBusy=false}
+};
+(async()=>{const cat=await api('/api/catalog');models=cat.models;$('config').replaceChildren(...Object.keys(models).map(m=>new Option(m,m)));
+ weights();$('start').disabled=false;
+ if(cat.jobs.length){$('history').replaceChildren(...cat.jobs.map(option));selectJob(cat.jobs[0].id)}
+})().catch(e=>$('error').textContent=e.message);
+</script></html>

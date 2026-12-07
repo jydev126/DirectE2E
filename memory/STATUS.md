@@ -112,6 +112,19 @@ image_zero/image_shuffle/bev_blind的L2=6.339605/4.720215/6.175537m，表明实�
 原始轨迹复算L2最大差3.04e-6m，评分汇总、token完整性、源代码和权重身份核验通过。
 用户本次明确要求新报告，独立结果见[完整训练与验收报告](../reports/BEVPLANNER_FB_MMP_RESULTS.md)。
 全部评测数值、4个rank训练日志及图件已取回本地；主模型checkpoint与源码tar保留服务器。此次仅核查和写报告，未新增训练或消融。
+验证场景 [scene-0916 六相机与 BEV 回放](../figure/fb_mmp/replay/scene-0916.html) 覆盖 41 帧、19.9 s。
+逐 token 核对原验证结果中的专家有效路点、32 候选、正常选轨与 246 个相机记录；浏览器离线逐帧解码通过。
+地图及全类目标来自原始标注，验证伪 GT 使用训练词表在该场景离线筛选。[场景数值](../eval_results/fb_mmp/step5_fixed/replay/scene-0916.json)。
+交互验证推理已接入以上三个 nuScenes config，页面按配置列出对应权重，默认最终 EMA/raw，历史步数可展开。
+三模型 final EMA 各自首场景 40 帧选轨与已核验正式结果逐坐标一致。通过页面以 FB-MMP final EMA
+重新完成完整验证集正常推理，150 场景、6,019 个 token 与索引逐一匹配；全部选轨及 32 条候选相对原推理最大坐标差均为 0 m。
+FB-MMP final EMA 在 scene-0003 首帧的 32 条候选里，有 26 条的 3 s 终点位于自车后方超过 1 m，最远 x 为 −23.194 m。选中第 9 条的终点 x 为 −0.000792 m，专家为 +0.129857 m。回放导出的 192 个候选路点与原始预测逐坐标一致，负向候选已存在于规划头最终输出。
+回放从第 1 帧开始，六相机与放大 BEV 支持按场景逐帧查看。服务和本机连接见 [env](../env/README.md)，[本次覆盖记录](../eval_results/val_replay/6cdb3e97ffaf4b02a9a017544827958a/coverage.json)。
+回放支持独立隐藏自车、切换选轨 x/y 原始归因以及复制当前帧已勾选图层的 JSON。双轴共用同一色标，逐格取 max。
+验证推理在同一次规划前向上保存每帧选轨以及 BEV 的 x/y 归因，场景落盘后浏览器直接预读。三配置各在 scene-0003 的 40 帧对照过原任务，轨迹和候选逐坐标一致。新旧原始归因的最大绝对差为 FB-MMP 1.87e-9 以内、两份单轨迹配置均为 0。
+两个既有 FB-MMP final EMA 回放任务均已补齐 150 场景、6,019 帧的两轴归因。全量核对权重、token、预测、候选和有限网格值通过。浏览器实测打开场景时读取一次已保存的归因，随后切轴、逐帧和调试导出均使用本地数据。[覆盖记录](../work_dirs/val_replay/inline_validation_v1/coverage.json)。
+FB-MMP 验证帧 4504 两轴归因相对原 NPZ 的最大绝对差为 9.32e-10 以内。
+在 scene-0916 第 19 帧实测在线剪贴板与离线回放的 16,384 个合成值一致，核对了单轴/双轴图层、BEV 网格位置及自车开关。[回放实图](../figure/fb_mmp/replay/attribution-overlay.png)。
 证据[work_dirs/phase0](../work_dirs/phase0/)，图件[figure/phase0_depth](../figure/phase0_depth/)。
 
 完整配置、训练历史、指标与证据边界统一见[基线实验](../reports/BEVPLANNER_BASELINE.md)，
@@ -230,13 +243,36 @@ partial_epoch 标记且拒绝 epoch 边界恢复。评测固定每个官方 log 
 缓存使用官方 CPU process pool，先单 token 验证，正式 8 workers；
 与 GPU 短训独立运行，节省等待时间。仅在两者均成功后进行子集评分。
 
-服务器运行入口和退出文件：`work_dirs/navsim/light_acceptance/run.sh`、
-`pipeline.pid`、`cache_probe.exit`、`cache.exit`、`train.exit`、`pdm.exit`、
-`pipeline.exit`。当前已验证单 token 并行 cache probe exit 0；实际短训已进入前两次更新，
-完整 cache 已启动，尚未验证覆盖或最终 loss/PDM。目标落盘路径
-`work_dirs/navsim/metric_cache/navtest`、
-`work_dirs/navsim/light_acceptance/train/step_1000.pth`、
-`eval_results/navsim/light_acceptance`。未产生完整 8 epoch 或正式全量 PDM 成绩。
+服务器运行入口 `work_dirs/navsim/light_acceptance/run.sh`。短训、单 token cache probe、
+全量 cache 均 exit 0。短训真实完成 1,000 optimizer updates / 32,000 样本呈现，
+训练耗时 2,072.48s，完整 val 与保存耗时 1,024.26s，总计 3,096.75s。
+10 个 100-update 全 rank 窗口 loss 从 5.54438 降至 0.71541；总体 train loss=1.86003，
+终点 EMA val loss=5.80896、ADE=10.17697m、FDE=18.80477m（18,179 样本），
+未计算中途 val，不把单点描述为趋势。每步有限性检查通过，独立核验两组各 558 个 state_dict 条目
+全部有限、Adam step 全部为 1,000。Checkpoint SHA256=
+043d3623bd460b4478412360ec0957684a73a09200a54fdc686192ce10efddf8，
+位于服务器 `work_dirs/navsim/light_acceptance/train/step_1000.pth`。
+[训练验收](../work_dirs/navsim/light_acceptance/train/verified.json)。
+本次 EMA 另以 cuDNN TF32 固定开启、仅比较 matmul TF32 两态，4 个真实样本三次重复，
+最大 XY 差 0.000351667m、航向差 0.000133246rad、相对 L2 0.000423818、重复差 0，
+所有输出有限，继续启用已审计精度。
+[隔离对照](../work_dirs/navsim/light_acceptance/tf32_matmul_isolated.json)。
+
+全量官方 cache（8 workers）已验证 12,146/12,146，缺失/失败/额外均为 0，
+耗时 4,570.28s；服务器 `work_dirs/navsim/metric_cache/navtest`，独立于模型，可复用。
+[缓存验收](../work_dirs/navsim/metric_cache/navtest/verified.json)。
+固定 136-token [清单](../work_dirs/navsim/light_acceptance/tokens_preselected.json) 已预选并保存，
+与最终评分清单逐字节相同（SHA256 99bd0fa42e8a51148bc06430ddfb8a75612766d1279eb7b9d2f50b0f128108c8）。
+**官方 PDM 及整个 pipeline 均 exit 0，轻量闭环工程验收完成。** 抽测耗时 225.07s，
+136/136 有效，平均 PDMS 0.509529；NC 0.860294，DAC 0.860294，EP 0.287577，
+TTC 0.845588，Comfort 0.816176，Driving Direction Compliance 0.981618。
+CSV token 覆盖及全部子项均值独立重算通过，EMA 评测 checkpoint 哈希与训练审计一致。
+136×8×3 轨迹全部有限，最大位移 3.81489m、终点位移均值 2.54779m、最大步速 1.72827m/s，
+无坐标尺度爆炸；EP 较低，说明短训 EMA 进度尚不充分，不能将工程通过当作模型性能达标。
+[评分验收](../eval_results/navsim/light_acceptance/navtest_balanced_subset_txwyas2x/verified.json)；
+[官方 CSV](../eval_results/navsim/light_acceptance/navtest_balanced_subset_txwyas2x/2026.12.07.10.06.01.csv)。
+短训、精度、缓存元数据、评分及 token/轨迹均已取回本地；大 checkpoint 和全量 cache 保留服务器。
+未执行完整 8 epoch、全量 PDM 或任何模型结构修改。
 具体命令见 [env](../env/README.md)。
 
 ## 文档与产物
