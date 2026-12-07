@@ -150,4 +150,191 @@ NAVSIM使用 `download_navsim.py MANIFEST --workers 6`；manifest必须位于项
 `--run-dir RUN`，分别运行 `recover_navsim_maps.py`、`accelerate_navsim_extract.py`。
 下载/解包工具不加载模型，因此不接收模型配置或checkpoint。
 131包、SHA256、地图CRC、路径过滤及完整包marker规则沿用原实现；
-数据下载状态见 [STATUS](../memory/STATUS.md)，没有启动NAVSIM训练。
+数据和实验状态见 [STATUS](../memory/STATUS.md)；NAVSIM 8 epoch 全量训练尚未启动。
+
+## 两个 nuScenes final EMA 的输入诊断
+
+在项目根目录 `source env/ppu-env.sh`，为每个配置选择对应的 final EMA 和独立输出目录。
+可选参数 `--reference` 中的 `REFERENCE` 指向同一 checkpoint 已通过完整性核验的逐 rank 推理目录，其中含 `rank*.jsonl`。
+
+```bash
+python env/evaluation/blind_test.py --config "$CONFIG" --checkpoint "$EMA" \
+  --out "$BLIND_OUTPUT" --device 0 --workers 3 --shards 2
+CUDA_VISIBLE_DEVICES=0 python env/evaluation/bev_attribution.py \
+  --config "$CONFIG" --checkpoint "$EMA" --reference "$REFERENCE" \
+  --out "$ATTRIBUTION_OUTPUT" --figures "$FIGURE_OUTPUT"
+```
+
+Blank BEV 在规划头入口生效。`image_black` 是原始 RGB 黑图经原管线归一化后的输入，
+不是归一化后的零输入。`image_zero` 在归一化之后使用 `torch.zeros_like`；`image_shuffle`
+按目标 token 的确定性散列从其他 val 场景抽取一帧六相机图像，只替换图像，保留目标帧标定、
+command 与标签，并记录 donor token/scene。三个图像分支分别维护独立的 encoder/head 历史，
+按目标场景边界重置。Ego Blind 将 query 使用的九维状态置零。各条件的逐帧输出、PDMS3
+和差值在相应输出目录。归因默认每种 GT 运动类别选 6 帧，回放从场景起点到目标帧的历史。
+`--all-valid` 可改为对完整 3s 未来的每一帧归因。每个轴输出相对热图和 `--raw-vmax 0.001` 的固定线性色标原始幅值图，标题含原始 q99/max。
+`summary.json` 保存逐帧及聚合的相关性、20 次随机 5% 删除对照和 Ego/BEV 能量。
+能量定义为对每个 waypoint 的 `sum((Input×Grad)^2)` 再取时距均值；另除以各自元素数比较。
+LOO 指六次“当前帧单相机替换为黑图”，此前历史保持 clean，最后对六张归因图取均值。
+相关性反映局部梯度结构；不能用相对色阶证明视觉语义或因果重要性。
+轨迹只做 LiDAR ego → CAM_FRONT ego 刚体变换，不叠加 `lidar2ego_translation`。
+各例核验 pred/GT 同起点及独立齐次变换残差 <1e-6 m；静止例另断言起点距 CAM_FRONT 原点
+<0.05 m。运动例保留真实的约 35 ms 位姿时差，不把该物理位移当作错误或人为归零。
+
+## NAVSIM v1.1
+
+| 实现文件 | 职责 |
+|---|---|
+| [data.py](navsim/data.py)、[audit_inputs.py](navsim/audit_inputs.py) | 官方 SceneLoader、后轴标签、train/val 索引、32 张图的标定与文件审计 |
+| [navsim_planner.py](../mmdet3d/models/navsim_planner.py) | 视觉 EMA 加载、逐帧 LSS、四帧 BEV 融合、command/status 与 8 点 SE2 损失 |
+| [训练配置](../configs/navsim/bev_planner.json)、[train.py](navsim/train.py) | 全量训练、DDP、累积、EMA 验证与 checkpoint |
+| [agent.py](navsim/agent.py)、[evaluate.py](navsim/evaluate.py) | AgentInput、官方 metric cache/PDMS、CSV token 完整性检查 |
+| [navsim-env.sh](navsim-env.sh)、[setup.sh](navsim/setup.sh)、[requirements-ppu.txt](navsim/requirements-ppu.txt)、[prepare_runtime.py](navsim/prepare_runtime.py) | PPU 依赖隔离、固定版本源码、地图只读连接与入口检查 |
+
+本工程以 v1.1 官方 navtrain/navtest 为准。nuPlan v1.2、官方过滤器和 PDM 源码位于独立的项目运行目录。
+在新的同型 PPU 项目环境按以下顺序准备。现有服务器已生成的索引可直接使用。
+
+```bash
+cd /ada/yjy/DirectE2E
+bash env/navsim/setup.sh
+source env/navsim-env.sh
+python -m env.navsim.data --index work_dirs/navsim/navtrain.sqlite
+```
+
+索引逐日志调用 SceneLoader，要求 train/val 的并集覆盖官方全部 token，且两侧日志互斥。
+服务器完整索引含 85,109 个训练样本与 18,179 个验证样本。
+它保存后轴局部坐标标签和四帧相机元数据。加载样本时从原始路径读取 32 张 RGB 图，
+按每相机畸变、裁剪后的内参和真实刚体外参建立 LSS 投影。地图锁、依赖与缓存均使用项目内路径。
+数据定义见 [NAVSIM v1.1 splits](https://github.com/autonomousvision/navsim/blob/v1.1/docs/splits.md)。
+
+在服务器的项目根目录执行全量训练：
+
+```bash
+source env/navsim-env.sh
+EMA=work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118/iter_10548_ema.pth
+CUDA_VISIBLE_DEVICES=0,1,2,3 python -m torch.distributed.run --standalone --nproc_per_node=4 \
+  -m env.navsim.train --config configs/navsim/bev_planner.json --index work_dirs/navsim/navtrain.sqlite \
+  --visual-ema "$EMA" --out work_dirs/navsim/train
+```
+
+独立配置设为 8 个完整 epoch、每卡 2 个样本、四卡累积 4 次、有效 batch 32、seed 0。
+输入使用 4 workers/rank、prefetch_factor=2；rectification 的 LRU 容量为 512，
+按图像尺寸、内参与畸变参数的精确值复用，训练与 Agent 共用同一函数。
+缓存/并发调整前后 8 个真实样本、256 张图的映射、内参与全部输入张量逐元素相同。
+四卡 DistributedSampler 每个训练 epoch 补齐 3 条记录，产生 2,660 次更新，末次使用 24 条。
+验证分片不补齐，每个 epoch 用 EMA 验证独立 val 的全部样本，逐样本归并 loss、ADE 和 FDE，保存 raw、EMA、
+优化器、epoch、步数和日志。训练目标为 8 点位置 L1 加环绕到 ±π 的 heading 绝对误差。
+优化器为 AdamW，backbone LR 1e-5，其余模块 1e-4，1000 步 warmup 后 cosine 衰减。
+同一命令用 `--resume work_dirs/navsim/train/epoch_N.pth` 替换 `--visual-ema "$EMA"` 即可从 epoch 边界恢复。
+选择 `--smoke` 时使用独立输出目录；该选项缩短训练与验证，并在 checkpoint 中标记。
+Checkpoint 同时保存 resolved visual config（含 mean/std/input_size/grid_config、实际视觉模块与
+共享预处理规格）及其 SHA256；Agent 与 resume 均在加载权重前核对。缺少绑定的旧 checkpoint
+不能静默通过新 Agent。精度开关在配置与运行日志中显式记录，Agent 沿用 checkpoint 配置。
+
+正式配置吞吐验证使用同一条四卡命令，将输出改为独立目录并追加 `--benchmark-updates 200`。
+它仍使用完整 train index、正式学习率日程和有效 batch 32，在第 200 个 optimizer update 后停止，
+随后测量 20 个验证 batch，不生成训练 checkpoint。`metrics.jsonl` 逐 update 记录各 rank 最大的
+`data_time`/`iter_time`，`benchmark.json` 排除前 10 次 warmup 后报告吞吐，并外推 21,280 次更新
+和八次全 val 的耗时；估计不含 checkpoint I/O。最终实测数值与启动条件见 [STATUS](../memory/STATUS.md)。
+
+轻量闭环采用相同四卡命令、独立输出目录、追加 `--stop-after-updates 1000`，
+保持完整 8 epoch LR 日程但仅执行 1,000 次更新。每 100 步汇总所有 rank 的样本平均 loss，
+每步检查 loss/梯度有限；停止后完整 EMA val，`step_1000.pth` 同时含 raw、EMA 和优化器。
+中途 checkpoint 标记 partial_epoch、禁止 epoch-boundary resume；不当作完整 epoch。
+
+用官方 navtest metric cache 和训练 checkpoint 运行评分：
+
+```bash
+source env/navsim-env.sh
+python -m env.navsim.evaluate cache --cache-dir work_dirs/navsim/metric_cache --workers 8
+CUDA_VISIBLE_DEVICES=0 python -m env.navsim.evaluate score --cache-dir work_dirs/navsim/metric_cache \
+  --checkpoint work_dirs/navsim/light_acceptance/train/step_1000.pth --weights ema \
+  --balanced-subset --out eval_results/navsim/light_acceptance
+```
+
+缓存目录按官方 split 分隔；全量缓存独立于模型，构建通过后应直接复用，
+无需每版重建。`--balanced-subset` 固定选每个官方 log 的中部 token，保存 136 条
+log/token 和原始预测轨迹；官方 CSV 的每个 token、valid 和子项均值均须核对。
+该选项是子集抽测而非全量 navtest 正式成绩。
+
+既有单 token PDM smoke 的 score=0，权重来自仅 6/4 个训练/验证样本的 smoke；该结果只证明官方评分链路可运行，不是模型性能证据。
+
+## Phase 0 只读核查
+
+历史Phase 0核查不修改生产模型/管线/配置，无optimizer update；本轮不重复这些核查。复现时先`source env/ppu-env.sh`，
+以下显式选择实际实验权重和输出；原始输出放`work_dirs`，投影图放`figure`。
+`--out`用于独立诊断目录，重复运行同一审计会更新该目录的JSON/图；保留原始log以区分失败与最终通过。
+
+```bash
+python env/evaluation/phase0_baselines.py \
+  --no-ego-run work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908 \
+  --ego-run work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118 \
+  --initializer ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth \
+  --out work_dirs/phase0
+CUDA_VISIBLE_DEVICES=0 python env/evaluation/phase0_audit.py \
+  --config configs/bev_next/bev_planner.py \
+  --checkpoint work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/iter_10548_ema.pth \
+  --out work_dirs/phase0/zero
+CUDA_VISIBLE_DEVICES=0 python env/evaluation/phase0_depth.py \
+  --config configs/bev_next/bev_planner.py \
+  --checkpoint work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/iter_10548_ema.pth \
+  --out work_dirs/phase0/depth --figure figure/phase0_depth
+CUDA_VISIBLE_DEVICES=1 python env/tests/phase0_geometry.py \
+  --depth-audit work_dirs/phase0/depth/depth_audit.json \
+  --out work_dirs/phase0/loss_tests.json
+```
+
+`phase0_audit.py --supplement-only`仅从已保存数组补算投影空洞差和曝光时差，不重新推理。
+CPU float64/PPU float32合成损失函数仅在测试文件，未注册到训练；真实深度每配置使用2次train-mode
+加4次eval-mode前后向，均不执行optimizer。训练预算核查读取原始展开配置、日志、checkpoint
+optimizer step与EMA counter。报告和准入边界见[Phase 0报告](../reports/BEVPLANNER_SIMPLE_UPGRADE.md)。
+
+带九维状态配置的梯度复核使用同一`phase0_depth.py`，将config换为
+`configs/bev_next/bev_planner_ego_query.py`，checkpoint换为
+`work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118/iter_10548_ema.pth`，
+输出到`work_dirs/phase0/depth_ego_query`，其它样本、seed与精度不变。
+
+
+## FB-BEV 无Ego多模态规划
+
+新配置 `configs/bev_next/bev_planner_fb_mmp.py` 仅影响新模型。Step 1–5均已完成；完整结果见[独立验收报告](../reports/BEVPLANNER_FB_MMP_RESULTS.md)。
+100步测得共享R=0.0403173，depth由0.2单次调整并锁定为0.5；原始门禁展开配置保留0.2。
+训练与门禁共用 `env/train_mmp.py`，固定4×8、seed0、FP32/TF32、10548步学习率日程和基线EMA公式。
+门禁4单卡两batch；门禁5正式四卡100步。梯度比使用共享img_backbone/img_neck，DDP测量先全rank平均梯度；
+测量步使用no_sync后显式平均总梯度，普通步由DDP归约，避免多次梯度查询干扰reducer。
+
+```bash
+source env/ppu-env.sh
+python env/preprocess/build_nuscenes_mmp_cache.py --anchors-only
+CUDA_VISIBLE_DEVICES=0 python env/tests/mmp_gates.py 1
+CUDA_VISIBLE_DEVICES=0 python env/tests/mmp_gates.py 2
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python env/preprocess/build_nuscenes_mmp_cache.py
+python env/tests/mmp_cache_gate.py
+CUDA_VISIBLE_DEVICES=0 python env/train_mmp.py gate4 --out work_dirs/fb_mmp/gate4
+CUDA_VISIBLE_DEVICES=0,1,2,3 python -m torch.distributed.run --standalone --nproc_per_node=4 \
+  env/train_mmp.py gate5 --out work_dirs/fb_mmp/gate5
+```
+
+`--anchors-only`为门禁1构建真实初始化模型所需，不生成伪GT。缓存生成仅使用train，完成标记最后写入；
+训练期只读缓存，不能在线查地图。门禁2按用户修正格心(30.25,5.25)，结果保存work_dirs/fb_mmp/gates。
+图件只在忽略的figure/fb_mmp。实际进度与结果见STATUS及改造报告。
+
+
+以下是修复后已执行并完成的全流程命令；原run目录保留证据，不再次覆盖运行：
+
+```bash
+python -m env.evaluation.run_mmp_step5 \
+  --run work_dirs/fb_mmp/step5_fixed --eval eval_results/fb_mmp/step5_fixed
+```
+
+正式入口检查五门禁标记及锁定权重，固定10548更新，按879步保存raw/EMA；不从100步门禁权重续训。
+100步曲线由 `env/evaluation/plot_mmp_gates.py --run-dir work_dirs/fb_mmp/gate5 --out figure/fb_mmp/gate5_losses.png` 生成。
+
+
+修复后训练要求run父目录provenance/snapshot.json预先保存commit、源码tar与关键文件哈希。
+训练结束后已自动完成完整配对推理、原生评分/固定切片/进度、24帧归因，以及两组冻结BEV探针。
+`pipeline_status.json`为complete。结果曲线仅从已有数值生成：
+
+```bash
+python -m env.evaluation.plot_mmp_results --run work_dirs/fb_mmp/step5_fixed \
+  --eval eval_results/fb_mmp/step5_fixed --out figure/fb_mmp/results
+```

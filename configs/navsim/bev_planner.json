@@ -1,0 +1,18 @@
+{
+  "visual_config": "configs/bev_next/bev_planner.py",
+  "epochs": 8,
+  "global_batch_size": 32,
+  "per_device_batch_size": 2,
+  "workers": 4,
+  "prefetch_factor": 2,
+  "tf32_matmul": true,
+  "tf32_cudnn": true,
+  "lr": 0.0001,
+  "backbone_lr": 0.00001,
+  "weight_decay": 0.01,
+  "grad_clip": 35,
+  "warmup_steps": 1000,
+  "minimum_lr_ratio": 0.001,
+  "ema_decay": 0.999,
+  "seed": 0
+}

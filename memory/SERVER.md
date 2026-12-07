@@ -1,6 +1,6 @@
 # 研究服务器
 
-最后更新：2026-12-05
+最后更新：2026-12-06
 
 ## 当前连接
 
@@ -19,7 +19,8 @@
 - 数据个人目录：2026-12-04 确认 `/dataset/yjy` 属用户 yjy，
   与 `/dataset/nuscenes` 同属 PolarFS；NAVSIM 原始数据目标为
   `/dataset/yjy/navsim`，原包在 `_archives`；项目日志、manifest、
-  解包标记及派生文件仍在 DirectE2E。下载、解包的最后核查状态见 STATUS。
+  解包标记及派生文件仍在 DirectE2E。NAVSIM v1.1 运行时位于项目下的
+  `work_dirs/navsim_runtime`，使用 `source env/navsim-env.sh`。数据审计见 STATUS。
 - 2026-12-04 一次性容量核查（未查看下载进度）：`/dataset`、`/ada`
   同属 1.0P PolarFS，`df -h` 可用 1021T，使用率 1%；`df -i`
   可用 inode 10,485,760（使用率 30%）。根文件系统可用仅 465G，

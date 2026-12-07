@@ -7,12 +7,23 @@
    建立可运行、可追溯的 open-loop planning 基线。
 2. `bev_planner_ego_query.py`：用户于2026-12-04授权接入并训练，暂不开展
    融合位置消融。已执行结果统一见[STATUS](STATUS.md)和[基线报告](../reports/BEVPLANNER_BASELINE.md)。
-3. ParaDrive式并行的感知/预测/规划架构或更强的backbone留作后续候选，
+3. 当前实施 `configs/bev_next/bev_planner_fb_mmp.py`：严格无 Ego Status、无跨曝光位姿输入、
+   无语义监督头；256×704、非对称128×128 BEV（x[-16,48)、y[-32,32)、0.5m），
+   纯几何深度监督、FB-BEV、四帧历史直接拼接、2D坐标编码与32提案两层多模态规划头。
+   静态安装外参、Pillow像素中心和16×16块中心射线仅接入新管线；旧基线保持兼容。
+   离线全train缓存32/2048轨迹词表、真实未来OBB、真实地图SDF、多模态伪GT及高e_kin权重。
+   新模块只用原生PyTorch；复用Phase 0结论，不重复大规模审计。
+   **Step 1–5已完成；连续10548步训练、完整配对评测、归因及两组冻结探针均已核查。**
+   Step 5固定4×8、12epoch/10548 updates、seed0、FP32/TF32、连续EMA；Final EMA验收包括
+   深度、主指标/进度/固定危险切片/多模态质量、配对Blind/24帧归因及冻结BEV线性探针。
+   实现与门禁见[改造报告](../reports/BEVPLANNER_SIMPLE_UPGRADE.md)，最终结果见[验收报告](../reports/BEVPLANNER_FB_MMP_RESULTS.md)。
+   当前证据支持视觉输入依赖，但固定线性探针未显示明显语义收益；后续实验由用户另行确定。
+4. ParaDrive式并行的感知/预测/规划架构或更强的backbone留作后续候选，
    具体方向由用户选择，不预先承诺模型收益。
 
-## `bev_planner_ego_query.py`
+## 既有 `bev_planner_ego_query.py` 基线（历史基线）
 
-用户指定框架：保留Driving Command的 `MLN(3)`，新增单层 `nn.Linear(9,256)`，
+已训练基线框架（不代表本轮新模型目标）：保留Driving Command的 `MLN(3)`，新增单层 `nn.Linear(9,256)`，
 在Command条件化之后、场景Attention之前相加：
 `Q = MLN(Q_learned, command) + Linear(ego_state)`。
 关闭BEV状态注入与回归前状态拼接，回归层接收256维Planning Feature。
@@ -30,10 +41,10 @@
 按用户请求独立评测final EMA，不另开消融或逐epoch评测任务。
 
 
-## NAVSIM 待定路线
+## NAVSIM 工程与训练路线
 
 2026-12-04核查：以下5组成对资料均改变至少一项重要超参或训练阶段；这是
-抽样证据，不是全领域普查。按用户条件暂缓正式训练，数据准备可继续。
+抽样证据。用户于2026-12-06要求完成全量工程并提供启动命令，正式训练尚待启动。
 
 | 模型与证据 | nuScenes | NAVSIM | 变化 |
 |---|---|---|---|
@@ -43,19 +54,16 @@
 | PWM（[Policy World Model §4.1](https://openreview.net/pdf/dbe78cc8fdf28b0340af74010ec4ad766aca831b.pdf#page=6)；[arXiv](https://arxiv.org/abs/2510.19654)） | 前视相机、1s history，16 ep、报告 batch 8、LR 3e-5 | 前视相机、2s history，20 ep、报告 batch 14 | 同一世界模型下的 epoch、batch、history 与 horizon |
 | AutoDrive-P³（[ICLR 2026 §5.2](https://iclr.cc/media/iclr-2026/Slides/10010867_yq44XIA.pdf#page=8)） | 10 ep，报告 batch 8，Qwen2.5-VL 3B | 10 ep，报告 batch 32，同一 base，AdamW；输入不同 | epoch 不变但 batch 变；同规模也须考虑输入与数据量 |
 
-当前待定方案：保持约71M的R50、BEV/head主体、no-ego-status、plan-only L1，
-使用同样的视觉初始化，训练独立NAVSIM权重。适配8相机、4s/8点SE2输出、
-真实标定、官方command与连续历史/重置协议；不沿用nuScenes从未来GT生成
-command的规则，不额外加入速度/加速度输入。
+当前工程使用官方 v1.1 navtrain 过滤器与官方按 log 划分的 train/val。
+用户指定迁移 nuScenes final EMA 的兼容视觉模块，接入 NAVSIM 的速度、加速度和四维 command。
+每个样本携带四帧八相机，按后轴位姿对齐到当前帧，输出 4s/8 点局部 SE2 轨迹。
+配置采用全量 8 epoch、有效 batch 32、AdamW、warmup/cosine 和 EMA。
+训练权重选择与 resume 由命令行显式指定。navtest 通过官方 PDM 入口评分。
 
-候选配置为有效batch32、AdamW/head1e-4/backbone1e-5/WD.01/clip35、
-约20k optimizer updates、1k warmup、cosine min ratio .001、seed0、FP32/TF32；
-保留EMA decay .999与init_updates10560，raw/EMA同步保存。约20k步仅是初始
-预算建议，尚未验证；样本数按实际filter及log划分核查后确定。8相机若不能
-维持4×8，4×4×2累积仅作为候选，须记录BN与序列sampler差异。
-
-navtrain内按log划分独立val，候选5k/10k/15k/20k验证；navtest只做最终评测。
-正式执行前须完成数据与split校验、真实场景坐标/输出核查、单卡与四卡两步
-smoke及100步运行健康检查；非有限loss/grad、数据异常、OOM或设备失败停止。
-这些均是未执行方案，不代表已授权NAVSIM正式训练。官方PDMS与项目
-nuScenes-PDMS3 proxy不能混用。
+验证顺序为核对 split 与标定、对照官方 AgentInput 和未来轨迹、真实设备反传、
+train/val/EMA/resume 以及单 token 官方缓存与评分。用户于2026-12-07授权轻量闭环验收：
+复用已完成的 200-update 压测，构建全量官方缓存；因 1 epoch 外推超过 1.5 h，固定短训
+1,000 updates，再以该 EMA 在每 log 取一个 token 的 136-token 子集执行官方评分。
+任一输入错位、split 不全、非有限数值或设备错误时先检查工程。当前不跑完整 8 epoch、
+不改模型，不合入 fb_mmp；须待实际验收证据后再考虑下一步。
+运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

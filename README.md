@@ -33,6 +33,14 @@
 `--resume-from` 恢复；评测显式选择 `--config`、`--checkpoints` 和 `--out`。
 没有默认实验日期、固定 checkpoint 或自动寻找最新权重的行为。
 
+两个 nuScenes 模型的独立诊断入口为 `env/evaluation/blind_test.py` 与
+`env/evaluation/bev_attribution.py`。NAVSIM 使用 `configs/navsim/bev_planner.json`
+和 `env/navsim` 下的索引、训练与 v1.1 官方评分入口。
+
 运行示例及参数见 [env/README.md](env/README.md)，当前状态见
 [memory/STATUS.md](memory/STATUS.md)，正式实验结果见
-[基线报告](reports/BEVPLANNER_BASELINE.md)。不直接安装官方旧依赖列表来替换厂商 Torch。
+[基线报告](reports/BEVPLANNER_BASELINE.md)，输入修改方法、配对测试和解释见
+[消融实验报告](reports/BEVPLANNER_ABLATION.md)，下一步感知改造的代码核对与候选方案见
+[工程改造报告](reports/BEVPLANNER_SIMPLE_UPGRADE.md)。`bev_planner_fb_mmp.py` 的完整训练、
+配对Blind与冻结探针结果见[独立验收报告](reports/BEVPLANNER_FB_MMP_RESULTS.md)。
+不直接安装官方旧依赖列表来替换厂商 Torch。

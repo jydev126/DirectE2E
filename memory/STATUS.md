@@ -1,11 +1,10 @@
 # DirectE2E 当前状态
 
-最后更新：2026-12-05。BEV-Planner 状态已由服务器实时日志与取回产物核验；
-NAVSIM沿用已留存快照，未额外跟踪。
+最后更新：2026-12-07。两项工程的测试使用项目服务器及原厂 PPU。
 
 ## BEV-Planner
 
-当前两个模型均已完成12 epoch / 10,548步训练并保存final raw/EMA。
+既有两个基线均已完成12 epoch / 10,548步训练并保存final raw/EMA。
 独立评测使用相同nuScenes val：150场景、6,019帧，其中5,119帧具有完整3s未来。
 
 | 当前config | final EMA Val loss | Avg L2 (m) | CR (%) | CCR (%) |
@@ -17,7 +16,7 @@ NAVSIM沿用已留存快照，未额外跟踪。
   `work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908`。
   训练于2026-12-04 00:31:09 CST完成，exit0。iter7032主机OOM后从6153
   恢复，采用indexed infos并从raw重置EMA；历史BEV/RNG未完整恢复。
-  final EMA可作为项目开环消融主基线。修复后12个raw epoch全量验证已完成，
+  final EMA仅作为原管线开环消融的历史对照；Phase 0已实证其相机几何运动捷径。修复后12个raw epoch全量验证已完成，
   全部帧Val loss最低为epoch10（0.30728），未重训。
 - `bev_planner_ego_query.py`：run为
   `work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118`，从nuImages视觉初始化，
@@ -36,6 +35,84 @@ NAVSIM沿用已留存快照，未额外跟踪。
   `bev_planner_ego_query.py`结果位于
   `eval_results/bevplanner_b/ppu4_bs32_seed0_20261204_2118/final_ema/`，均已取回。
   nuScenes-PDMS3仅是未校准的3s开环proxy，不等于官方PDMS。
+
+Blind Test 的 `image_black`、归一化后 `image_zero`、跨场景 `image_shuffle` 已使用两份
+final EMA 分别完成相同 6,019 帧 val；baseline 的局部/全局轨迹及原生指标逐帧完全一致。
+`bev_planner.py` 的 clean/black/zero/shuffle L2 为 0.567842/2.091794/0.606762/0.601077 m；
+`bev_planner_ego_query.py` 为 0.322985/0.369041/0.325108/0.325257 m。黑图不能称“零输入”，
+其退化不能单独证明视觉场景依赖；完整表和边界见报告。无状态配置 BEV Blind 的 L2 从 0.56784 增至 3.79938 m，
+Ego Query 配置 Ego Blind 从 0.32299 增至 6.53031 m。Input × Grad 在配对的
+24 帧、22 个场景上完成；审计修复后保存 40 张相对/固定幅值图及一张跨模型对比图。
+x/y Pearson 为 0.987903/0.972602，Ego Query 原始 Ego/BEV 平方能量比均值 x/y 为
+2.6166e7/3.1513e6；不以相对热图推断纵横分工或强视觉依赖。
+轨迹移除了多余 LiDAR sensor 平移；静止例 pred/GT 起点距离均为 0.001187 m，
+四例独立刚体变换残差 ≤6.85e-13 m。运动例的 0.166–0.265 m 源自约 35–37 ms 时间戳
+位姿差，保留真实坐标，不能宣称所有例子绝对起点距离均 <0.05 m。
+正常推理、各项输入修改的数据来源与传入位置、历史控制、指标、删除对照和证据边界，
+统一详见用户要求独立编写的[消融实验报告](../reports/BEVPLANNER_ABLATION.md)。
+该报告依据现有实现及已保存结果整理，不代表新增训练或评测。
+### 旧基线 Phase 0 与新模型门禁
+
+当前两份nuScenes配置保留历史融合，关闭真实自车运动对齐；实测历史grid相对单位网格
+最大差5.96e-8、越界格数0。但相机预处理将不同曝光时刻ego位姿变换到CAM_FRONT时刻，
+rot/trans同时进入camera MLP与LSS，形成隐藏运动输入。
+`scene-0797`连续33帧零图预测与旧Blind Test最大差0；0.081/11.443m/s两帧BEV
+L2差1839.336，冻结LSS后124.921，同时冻结LSS+MLP后BEV和预测逐元素完全相同。
+旧0.606762m并非恒定输入成绩；主要运动通道在本场景已隔离。数值和解释原位写入消融报告。
+
+两final raw Adam step均10548；无状态首次走到7032，回滚6153后走4395，额外879步
+不属于final路径。两EMA counter虽都21108，无状态EMA从raw6153重置，训练不完全对称。
+R50直接加载COCO→nuImages 2D权重，不是仅ImageNet或3D/深度预训练；LSS118桶、0.5m。
+规划头最终128×128直接展平、1层8头cross-attn，无显式位置编码和融合前双路归一化。
+
+4个训练样本/24相机深度有效像素比例平均1.5137%；独立float64投影差<0.03px，
+但当前resize取整/像素中心/flip矩阵相对Pillow存在约0.7–1.25px偏差。
+独立坐标斜坡测试的修正矩阵残差<0.00777px；旧基线保留原管线，新独立管线已接入该修正。
+两个配置各两次train-mode完整反向均有限；depth权重1.0在共享视觉模块的梯度是原规划项
+28.5–53倍（无九维状态）和6.07–10.81倍（ego-query），
+不能声称已协调。每配置另有初始化与final EMA各两次eval-mode反向对照，无优化器更新。
+独立多圆/道路SDF/WTA原型已通过CPU/PPU的合成方向与mask测试及CPU有限差分，
+空地图/占位patch/50m外/无效未来梯度严格0；未接入真实地图、未来框或新头。
+
+用户已授权以新独立配置 `bev_planner_fb_mmp.py` 实施Step 1–4，连续通过五个门禁后汇总确认。
+旧Phase 0-only contract已清理。新独立配置/管线、FB-BEV、32提案头、离线缓存与训练入口已写入。
+门禁1在服务器实测通过：3805/3831最终BEV、选轨、全部提案、得分最大差全为0。
+用户已修正门禁2点为格心(30.25,5.25)：LSS峰值[74,92]，格心采样1，边界采样0.25；
+Backward四柱投影逆变换残差1.91e-6m，64→128基脉冲上采样含[74,92]的4格并列峰值0.5625，
+该点采样等于峰值。门禁2隔离学习卷积验证几何，不声称随机卷积保留单点峰值。
+全train聚类使用23930个完整未来样本，32/2048两组均已完成。28130帧地图/未来OBB/伪GT缓存完成，
+门禁3通过：额外伪GT帧比例83.5371%，平均3.85670条/帧，tau_kin=1.4454009118m，空地图0%。
+五图已取回并查看，责任碰撞/道路/车道方向脚本断言通过。
+门禁4单卡8样本×2步通过：梯度全部存在且有限，共享R=0.0243385/0.0163754，峰值allocated=21367.34MiB。
+门禁5四卡×8完整100步通过，所有训练参数梯度有限，无OOM。第11–99步平均0.588708s，
+峰值allocated=21658.47MiB、reserved=23230MiB。第100步共享R=0.0403173（backbone0.0415136/neck0.0282694）。
+按固定规则已将depth从0.2单次调为0.5并锁定，两端配置哈希一致；未追加校准，不声称校准后R已在目标区间。
+后10步训练选轨进度比0.908545；早期偏静止，道路loss曾达88.8546，后续回落，完整趋势见改造报告。
+五门禁JSON/短步日志/五张叠图/100步曲线均已取回；全量缓存位于服务器work_dirs/fb_mmp/cache/。
+用户要求定点修复后重新开训：旧正式训练在第3780步被干净停止，原日志/checkpoint保留，不用于验收。
+在线道路已同时屏蔽SDF矩形双线性内部范围与50m圆外，覆盖不全且已知区域无违规的提案不参与DAC BCE；
+在线碰撞取消低速/静止免责，离线筛选显式exempt_stopped=True。现有伪GT只扫描并失效387条（193帧），
+保留108102条；扫描核心耗时0.214s，未重生成训练SDF/OBB。CPU/PPU几何定点单测通过，越界road和梯度严格0；
+前方/侧方静止碰撞损失0.421613/0.226131，避障梯度方向正确，纯后追尾免责。
+整网2-step通过，所有梯度有限，depth仍锁定0.5，峰值allocated=20019.99MiB；不重跑门禁1–5或梯度校准。
+**修复后Step 5已全部完成并核查**：4个rank均连续10548步，final raw/EMA已保存；没有触发硬止损、没有恢复或重置EMA。
+训练约1h43m29s，训练及完整自动验收总计2h59m46s（服务器落盘时间）；最大allocated 20582.50MiB。
+中后期100步窗口进度比最低0.8525，末100步0.8944；loss与梯度范数日志有限。
+训练输出work_dirs/fb_mmp/step5_fixed/train；评测输出eval_results/fb_mmp/step5_fixed；pipeline_status为complete，相关进程已退出。
+训练commit=5d35e8ac89c1123fc2c432f02491158365551de1，评分适配commit=d53d4c8。
+源码tar SHA256=b55963230e68256a2be082da66a95106c91a001c614d3cc65dd665e0bfb8c414；
+Final EMA SHA256=931c710993792903de2bd2afcfd15eb9c3a4e91638362f548b361e5a07d219ef。
+
+完整6019帧/150场景配对推理、5119完整未来评分通过；归因24帧/22场景及Final/Initial两组冻结探针均完成。
+正常L2=1.969420m、CR=2.142346%、CCR=1.178616%、PDMS3 proxy=84.754107%，总距离比0.923234。
+image_zero/image_shuffle/bev_blind的L2=6.339605/4.720215/6.175537m，表明实际视觉依赖；不能直接推断密集语义能力。
+32提案minADE/minFDE=0.381540/0.502087m，安全比例83.3720%；实际选轨3s ADE=2.802285m，存在明显选轨误差差距。
+深度MAE/RMSE/AbsRel=2.665185m/5.326599m/0.211452；22533059个有效块级深度位置（16×16块最近稀疏点，非原分辨率像素计数）。
+冻结探针Final车辆/道路IoU=0.1019%/27.6751%，初始化对照0%/28.2105%；固定协议下未显示明显语义涌现收益。
+原始轨迹复算L2最大差3.04e-6m，评分汇总、token完整性、源代码和权重身份核验通过。
+用户本次明确要求新报告，独立结果见[完整训练与验收报告](../reports/BEVPLANNER_FB_MMP_RESULTS.md)。
+全部评测数值、4个rank训练日志及图件已取回本地；主模型checkpoint与源码tar保留服务器。此次仅核查和写报告，未新增训练或消融。
+证据[work_dirs/phase0](../work_dirs/phase0/)，图件[figure/phase0_depth](../figure/phase0_depth/)。
 
 完整配置、训练历史、指标与证据边界统一见[基线实验](../reports/BEVPLANNER_BASELINE.md)，
 算子因果证据见[推理几何修复](../reports/BEVPLANNER_DIAGNOSIS.md)，研究方向见[ROADMAP](ROADMAP.md)。
@@ -56,34 +133,121 @@ NAVSIM沿用已留存快照，未额外跟踪。
 - 全train/val标签独立重算最大误差7.67e-6m/4.98e-6m，未来mask匹配；
   val原pickle与indexed记录逐条核对通过。未穷举核对所有sweep文件。
 
-## NAVSIM数据与运行维护
+## NAVSIM 数据、训练与官方评分
 
-最新数据快照为2026-12-04 10:54–10:55 CST：131/131包已下载并通过SHA256，
-52/131完整解包；current32/32、history12/32、camera3/32、LiDAR2/32、
-metadata2/2、maps1/1。四地区地图、索引和LICENSE核验通过，
-`map_recovery/exit_status.json` success=true；旧地图失败记录已被恢复结果取代。
-尚无全部解包或场景级校验完成证据，不声明训练可用。
+- 服务器 `/dataset/yjy/navsim` 已具备 131/131 校验包和全部解包标记。四地地图已恢复，
+  下载任务遗留的地图失败项以 `map_recovery/exit_status.json` 及真实 metric cache 为准。
+- 官方 v1.1 navtrain 共 1,192 logs、103,288 个 token，四帧历史折合 152,495 个不同观测帧、
+  1,219,960 个相机路径。navtest 共 136 logs、12,146 个 token 和 142,976 个相机路径。
+  全部输入路径存在，历史帧的 lidar2ego 均为单位变换。全量核对文件名，
+  实际解码和后轴标签对照在 smoke 样本上执行。[数据审计](../work_dirs/navsim_model_validation/)
+- `configs/navsim/bev_planner.json`、`env/navsim/` 与 `mmdet3d/models/navsim_planner.py`
+  提供四帧八相机训练和官方评分。项目的 NAVSIM overlay 与 nuScenes 的 Python 路径独立。
+  从 Ego Query final EMA 实测严格加载 529 个共享 state_dict 条目，单样本两步反向、
+  同一场景重复前向与历史敏感性验证通过。单卡训练保存、EMA 验证和 epoch 边界恢复
+  已通过。在两条独立运行路径上，第 4 次更新的验证损失均为 4.3952595；
+  EMA 参数最大绝对差 6.68e-7，BN running variance 最大绝对差 3.94（该张量最大值 4718）。
+  [保存与恢复记录](../work_dirs/navsim_pipeline_validation/train/metrics.jsonl)。
+  batch 1/2 的真实八相机四帧 LSS 所有采样点与独立 float64 参考的最大坐标误差
+  均为 1.45e-5 m。[几何核查](../work_dirs/navsim_pipeline_validation/geometry.json)
+  官方 navtest 单 token PDM 缓存与 EMA 评分通过，CSV 有效 1/1，score 0；
+  权重来自仅 6/4 个训练/验证样本的 smoke。该结果只代表官方评测链路畅通，不代表模型性能。
+  [PDM smoke](../eval_results/navsim/smoke_0f206a62842b59b2_wxtj9iq0/verified.json)
+- 服务器完整 `work_dirs/navsim/navtrain.sqlite` 按官方日志分为 85,109 个训练样本、
+  18,179 个验证样本，SQLite 完整性核验通过。[索引记录](../work_dirs/navsim/index.json)
+  四卡以该索引取 64 个训练、32 个验证样本，按正式配置 4 卡 × 2 样本 × 4 次累积
+  完成两次更新、EMA 验证和 checkpoint 保存；双卡另核对 17 个验证样本无重复汇总。
+  [四卡运行记录](../work_dirs/navsim_pipeline_validation/ddp4/metrics.jsonl)
+- Checkpoint 已绑定 resolved visual config 与 SHA256；真实保存/Agent 加载通过，
+  mean/std/input_size/grid_config 漂移、缺失 hash 及实际源配置变化均拒绝。
+  训练与官方 Agent 特征逐元素相同，轨迹最大差 0。
+  [配置绑定验收](../work_dirs/audit_fixes/checkpoint_smoke/agent_verification.json)。
+- TF32 前向对照：4 个真实样本、三次重复，最大位置误差 0.000215054 m，
+  相对 L2 最高 0.000310414，重复差 0；配置显式开启 matmul/cudnn TF32。
+  随后同精度完整完成 200-update 四卡压测，loss/梯度全有限，exit 0、无 OOM。
+  [精度记录](../work_dirs/audit_fixes/precision/precision.json)。
+- 全量 8 epoch 训练与全量 navtest 评分未启动且本轮明确禁止。用户授权轻量闭环：
+  复用已审计的 200-update 证据，构建全量 metric cache，按耗时门槛执行 1,000-update 短训，
+  再执行固定子集官方 PDM 抽测。模型与 nuScenes 保持不变。
 
-- 数据：`/dataset/yjy/navsim`，归档在`_archives`；
-  manifest/日志/markers：`work_dirs/navsim_download_20261204_0305`。
-- 解压受PolarFS/FUSE写入与close等待限制：1,000次线程采样911次等待FUSE，
-  另一组727次落在close；100×192KiB临时写探针close均值17.91ms，
-  gzip解码到空设备约92.6MB/s。不能进一步定位存储内部组件。
-- 已使用低优先级两线程辅助解包已校验test包，与原train任务隔离，按文件
-  边界停止、完整包才写marker。两个LiDAR试包及两个camera包各抽查5文件
-  SHA256通过。20s采样原线程15.03MB/s、两个camera线程合计16.61MB/s；
-  文件类型不同，不作为严格加速倍数。运维证据在run的`parallel_extract/`。
-- 地图ZIP已兼容根目录LICENSE，现有文件按CRC与大小核对，不匹配才原子
-  替换；合成ZIP和实际地图恢复通过。下载/解包用法见[env](../env/README.md)。
-- 数据准备已获授权；不持续主动跟踪，不启动NAVSIM训练。
-  迁移的抽样文献依据与未执行方案仅保留在[ROADMAP](ROADMAP.md)。
+### NAVSIM 开跑前压测验收
+
+问题是正式四卡训练是否稳定、输入等待是否限制吞吐。固定官方完整索引（85,109 train / 18,179 val）、
+源 Ego Query final EMA、seed=0、8 epoch LR 日程、4×2 batch、累积 4 次（global BS=32），
+只调整输入缓存/并发。先做 FP32/TF32 前向、checkpoint/Agent 与输入一致性，再做四卡短窗定位
+和完整 200 optimizer updates；非有限 loss/梯度、输入不一致、设备错误或 OOM 时停止。
+
+| 配置与范围 | data_time (s/update) | iter_time (s/update) | samples/s |
+|---|---:|---:|---:|
+| workers=3、prefetch=1、LRU=48；31-update 定位运行的第 11–31 步 | 1.658842 | 3.348061 | 9.5578 |
+| **workers=4、prefetch=2、LRU=512；完整 200-update 的第 11–200 步** | **0.570595** | **2.344554** | **13.6487** |
+
+定位运行因输入等待偏高主动停止，不能当作完成的 200-update 测试。最终运行覆盖 6,400 个训练
+样本呈现（完整索引随机采样的前 200 次更新），无数值异常、无 OOM，进程 exit 0，未生成训练 checkpoint。
+迭代时间取各 rank 最大值并在 optimizer update 边界同步设备；data_time 是四个 microbatch 的
+host DataLoader 等待之和，可与上一 microbatch 的反向重叠，不能直接等同设备空闲占比。
+最终稳定窗口 iter_time 中位数 2.4683 s，范围 1.7924–2.7175 s。
+
+定位运行第 11–31 步每卡 33 次采样，PPU 0/1/2/3 利用率均值为
+55.94% / 70.42% / 53.45% / 69.64%，峰值设备内存 24,547 / 24,547 / 25,998 / 25,998 MiB。
+最终压测 PPU 0/1/2/3 利用率均值为 **88.05% / 88.00% / 92.17% / 86.46%**，
+来自厂商 nvidia-smi 每 2 秒采样，按第 11–200 次更新时间戳筛选，每卡 222 次。
+各卡峰值设备内存为 24,678 / 24,678 / 26,128 / 26,128 MiB（每卡容量 98,304 MiB）。
+
+按 21,280 次更新外推，训练 **13.86 h**；20 个验证 batch（全四卡共
+160 样本，11.431 s）外推八次完整 val 为 **2.89 h**，
+预计合计 **16.75 h**。单 epoch 训练 **1.73 h**，含验证 **2.09 h**，
+均超过用户的 1.5 h 门槛，因此轻量闭环固定 1,000 updates。
+这是当前 PPU/存储条件下的估计，不含 checkpoint I/O；
+验证使用短窗且含启动开销，不能当作完整 epoch 实测。
+
+缓存按尺寸/内参/畸变精确值复用，未改变任何 remap 或归一化运算；8 个真实样本、256 张图的
+映射、内参与全部训练/Agent 特征逐元素相同。随机 512 个 index 样本中只有 5 组内参/畸变，
+不支持将改善单独归因于 LRU 扩容；并发/预取、缓存温度及短窗长度共同影响前后比较。
+两次训练相同前 31 次更新的 rank0 loss/grad norm 最大差为 7.96e-05/0.00265，
+不把底层并行训练当作 bitwise 复现；预处理张量一致性是另行直接核验的结论。
+
+[完整压测汇总](../work_dirs/audit_fixes/navsim_benchmark_200/benchmark.json)
+· [逐步日志](../work_dirs/audit_fixes/navsim_benchmark_200/metrics.jsonl)
+· [利用率原始数据](../work_dirs/audit_fixes/navsim_benchmark_200/utilization.csv)
+· [I/O 前后对照](../work_dirs/audit_fixes/io_comparison.json)
+· [预处理逐元素验证](../work_dirs/audit_fixes/rectification_parity.json)。
+
+### NAVSIM 轻量闭环验收
+
+2026-12-07 核对本地与服务器旧压测源码哈希、模型、正式配置和旧运行证据一致；
+在现有底座仅新增 update 受限训练、官方全量缓存的并行 worker 与覆盖汇总、每 log 中部 token
+抽测、轨迹审计和 Agent 哈希回归单测。不改模型或原预处理。真实训练 checkpoint 旧哈希核验
+已通过；新增 `env/tests/test_navsim_visual_hash.py` 正/负两分支的单测在服务器 exit 0。
+`work_dirs/navsim/light_acceptance/hash_test.log`。
+
+固定完整索引、seed0、4×2×4、源 Ego Query final EMA、原 8 epoch LR 日程和 TF32 开关，
+只限制 1,000 次 optimizer update；每 100 步记录全 rank 训练平均 loss 和梯度范数，
+非有限 loss/梯度、设备错误、OOM 或覆盖失败时退出，不继续 PDM。
+停止后完整 EMA val（18,179 样本），同一个 checkpoint 包含 raw、EMA，
+partial_epoch 标记且拒绝 epoch 边界恢复。评测固定每个官方 log 中部一个 token，共 136；
+以官方评分 CSV 及轨迹审计验证有限性、尺度、覆盖和均值。
+缓存使用官方 CPU process pool，先单 token 验证，正式 8 workers；
+与 GPU 短训独立运行，节省等待时间。仅在两者均成功后进行子集评分。
+
+服务器运行入口和退出文件：`work_dirs/navsim/light_acceptance/run.sh`、
+`pipeline.pid`、`cache_probe.exit`、`cache.exit`、`train.exit`、`pdm.exit`、
+`pipeline.exit`。当前已验证单 token 并行 cache probe exit 0；实际短训已进入前两次更新，
+完整 cache 已启动，尚未验证覆盖或最终 loss/PDM。目标落盘路径
+`work_dirs/navsim/metric_cache/navtest`、
+`work_dirs/navsim/light_acceptance/train/step_1000.pth`、
+`eval_results/navsim/light_acceptance`。未产生完整 8 epoch 或正式全量 PDM 成绩。
+具体命令见 [env](../env/README.md)。
 
 ## 文档与产物
 
-现有文档原位更新。`reports/`只保留模型基线与推理修复两份实验报告；
-`figure/`保留有效训练图和修复后的逐epoch训练/验证图。环境操作放`env/README.md`，运行维护放本文件，
+现有文档持续原位更新。`reports/`保留基线、推理修复、消融与工程改造报告；
+简单改造报告保留Phase 0实测及本轮实现、门禁证据；用户指定独立设计与完整验收报告分别为BEVPLANNER_FB_MMP_DESIGN.md和BEVPLANNER_FB_MMP_RESULTS.md。
+`figure/`保留本地训练与验证曲线及两个模型的 BEV 归因图，已忽略并取消Git跟踪（commit `df985bb`）。环境操作放`env/README.md`，运行维护放本文件，
 原始/派生数据放忽略的`work_dirs/`和`eval_results/`；用户临时说明放忽略的
 `temp/`。不再保留按提问、进度或日期追加的独立报告。
+本地关键配置、训练/推理入口及规划头源码摘录见
+`temp/repository_key_contents.md`（临时文件，不入Git；源码阅读不代表新的服务器运行核查）。
 
 ## Git 与实验入口
 

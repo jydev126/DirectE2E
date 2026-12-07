@@ -1,10 +1,12 @@
 # BEV-Planner nuScenes 基线实验
 
-更新：2026-12-05。基线训练 run：`bevplanner_ppu4_bs32_seed0_20261203_1908`。
+更新：2026-12-06。基线训练 run：`bevplanner_ppu4_bs32_seed0_20261203_1908`。
 
 ## 问题与当前结果
 
-本项目可用第 12 epoch 的 **final EMA** 作为 nuScenes 开环规划消融的主基线。
+第12 epoch的 **final EMA** 保留为原管线nuScenes开环消融的历史对照。
+Phase 0已实证相机跨曝光ego变换携带运动信息，不能称为干净的无状态视觉基线；
+详见[数值自证与准入结论](BEVPLANNER_SIMPLE_UPGRADE.md)。
 对照模型为论文表 1 ID 10，无 ego-status 输入，使用四帧历史。官方配置启用
 自定义分布式验证钩子，钩子实际评测 EMA。选择这一权重遵循该入口的行为。
 论文表格未给出 ID 10 对应的权重哈希。[论文表 1](https://arxiv.org/html/2312.03031v2#S4.T1) ·
@@ -19,7 +21,7 @@
 | 同一步 final raw | 0.58273 | 0.60559 | 4.26516 |
 
 同一权重固定报告三项指标，后续改动可沿用同一 split、几何修复与评测入口比较。
-该结论支持本项目的实现和训练结果作为对照。当前只有一次独立训练，剩余差值的
+该结论仅支持原管线内部对照，不作为移除隐藏运动通道后新方案的公平基线。当前只有一次独立训练，剩余差值的
 来源及跨训练波动尚未测定。
 
 旧推理代码的坐标变换错误使原 12 epoch raw 与 final EMA 验证全部无效。
@@ -305,6 +307,140 @@ not exact NAVSIM smoothing. See [NAVSIM v1.1 scorer](https://github.com/autonomo
 GT comfort仅48.27%，说明此插值/阈值协议对原始日志轨迹敏感，尚未完成
 comfort proxy校准；不能把模型C接近100解读为驾驶优于人类，也不能将
 PDMS3与官方NAVSIM/DriveArena分数直接比较。这项限制不影响原生L2/CR/CCR。
+
+## Final EMA 的 Blind Test
+
+固定两份 final EMA、同一 nuScenes val、seed=0、FP32/TF32，只改变指定输入。
+各模型覆盖 150 场景、6,019 帧；指标在完整 3s 未来的同一批 5,119 帧上计算。
+L2/CR/CCR 是 1/2/3s 原生指标均值，PDMS3 是项目 3s 开环 proxy（0–100），不是官方 NAVSIM PDMS。
+先跑两帧原生评分一致性检查，再全量执行；token、场景重置、非有限值或原生指标不符即停止。
+
+- `bev_blind`：规划头入口的 BEV 置零。
+- `image_black`：原始 RGB 黑图按原管线归一化，值为 `-mean/std`，**不是零输入**。
+- `image_zero`：归一化之后 `torch.zeros_like(imgs[0])`。
+- `image_shuffle`：按目标 token 的固定散列，从其他 val 场景抽取当前六相机图像，保留目标
+  帧标定、command 和标签。记录全部 donor token/scene；两模型配对一致，全部 donor 场景不同。
+- `ego_blind`：Ego Query 的九维状态置零。
+
+各分支独立维护 planner memory；三个图像分支还各自维护 encoder 历史，按目标场景边界
+重置，完整场景内每帧都执行同一干预。Shuffle 保持真实图像内容分布，但有意破坏图像与
+目标标签、几何和时序关联；它减少黑图分布异常这一混淆，不能证明消除了所有分布变化。
+
+| 配置 | 条件 | L2 (m) | CR (%) | CCR (%) | PDMS3 |
+|---|---|---:|---:|---:|---:|
+| `bev_planner.py` | baseline | 0.567842 | 0.618610 | 4.343296 | 85.931361 |
+| `bev_planner.py` | bev_blind | 3.799377 | 9.734974 | 8.009377 | 67.253515 |
+| `bev_planner.py` | image_black | 2.091794 | 5.710751 | 5.613075 | 74.890704 |
+| `bev_planner.py` | image_zero | 0.606762 | 0.703262 | 4.382366 | 85.221671 |
+| `bev_planner.py` | image_shuffle | 0.601077 | 0.703262 | 4.603764 | 85.258888 |
+| `bev_planner_ego_query.py` | baseline | 0.322985 | 0.475353 | 3.119099 | 87.920119 |
+| `bev_planner_ego_query.py` | bev_blind | 0.357737 | 0.462330 | 3.132122 | 87.623142 |
+| `bev_planner_ego_query.py` | image_black | 0.369041 | 0.533958 | 3.294914 | 87.830931 |
+| `bev_planner_ego_query.py` | image_zero | 0.325108 | 0.475353 | 3.158169 | 88.001419 |
+| `bev_planner_ego_query.py` | image_shuffle | 0.325257 | 0.442795 | 3.112587 | 88.002197 |
+| `bev_planner_ego_query.py` | ego_blind | 6.530314 | 9.982418 | 0.286514 | 46.792823 |
+
+两个模型新 baseline 在全部 token 上的局部/全局轨迹与既有 final EMA 最大差均为 0 m，
+原生 L2/碰撞指标完全一致。原 `image_blind` 现明确称 `image_black`，其数值保持一致。
+
+`bev_planner.py` 的 `image_zero`/`image_shuffle` L2 仅比 clean 增加 6.85%/5.85%，
+与黑图的 +268.38% 明显不同。`bev_planner_ego_query.py` 对应增幅仅 0.66%/0.70%，
+黑图为 +14.26%。所以 BEV 置零或黑图退化不能单独证明模型依赖当前视觉场景语义；
+归一化零图和真实图像置乱揭示了这一证据边界。各分支仍保留目标帧标定、位姿字段、历史特征
+与 command；当前配置关闭历史 BEV 的显式自车运动补偿，不能将字段保留等同于已经启用对齐。
+新增Phase 0在同场景33帧隔离出相机跨曝光ego变换的运动通道：冻结LSS后误差明显增加，
+同时冻结LSS与camera MLP后静止/高速帧BEV和预测完全相同。完整结果见消融报告，
+本表仍是原管线的全量数值，不代表干净的无运动输入对照。
+
+Ego Query 的状态置零 L2 为 6.5303 m，而 BEV 置零为 0.3577 m；状态置零后的预测更接近
+静止，不能把同时降低的 CCR 解读为规划改善。所有结论限于这两份单种子权重和该评测协议。
+
+逐时距指标、绝对差、相对差、逐帧预测与 donor 配对均保存。
+[无状态模型汇总](../eval_results/blind_test_audited/bev_planner/summary.json)
+· [Ego Query 汇总](../eval_results/blind_test_audited/bev_planner_ego_query/summary.json)
+· [无状态逐帧审核](../eval_results/blind_test_audited/bev_planner/paired_audit.json)
+· [Ego Query 逐帧审核](../eval_results/blind_test_audited/bev_planner_ego_query/paired_audit.json)。
+
+## 纵向与横向 BEV Input × Grad
+
+固定两份 final EMA、nuScenes val、seed=0、FP32/TF32。按 GT 末点分 stopped/straight/left/right，
+每层从 6 个不同场景确定性抽样，共配对 24 帧、22 场景；从场景起点回放 390 帧。
+两模型全部回放预测与既有全 val final EMA 最大差均为 0 m。首帧 CPU 独立反向与 PPU
+的相对 L2 误差：`bev_planner.py` x/y 为 0.08369%/0.07533%，
+`bev_planner_ego_query.py` 为 0.01221%/0.01176%。
+
+归因公式不变：对实际 command 的每个累计 waypoint x/y 分别求梯度，
+`A[t,h,w] = ||Grad(F)[t,:,h,w] × F[:,h,w]||₂`，再取六个时距均值。
+相对图除以空间总量；原始图保持该幅值，所有模型/轴使用相同线性色标 `[0,0.001]`。
+相对图明确标记逐图 PowerNorm；所有标题写原始 q99/max，Ego Query 另写 Ego/BEV 能量比。
+[固定色标原始幅值对比](../figure/bev_attribution/raw_comparison.png)。
+
+下表均是逐帧统计量的等权均值；q99/max 的均值与聚合原始图的 q99/max 不是同一统计量。
+
+| 配置 | 轴 | 原始 sum | 原始 q99 | 原始 max | 归一化峰值（%/cell） |
+|---|---|---:|---:|---:|---:|
+| `bev_planner.py` | x | 0.462578 | 0.000390902 | 0.031142 | 4.96575 |
+| `bev_planner.py` | y | 0.0446209 | 4.05967e-05 | 0.00158227 | 5.83143 |
+| `bev_planner_ego_query.py` | x | 0.15635 | 4.10849e-05 | 5.0045e-05 | 0.0443515 |
+| `bev_planner_ego_query.py` | y | 0.0399199 | 7.82428e-06 | 9.36319e-06 | 0.0390508 |
+
+空间相关性按每帧计算，再等权取均值。黑图使用独立的完整场景历史；LOO 是六次
+“仅当前帧单相机置为原始黑图”的归因均值，每次使用完全相同的 clean 前序 encoder 历史。
+`||F||` 是通道 L2，`||Grad||` 是通道 L2 后六时距均值。
+
+| 配置 | 比较 | x Pearson / cosine | y Pearson / cosine |
+|---|---|---:|---:|
+| `bev_planner.py` | x vs y | 0.987903 / 0.986095 | 同左 |
+| `bev_planner.py` | clean vs image_black | 0.690176 / 0.695943 | 0.697413 / 0.706558 |
+| `bev_planner.py` | clean vs LOO 均值 | 0.903238 / 0.904718 | 0.920027 / 0.922900 |
+| `bev_planner.py` | Grad×F vs F | 0.415887 / 0.335759 | 0.430201 / 0.367243 |
+| `bev_planner.py` | Grad×F vs Grad | 0.982019 / 0.975740 | 0.977915 / 0.958585 |
+| `bev_planner_ego_query.py` | x vs y | 0.972602 / 0.979176 | 同左 |
+| `bev_planner_ego_query.py` | clean vs image_black | 0.892788 / 0.935502 | 0.877742 / 0.939532 |
+| `bev_planner_ego_query.py` | clean vs LOO 均值 | 0.995541 / 0.997762 | 0.995577 / 0.998110 |
+| `bev_planner_ego_query.py` | Grad×F vs F | 0.746296 / 0.873033 | 0.783681 / 0.907996 |
+| `bev_planner_ego_query.py` | Grad×F vs Grad | 0.866628 / 0.904005 | 0.585774 / 0.880870 |
+
+删除实验固定 planner 输入：删除最高归因的 `ceil(5% × H × W)` 个空间格点的全部通道，
+与同样数量格点的 20 次确定性随机删除比较；每次恢复独立 head 状态。
+`ΔTraj` 是相对 clean 的六个 waypoint 欧氏距离均值（不是 GT L2），胜出指 Top 的轨迹变化更大。
+未删除的对照重算与 clean 差 <1e-4 m。
+
+| 配置 | 轴 | Top-5% ΔTraj (m) | Random-5% ΔTraj (m) | 胜出率（480 对照/轴） |
+|---|---|---:|---:|---:|
+| `bev_planner.py` | x | 2.820945 | 0.024842 | 100.0% |
+| `bev_planner.py` | y | 2.902047 | 0.024986 | 100.0% |
+| `bev_planner_ego_query.py` | x | 0.105445 | 0.009793 | 100.0% |
+| `bev_planner_ego_query.py` | y | 0.102445 | 0.009791 | 100.0% |
+
+Ego Query 同时对 9 维 `gt_ego_lcf_feat` 求 Input×Grad，能量定义为逐 waypoint 的
+`Σ(Input×Grad)²` 再取六时距均值；BEV 同样对全部 4,194,304 个元素求平方和。
+下表为逐帧比值均值，按元素归一化比为 `(Ego能量/9)/(BEV能量/4,194,304)`。
+
+| 轴 | Ego 原始能量 | BEV 原始能量 | Ego/BEV 原始能量比 | 按元素归一化能量比 |
+|---|---:|---:|---:|---:|
+| x | 142.365 | 6.43545e-06 | 2.6166e+07 | 1.21943e+13 |
+| y | 1.16259 | 2.77951e-07 | 3.15127e+06 | 1.4686e+12 |
+
+x/y 高相关是权重的真实特征，不能解读为清晰的纵横语义分工。Ego Query 的局部归因能量
+由自车状态主导，黑图与 clean 的图形仍高度相似，LOO 均值与 clean 更接近。Top 删除比随机
+有效表明局部排序具有干预作用，但其平均 ΔTraj 只有约 0.10 m；不能仅凭相对色阶把它
+描述成强视觉依赖。平方能量比受模型局部导数与输入表征影响，不是全局因果贡献百分比。
+分层样本不代表全 val 频数；未做全量归因或跨种子置信区间。
+
+轨迹叠图删除了错误的 `+lidar2ego_translation`，仅做 LiDAR ego → CAM_FRONT ego 刚体变换。
+用户确认采用保留真实变换的验收口径：四例 pred/GT 共起点，独立齐次变换的最大残差为 6.85e-13 m。静止示例 `scene-0925/4827`
+两条轨迹起点距 CAM_FRONT 原点均为 0.00118742 m，满足 <0.05 m。
+其余直行/左转/右转示例分别为 0.186561/0.265024/0.165905 m：这是约 35–37 ms 的
+真实 ego 位姿时差，不能在保留真实刚体变换的同时宣称绝对距离全部 <0.05 m。
+图中直接标注该位移，未平移热图、GT 框或车道线来伪造共原点。
+
+每个模型保存 20 张图（四例 × 两轴 × 相对/原始，加四张聚合图），以及每帧原始数组、
+黑图/LOO 数组、随机删除值和统计。
+[无状态汇总](../eval_results/bev_attribution/bev_planner/summary.json)
+· [Ego Query 汇总](../eval_results/bev_attribution/bev_planner_ego_query/summary.json)
+· [无状态图件](../figure/bev_attribution/bev_planner/)
+· [Ego Query 图件](../figure/bev_attribution/bev_planner_ego_query/)。
 
 ## 产物与复现入口
 
