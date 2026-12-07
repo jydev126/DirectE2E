@@ -258,7 +258,7 @@ partial_epoch 标记且拒绝 epoch 边界恢复。评测固定每个官方 log 
 标签 `upstream/bevplanner-01c28d6`。上移前首提交在本机
 `refs/archive/prefixed-baseline`；原研究历史仍在 `.git/legacy/bevplanner.git`。
 本地项目适配和`bev_planner_ego_query.py`实现已提交并推送到
-`origin=https://github.com/jydev126/DirectE2E.git`，官方仓库保留为`upstream`。
+`origin=git@github.com:jydev126/DirectE2E.git`，官方仓库保留为`upstream`。
 服务器Git仍保留官方根基线与未提交适配；正式run的provenance按实际源码
 内容记录哈希，不以两端Git HEAD相同为前提。
 
