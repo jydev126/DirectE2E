@@ -1,6 +1,6 @@
 # DirectE2E 当前状态
 
-最后更新：2026-12-07。两项工程的测试使用项目服务器及原厂 PPU。
+最后更新：2026-12-08。两项工程的既有测试使用项目服务器及原厂 PPU。
 
 ## BEV-Planner
 
@@ -129,15 +129,26 @@ FB-MMP 验证帧 4504 两轴归因相对原 NPZ 的最大绝对差为 9.32e-10 �
 
 完整配置、训练历史、指标与证据边界统一见[基线实验](../reports/BEVPLANNER_BASELINE.md)，
 算子因果证据见[推理几何修复](../reports/BEVPLANNER_DIAGNOSIS.md)，研究方向见[ROADMAP](ROADMAP.md)。
-跨模型的配对换图、异步几何冻结、伪 GT 与选轨归因见[五分钟阶段报告](../reports/VISUAL_PLANNING_BRIEF.md)和[内嵌配图 PDF](../reports/VISUAL_PLANNING_BRIEF.pdf)。
+跨模型的配对换图、异步几何冻结、伪 GT 与选轨归因见[图文阶段报告](../reports/VISUAL_PLANNING_BRIEF.md)。
+报告按建仓与基线、Ego/导航依赖、LSS 动态信息、x/y 归因、两点问题分析、模型与监督改造、重训结果的顺序展开。方法和结果均直接写入，包含五张实测图、损失表及模型前向和沿轨采样归因的两幅 Mermaid 示意。
 报告复用了既有权重与逐帧结果。回放中的 `scene-0013 / 118`、`scene-0016 / 236、239` 分别仅余 0.5、1.5、0 秒专家未来；
 完整三秒转弯和直行选速反例可分别查看 `scene-0632 / 3018` 与 `scene-0271 / 1402`。
 
 ## 环境与nuScenes
 
+- 当前服务器本次只读核对：系统有 66 个逻辑 CPU、64 个在线，cgroup 配额 64 核；内存及 cgroup 上限 750 GiB。共 8 个 PPU 节点；允许使用物理 4–7，已分别确认均为 PPU-ZW810E、每卡 98,304 MiB 显存。未经用户明确说明禁止对物理 0–3 操作，运行在前四卡的线程或任务也不干预；详情见 [SERVER](SERVER.md) 和 [DECISIONS](DECISIONS.md)。
+
+- 2026-12-08 重上线后用户已执行项目恢复脚本，OSS 普通文件大小对比差异 0、64 链接匹配，
+  FB-MMP final EMA 与 NAVSIM step1000 哈希匹配。NAVSIM 131/131 原包大小与清单一致，
+  索引 quick_check=ok、103288 样本。用户授权后已恢复交互 `.bashrc` 和个人 SDK，原厂 Torch
+  识别 8 张 PPU-ZW810E，最小反向正确；项目内兼容依赖重建 exit0，PPU preflight、MMCV NMS、
+  BEVPoolv2 前反向、baseline 模型构建及 nuScenes 样本/map 检查通过。baseline final EMA 单帧输出与
+  FB-MMP 同帧选轨及32提案相对原同 token 轨迹最大坐标差均0，FB-MMP 两轴归因有限；
+  NAVSIM train/val 样本、step1000 EMA 严格加载及单样本前向通过。
+  这些是恢复 smoke，非正式指标复现；详细见 [SERVER](SERVER.md)。
 - 本地`/home/jiayu/1_Projects/DirectE2E`；远端`/ada/yjy/DirectE2E`；
   SSH key已验证。实例入口见[SERVER](SERVER.md)。
-- 4×PPU-ZW810E，98,304MiB/卡；厂商Python3.12.7、
+- 既有实验为4×PPU-ZW810E，98,304MiB/卡；新实例已识别8张PPU-ZW810E；厂商Python3.12.7、
   Torch `2.9.0+ali.10.ppu2.1.0.cu130`，SDK `/ada/yjy/ppu-sdk`。
   项目独立uv venv复用system site packages，没有替换厂商Torch。
 - NumPy1.26.4、MMCV1.6.1、MMDet2.26.0、MMSeg0.29.1、
@@ -277,6 +288,68 @@ CSV token 覆盖及全部子项均值独立重算通过，EMA 评测 checkpoint 
 短训、精度、缓存元数据、评分及 token/轨迹均已取回本地；大 checkpoint 和全量 cache 保留服务器。
 未执行完整 8 epoch、全量 PDM 或任何模型结构修改。
 具体命令见 [env](../env/README.md)。
+
+### NAVSIM V2-A 正式训练启动准备
+
+2026-12-08 三门禁完成后，用户明确授权将 w_seg 改为 10.0，提交快照后后台连续训练 8 epoch。
+本次只跟踪正式训练前 100 updates；最终三项验收须等用户另行通知，禁止自动启动。
+现有 SummaryWriter/TensorBoard 2.20.0 可用，未安装依赖或改动厂商 Torch/NumPy。
+rank 0 每 20 步写完整有效 batch/DDP 汇总训练指标，验证每 epoch 写全量指标（含总路程比）。
+CPU 四 rank 的 NaN/Inf/验证进度注入测试均通过，所有 rank 正常同步退出、stop_status 与
+TensorBoard 故障事件持久化；Epoch 1 低进度不停止，Epoch 2 的 0.60 放行、0.59 熔断。
+正式训练尚未启动，当前准备 Git 快照。
+用户纠正设备分配后，已加入项目级物理节点保护；仅允许物理 4–7。受保护预检的逻辑
+0–3 UUID 与后四卡 PCI 一一匹配，实际打开节点仅 4–7。旧设备作业已退出，不能以
+新预检倒推旧作业归属；当前验收使用 `gate1_guarded`、`two_step_guarded` 和 `benchmark`。
+
+独立 V2-A 配置/模型/缓存/训练/诊断入口已写入。纯视觉、原生 Torch 投影/采样、四帧对齐、
+25% Temporal Dropout、训练期检测+分割、64 提案三层解码、40% Ego/Command Dropout、
+五维安全质量与无状态选轨已接通。预测航向用于下一层采样与在线车身几何。
+官方 Pacifica 长 5.176、宽 2.297、后轴到车心 1.461 m；四圆采用四等分车身外接圆，
+旧 nuScenes 默认几何不变。nuImages backbone 严格初始化 318 项。
+
+门禁 1 在保护下重跑 exit0：CPU/PPU 道路越界损失和梯度严格 0、未知 DAC 屏蔽，
+静止前/侧碰撞损失大于 0；正常哈希放行、篡改拒载；Agent 不实例化辅助头且调用数 0，
+重复单 token 逐元素相同，训练/Agent 预处理最大差 0。visual_config SHA256：
+`6be4cd6b6290c520478fd7b5785d210e3522daeedad41315aa827b2c5e639ea6`。
+(30,5) 落在 [iy=74,ix=92]，位于格边界，双线性采样为 1/4 峰值；
+(30.25,5.25) 格心读完整峰值。反投影几何隔离学习卷积验证，不宣称随机卷积保持单点峰值。
+受保护 DDP 两步所有训练梯度有限，峰值 allocated 26291.13 MiB。
+训练两步后 TF32 最大差 0.0003812909，全部提案最大差 0.0000382662 m，有限且低于 1e-3，
+matmul TF32 开启；初始化对照最大差 0.0005617738。
+v1 哈希正负回归通过；navtest 缓存复核 12146/12146，缺失/失败/额外均为 0。
+
+全量离线缓存已完成并逐帧审计：103288 帧（85109 train / 18179 val），1192 logs；
+64/1024 词表仅用 train、seed0/n_init10。500745 条伪 GT，全量 NC/DAC、NMS、专家间距
+检查通过；有伪 GT 帧比例 96.6695%，均值 4.84805，空地图 0%。tau_kin=3.4635326862 m，
+21277 个训练样本权重 2.5，val 全为 1。2828328 个检测目标、20003587 个有效未来框步。
+缓存 identity SHA256：`41b2814bc74173ab74f01655f9b8d27ecf53a2adb3108016a478e604a061be76`。
+生成源码归档绑定原 identity；新增可选预测航向不改变离线默认几何。
+五张图已取回 `figure/navsim_v2a/` 并逐张查看：3 个经地图验证的路口、2 个跟车样本，
+语义/检测/速度/专家/合法伪 GT 叠图未见坐标错位，未来框独立复算最大误差 1.66e-6。
+其中一个低进度跟车样本合法伪 GT 为 0，如实保留。审计位于 `work_dirs/navsim/v2a/gate2/`。
+
+100-update 门禁 exit0：物理 4–7、4×2×4、6 workers/rank、prefetch2；全步骤 loss/梯度
+有限，未缺梯度、未 OOM。稳态 17–99 步 data_time=0.0020728 s、iter_time=2.4313377 s；
+全 100 步峰值 allocated=27056.19 MiB、reserved=27896 MiB，包含单次梯度校准开销。
+21280 更新纯训练预计 14.3719 h；以 160 个 val 样本计时外推每轮全 val、加保存后约 15.9417 h。
+该估计不含最终全 navtest PDM 与探针。管理工具返回 No devices，改用原生 Torch 三步
+采样窗口内 kernel 活动时间：物理 4/5/6/7 分别 56.8420/57.6535/55.9984/59.0660%；
+不是硬件管理口径的 SM occupancy。profiler 包含 CPU/GPU 同名标记，汇总只取 host 窗口，
+原始 trace 留服务器并记录 SHA256；吞吐估计排除 profiler 开销。
+
+门禁仅在第 100 步、完整有效 batch32 上校准一次，得到 w_det=0.9418537298、
+w_seg=44.9385714452。用户本次明确覆盖正式训练 w_seg=10.0，w_det 不变；不重做校准。初始分割/规划梯度比仅 0.01714（BEV）/0.02890（backbone），
+因此分割权重增幅明显。校准后加权 det:seg:plan 比值为 BEV 1.46731:0.77006:1，
+backbone 0.68152:1.29860:1，全部落在 [0.5,2.5]；未网格搜索或重复测量校准。
+未经权重加权的 det/seg/plan 梯度范数分别为 BEV 0.0476197/0.000523786/0.0305668、
+backbone 6.00862/0.239959/8.30385。最终配置与 `benchmark/benchmark_verified.json` 已取回。
+
+早期质量现象如实保留：末 10 步选轨进度比的逐 batch 算术均值 0.41149（首 10 步 1.33879）。
+当前仅处于 1000-step warmup 前 100 步，尚非用户定义的中后期硬止损阶段；不能把稳定性门禁
+当作最终性能通过。正式训练中后期 100-update 总路程窗口低于 GT 60% 仍立即停止。
+8 epoch / 21280 更新已获后台启动授权；从 Epoch 2 末起另加 val 总路程比 <0.60 熔断。
+官方全量 PDM、1000-token 配对诊断及独立冻结探针等用户在训练结束后另行通知。
 
 ## 文档与产物
 

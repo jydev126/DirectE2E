@@ -26,10 +26,11 @@ def headings(path):
     return torch.stack(result, -1)
 
 
-def body_circles(path):
-    yaw = headings(path)
+def body_circles(path, geometry=None, path_heading=None):
+    length, width, radius, center_offset = geometry or (LENGTH, WIDTH, RADIUS, CENTER_OFFSET)
+    yaw = headings(path) if path_heading is None else path_heading
     direction = torch.stack((yaw.cos(), yaw.sin()), -1)
-    offsets = path.new_tensor([-.375, -.125, .125, .375])*LENGTH + CENTER_OFFSET
+    offsets = path.new_tensor([-.375, -.125, .125, .375])*length + center_offset
     return path[..., None, :] + direction[..., None, :]*offsets[:, None], yaw
 
 
@@ -45,15 +46,16 @@ def sample_bev(bev, points):
     return sampled[:, :, :, 0].transpose(1, 2).reshape(*points.shape[:-1], bev.shape[1])
 
 
-def safety_geometry(path, valid, boxes, box_valid, sdf, has_map, exempt_stopped: bool = False):
+def safety_geometry(path, valid, boxes, box_valid, sdf, has_map, exempt_stopped: bool = False, geometry=None, path_heading=None):
     """Per-sample losses and mode targets, with no gradient from masked steps.
 
     path [B,K,6,2], OBB [B,A,6,5], SDF [B,288,288]. Rear-impact
     exemption uses the nearest contact on the actor OBB and closing motion.
     """
+    length, width, radius, center_offset = geometry or (LENGTH, WIDTH, RADIUS, CENTER_OFFSET)
     valid = prefix_valid(valid)
     path = torch.where(valid[:, None, :, None], path, torch.zeros_like(path))
-    centers, yaw = body_circles(path)
+    centers, yaw = body_circles(path, geometry, path_heading)
     good = box_valid.bool() & torch.isfinite(boxes).all(-1) & (boxes[..., 2:4] > 0).all(-1)
     boxes = torch.where(good[..., None], boxes, torch.zeros_like(boxes))
     rel = centers[:, :, None]-boxes[:, None, :, :, None, :2]
@@ -63,13 +65,13 @@ def safety_geometry(path, valid, boxes, box_valid, sdf, has_map, exempt_stopped:
     local = torch.stack((x, y), -1)
     half = boxes[:, None, :, :, None, 2:4]/2
     q = local.abs()-half
-    clearance = torch.linalg.vector_norm(q.clamp_min(0), dim=-1)+q.max(-1).values.clamp_max(0)-RADIUS
+    clearance = torch.linalg.vector_norm(q.clamp_min(0), dim=-1)+q.max(-1).values.clamp_max(0)-radius
     # Nearest actor surface point expressed in ego heading coordinates.
     closest = local.clamp(-half, half)
     contact = torch.stack((closest[..., 0]*byaw.cos()-closest[..., 1]*byaw.sin(),
                            closest[..., 0]*byaw.sin()+closest[..., 1]*byaw.cos()), -1)
     contact = contact+boxes[:, None, :, :, None, :2]
-    body_center = path+torch.stack((yaw.cos(), yaw.sin()), -1)*CENTER_OFFSET
+    body_center = path+torch.stack((yaw.cos(), yaw.sin()), -1)*center_offset
     to_contact = contact-body_center[:, :, None, :, None]
     forward = torch.stack((yaw.cos(), yaw.sin()), -1)[:, :, None, :, None]
     behind_contact = (to_contact*forward).sum(-1) < -.5*to_contact.norm(dim=-1)
@@ -78,7 +80,7 @@ def safety_geometry(path, valid, boxes, box_valid, sdf, has_map, exempt_stopped:
     # Positive change in relative longitudinal location means approaching from behind.
     closing = torch.diff(actor_long, dim=-1, prepend=actor_long[..., :1]) > 0
     closing[..., 0] = closing[..., 1] & good[:, None, :, 1]
-    rear = behind_contact & (actor_long < -LENGTH/2)[..., None] & closing[..., None]
+    rear = behind_contact & (actor_long < -length/2)[..., None] & closing[..., None]
     delta = torch.diff(path, dim=-2, prepend=torch.zeros_like(path[..., :1, :]))
     stopped = delta.norm(dim=-1)/.5 < .5
     responsible = ~rear
@@ -94,12 +96,12 @@ def safety_geometry(path, valid, boxes, box_valid, sdf, has_map, exempt_stopped:
     values = F.grid_sample(sdf[:, None].to(path), norm.reshape(b, -1, 1, 2),
                            mode='bilinear', align_corners=False, padding_mode='border').reshape(b, k, t, c)
     rmask = valid[:, None, :, None] & has_map[:, None, None, None].bool()
-    rmask = rmask & (centers.square().sum(-1) <= (50.-RADIUS)**2)
+    rmask = rmask & (centers.square().sum(-1) <= (50.-radius)**2)
     rectangle = ((centers[..., 0] >= -19.875) & (centers[..., 0] <= 51.875)
                  & (centers[..., 1] >= -35.875) & (centers[..., 1] <= 35.875))
     rmask = rmask & rectangle
-    road_mode = torch.where(rmask, F.relu(RADIUS+.2-values).square(), 0).sum((2, 3))/rmask.sum((2, 3)).clamp_min(1)
-    violation = ((values < RADIUS) & rmask).any((2, 3))
+    road_mode = torch.where(rmask, F.relu(radius+.2-values).square(), 0).sum((2, 3))/rmask.sum((2, 3)).clamp_min(1)
+    violation = ((values < radius) & rmask).any((2, 3))
     complete = (~valid[:, None, :, None] | rmask).all((2, 3))
     dac = ~violation & complete
     dac_valid = has_map[:, None].bool() & valid.any(-1)[:, None] & (violation | complete)

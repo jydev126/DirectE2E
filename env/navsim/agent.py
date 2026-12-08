@@ -12,7 +12,7 @@ from mmdet3d.models.navsim_planner import NavsimPlanner
 
 
 class DirectE2EAgent(AbstractAgent):
-    def __init__(self, checkpoint_path: str, weights: str = "ema", device: str = "cuda", trajectory_audit_path: str = None):
+    def __init__(self, checkpoint_path: str, weights: str = "ema", device: str = "cuda", trajectory_audit_path: str = None, enable_momentum: bool = False):
         super().__init__(requires_scene=False)
         if weights not in ("ema", "model"):
             raise ValueError("Choose ema or model weights from the NAVSIM checkpoint")
@@ -20,6 +20,8 @@ class DirectE2EAgent(AbstractAgent):
         self.weights = weights
         self.device = torch.device(device)
         self.trajectory_audit_path = trajectory_audit_path
+        if enable_momentum:
+            raise ValueError('Single-token Agent cannot maintain cross-call momentum')
 
     def name(self):
         return type(self).__name__
@@ -32,8 +34,21 @@ class DirectE2EAgent(AbstractAgent):
         validate_visual_checkpoint(checkpoint)
         torch.backends.cuda.matmul.allow_tf32 = checkpoint['config'].get('tf32_matmul', False)
         torch.backends.cudnn.allow_tf32 = checkpoint['config'].get('tf32_cudnn', True)
-        self.planner = NavsimPlanner(checkpoint["config"]["visual_config"])
-        self.planner.load_state_dict(checkpoint[self.weights], strict=True)
+        arch = checkpoint['config'].get('arch_version', 'v1')
+        state = checkpoint[self.weights]
+        if arch == 'v2a':
+            from env.navsim.device_guard import initialize_guard
+            if self.device.type == 'cuda':
+                initialize_guard()
+            from mmdet3d.models.navsim_planner_v2a import NavsimPlannerV2A
+            self.planner = NavsimPlannerV2A(checkpoint['config']['visual_config'],
+                state['planner_head.anchors_64_disp'], auxiliary=False)
+            state = {k: v for k, v in state.items() if not k.startswith('aux_heads.')}
+        elif arch == 'v1':
+            self.planner = NavsimPlanner(checkpoint["config"]["visual_config"])
+        else:
+            raise ValueError(f'Unsupported checkpoint architecture: {arch}')
+        self.planner.load_state_dict(state, strict=True)
         self.planner.to(self.device).eval()
 
     @torch.inference_mode()

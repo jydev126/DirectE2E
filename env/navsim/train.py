@@ -46,6 +46,12 @@ def log(out, **row):
 
 
 def main():
+    route = argparse.ArgumentParser(add_help=False)
+    route.add_argument('--config', type=Path)
+    selected, _ = route.parse_known_args()
+    if selected.config and json.loads(selected.config.read_text()).get('arch_version') == 'v2a':
+        from env.navsim.train_v2a import main as train_v2a
+        return train_v2a()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', required=True, type=Path)
     parser.add_argument('--index', required=True, type=Path)
@@ -61,6 +67,11 @@ def main():
                         help='Fresh short run: validate and save after this many optimizer updates; no mid-epoch resume')
     args = parser.parse_args()
     cfg = json.loads(args.config.read_text())
+    resume_checkpoint = torch.load(args.resume, map_location='cpu', weights_only=True) if args.resume else None
+    # New v1 weights have an explicit architecture tag; retain legacy identities
+    # when resuming an existing v1 run that predates this field.
+    if resume_checkpoint is None or 'arch_version' in resume_checkpoint['config']:
+        cfg.setdefault('arch_version', 'v1')
     if args.benchmark_updates < 0 or (args.benchmark_updates and (args.smoke or args.resume)):
         parser.error('Benchmark requires a fresh full-config run')
     if args.stop_after_updates < 0 or (args.stop_after_updates and (args.smoke or args.resume or args.benchmark_updates or args.stop_after_epoch)):
@@ -117,13 +128,12 @@ def main():
     if args.stop_after_updates > updates_per_epoch:
         parser.error('Short training cannot exceed one epoch')
     plan_steps = updates_per_epoch * epochs
-    resolved_visual, visual_sha256 = visual_identity(cfg['visual_config'])
+    resolved_visual, visual_sha256 = visual_identity(cfg['visual_config'], cfg.get('arch_version'))
     identity = dict(config=cfg, index_sha256=digest(args.index), smoke=args.smoke, world_size=world,
                     visual_config_sha256=visual_sha256)
     model = NavsimPlanner(cfg['visual_config'])
-    checkpoint = None
+    checkpoint, resume_checkpoint = resume_checkpoint, None
     if args.resume:
-        checkpoint = torch.load(args.resume, map_location='cpu', weights_only=True)
         validate_visual_checkpoint(checkpoint)
         if checkpoint.get('partial_epoch', False):
             raise ValueError('Update-limited checkpoint is for evaluation, not epoch-boundary resume')

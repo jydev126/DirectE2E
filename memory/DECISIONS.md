@@ -1,5 +1,9 @@
 # 当前有效决策
 
+- 仅允许物理 PPU 4、5、6、7。用户已再次纠正本轮设备分配；禁止用环境遮罩或逻辑编号替代实际映射核验。V2-A 必须经 `env/navsim/launch_v2a.sh` 启动：项目级预加载保护拒绝打开前四卡节点，进程启动核验实际节点仅为 4–7；只处理本项目进程，不干预其他任务。
+
+- 服务器 GPU/PPU 以物理编号计，默认仅可使用后四张 4、5、6、7；0、1、2、3 禁止做任何操作，无论其状态如何。除非用户明确另行说明，若已有线程或任务运行在前四张卡，也不得查看其任务或进行停止、迁移、重启等干预。每次启动前显式选择允许的物理卡；注意 `CUDA_VISIBLE_DEVICES` 遮罩后的逻辑编号与物理编号不同，且某些入口会自行覆盖遮罩，须先核查实际子进程设备选择。
+
 - Claude Code 后台会话在本项目直接使用当前工作目录，不自动创建 worktree；
   项目设置见 `.claude/settings.json`。并行会话需避免同时修改同一文件。
 - DirectE2E是独立于UniAD的个人研究项目。只读参考其环境与共享数据，
@@ -20,11 +24,18 @@
 - 当前PPU栈的BDA/历史大点集batch1广播matmul已实证错误，使用显式bmm
   等价修复。数值preflight包括batch1、训练batch与CPU参考，不能只依赖有限
   loss或strict load。修复后输出独立版本化；局部改善不能称论文复现，不自行重训。
-- NAVSIM 采用官方 v1.1 navtrain/navtest 与 rear-axle SE2。当前授权覆盖工程实现、
-  数据核验、最小运行验证及正式配置 200-update 四卡压测、全量 navtest metric cache、
-  1,000-update 短训及固定 136-token 官方 PDM 子集验收。明确禁止执行完整 8 epoch、修改模型
-  或 nuScenes；短训保持原 8 epoch LR 日程，禁止 mid-epoch resume。NAVSIM 依赖使用项目独立 overlay，nuScenes 环境继续使用原依赖。
-  Checkpoint 必须保存 resolved visual config 及 SHA256；Agent/resume 遇缺失或漂移拒绝加载。
+- NAVSIM V2-A（2026-12-08 用户授权）：独立配置/模型，纯视觉、原生 PyTorch 新算子、
+  4 帧 rear-axle 对齐、训练期并行检测/语义辅助头、64 提案三层规划。允许连续完成
+  Step 1–4：全 navtrain 离线缓存、几何/剪枝门禁、2-step、4×2×4 的 100-update
+  压测与单次梯度校准已完成。用户随后授权 w_seg=10.0、Git 快照、后台连续 8 epoch，
+  w_det 保持 0.9418537298；这是明确人工覆盖原校准值 44.9385714452，不再次校准。
+  只跟踪正式训练前 100 updates 并交接，不挂机等待；Final EMA 三项验收须等用户另行通知。
+  rank 0 TensorBoard 每 20 updates 记录训练、每 epoch 记录 val。任一 rank loss 非有限
+  全体同步熔断；从 Epoch 2 末起 val 总路程比 <0.60 自动停止，故障写 stop_status.json。
+  V2-A 从 nuImages 318 项 backbone 初始化，不载入旧 BEV 几何 buffer；不改 v1 入口行为。
+  以下 nuScenes 的无 Ego/不对齐/无语义头限制仅约束既有 nuScenes 配置，不约束 V2-A。
+  NAVSIM 独立 overlay 保留原厂 Torch。Checkpoint 保存 resolved visual config 与 SHA256；
+  Agent 按 arch_version 路由，缺失/漂移拒载；旧 v1 哈希格式保持兼容。
 - nuScenes 图像干预明确区分 `image_black`（原始 RGB 黑图经归一化）、`image_zero`
   （归一化后为零）和 `image_shuffle`（其他 val 场景图像）；各分支状态独立。
   Input×Grad 保持原公式，必须披露原始幅值、固定色标、相关性、删除对照及 Ego/BEV
@@ -34,6 +45,7 @@
   问答内容和重复快照。`reports/`仅是模型实验报告；环境操作放env，运行维护
   （包括解压性能）放现有memory。图件只放`figure/`，生成程序放env，数据证据
   放work_dirs/eval_results。给用户的临时说明仅放`temp/`，不跟踪。
+- 阶段汇报按用户给定大纲写成类似 Word 的图文 Markdown，使用连贯正文、数据表、内嵌图片及图注，保留用户指定的叙述顺序。报告内容须自包含，所需方法、数据和代码逻辑直接写入，可配 Mermaid 示意，不放引用链接让读者跳转查阅。
 - 用户明确允许删除错误推理代码产生的全部旧推理结果，并再次授权列明的远端
   `raw/ema/val_curve`及旧对照图；本地与远端均已清理。保留有效训练日志、
   修复对照实验及修复后结果；不保留旧指标作历史曲线。

@@ -126,6 +126,14 @@ def main():
         overrides += ["train_test_split.scene_filter.log_names=" + json.dumps([args.smoke_log])]
     cache_dir = args.cache_dir.resolve() / scope
     if args.action == "cache":
+        if cache_dir.exists():
+            try:
+                summary = check_cache(cache_dir, expected)
+            except (ValueError, FileNotFoundError, AssertionError):
+                pass
+            else:
+                print(json.dumps(dict(summary, reused=True)))
+                return
         if args.workers < 1:
             parser.error("--workers must be positive")
         if args.workers > 1:

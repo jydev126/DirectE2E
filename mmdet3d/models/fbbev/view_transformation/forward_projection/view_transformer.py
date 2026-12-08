@@ -133,6 +133,21 @@ class LSSViewTransformerFunction(BaseModule):
 
         B, N, _ = trans.shape
 
+        if B * N == 1:
+            # Vendor singleton broadcast matmul can silently corrupt coordinates.
+            shape = self.frustum.shape
+            points = self.frustum.to(device=rots.device, dtype=torch.float64).reshape(1, -1, 3)
+            points = points - post_trans.double().reshape(1, 1, 3)
+            points = torch.bmm(torch.linalg.inv(post_rots.double().reshape(1, 3, 3)),
+                               points.transpose(1, 2)).transpose(1, 2)
+            points = torch.cat((points[..., :2] * points[..., 2:], points[..., 2:]), -1)
+            transform = torch.bmm(rots.double().reshape(1, 3, 3),
+                                  torch.linalg.inv(cam2imgs.double().reshape(1, 3, 3)))
+            points = torch.bmm(transform, points.transpose(1, 2)).transpose(1, 2)
+            points = points + trans.double().reshape(1, 1, 3)
+            points = torch.bmm(bda.double(), points.transpose(1, 2)).transpose(1, 2)
+            return points.reshape(B, N, *shape).to(rots.dtype).contiguous()
+
         # post-transformation
         # B x N x D x H x W x 3
 

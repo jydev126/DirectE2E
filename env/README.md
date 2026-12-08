@@ -2,27 +2,34 @@
 
 源码位于项目根目录。以下设备命令在服务器个人项目中执行，实际入口与
 依赖位置见 [SERVER](../memory/SERVER.md)。正式训练/全量评测仍须按项目规则授权。
+当前默认仅能使用物理 PPU 4–7，禁止对 0–3 或其运行任务做任何操作。
+启动前核对设备选择；`CUDA_VISIBLE_DEVICES` 遮罩后的逻辑编号从 0 开始，
+而 `--gpus`、回放服务 `--devices` 会为子进程重新设置物理设备，不能仅依赖外层遮罩。
 
 ## 当前 PPU 服务器环境
 
 ```bash
 cd /ada/yjy/DirectE2E
 source env/ppu-env.sh
-python env/preflight.py --config configs/bev_next/bev_planner.py
-python env/verify_bevplanner.py --config configs/bev_next/bev_planner.py
+CUDA_VISIBLE_DEVICES=4 python env/preflight.py --config configs/bev_next/bev_planner.py
+CUDA_VISIBLE_DEVICES=4 python env/verify_bevplanner.py --config configs/bev_next/bev_planner.py
 ```
 
-重建顺序：`bash env/bootstrap.sh` → `source env/ppu-env.sh` →
-`python env/copy_compat.py` → `MAX_JOBS=2 python env/build_bev_pool.py` →
-`bash env/link_data.sh` → 上述 preflight → `python env/verify_data.py`。
+已恢复项目 `.venv`、数据链接及 BEVPoolv2 扩展、但项目外旧依赖丢失时，
+先核实个人 SDK `/ada/yjy/ppu-sdk` 可用，再执行 `CUDA_VISIBLE_DEVICES=4 bash env/restore_ppu_runtime.sh`；
+该脚本仅重建项目内旧版 OpenMMLab、Shapely 及写入保护，最后执行预检。
+若 BEVPoolv2 扩展也丢失，再在该环境下用 `MAX_JOBS=2 python env/build_bev_pool.py` 重建。
+全新 `.venv` 的普通兼容包还需单独准备，不能用此脚本替代完整环境安装。
 
 - uv venv 使用 `/opt/ac2/bin/python --system-site-packages`；复用厂商
   Torch `2.9.0+ali.10.ppu2.1.0.cu130`，不运行会替换 Torch 的旧依赖清单。
-- 限定兼容包只读来自 `/ada/yjy/venvs/uniad-ppu`；MMCV1.6.1、MMDet2.26.0、
-  MMSeg0.29.1、MMCls0.25.0 来自个人 `/ada/yjy/sources`，Shapely来自
-  `/ada/yjy/compat-shapely`。因此单独 clone 不等于全新服务器环境已重建。
+- 原 venv 的限定兼容包曾只读复制自旧个人环境；2026-12-08 该外部环境已丢失。
+  重建入口将固定版本 MMCV1.6.1、MMDet2.26.0、MMSeg0.29.1、MMCls0.25.0
+  及 Shapely 兼容组件置于 `work_dirs/ppu_runtime/`，不改 UniAD。当前恢复实测状态见 SERVER。
 - 使用个人 `/ada/yjy/ppu-sdk` 与其 runtime cache；应用缓存、编译和 tmp
-  在项目内。`PYTHONPATH` 直接指向项目根，复用现有 libc write guard。
+  在项目内。`PYTHONPATH` 直接指向项目根；项目内 libc write guard 源码及编译件分别位于
+  `env/ppu_write_guard.c` 和 `work_dirs/ppu_runtime/ppu_write_guard.so`，限制常见文件写入路径，
+  不是内核级沙箱。
 - BEVPoolv2 编译输出 `mmdet3d/ops/bev_pool_v2/bev_pool_v2_ext.so`，不入 Git。
 - `data/nuscenes` 外层属于本项目，原始 samples/sweeps/maps/CAN/元数据
   子目录只读链接共享数据。infos 在本项目外层生成，不覆写共享数据。
@@ -35,7 +42,7 @@ python env/verify_bevplanner.py --config configs/bev_next/bev_planner.py
 `bev_planner.py` 是当前无状态基线；`bev_planner_ego_query.py` 直接继承它，
 只改变自车状态融合方式。两者共用 indexed infos，新训练和恢复使用同一配置。
 配置不指定卡型或卡数；`--gpus` 必须显式选择设备，global batch 默认32，
-启动时按实际卡数分配每卡batch（例如8卡×4、4卡×8、2卡×16）。
+启动时按实际卡数分配每卡batch（例如4卡×8、2卡×16；当前只允许使用后四卡）。
 显存不足时可用 `--cfg-options global_batch_size=8 data.workers_per_gpu=2`
 调整总batch和worker；入口同步换算每epoch步数、保存、验证和EMA保存间隔，
 保持epoch预算。总batch必须能被卡数整除，学习率不会自动缩放。
@@ -49,12 +56,12 @@ python env/verify_bevplanner.py --config configs/bev_next/bev_planner.py
 ```bash
 # 仅校验参数、解析配置和记录命令，不启动训练
 python env/train.py --config configs/bev_next/bev_planner.py \
-  --work-dir work_dirs/my_experiment --gpus 0,1,2,3 --seed 0 --dry-run
+  --work-dir work_dirs/my_experiment --gpus 4,5,6,7 --seed 0 --dry-run
 
 # 从指定 checkpoint 恢复；移除 --dry-run 才执行
 python env/train.py --config configs/bev_next/bev_planner.py \
   --work-dir work_dirs/my_resume --resume-from /path/to/raw.pth \
-  --ema-checkpoint /path/to/matching_ema.pth --gpus 0,1,2,3 --dry-run
+  --ema-checkpoint /path/to/matching_ema.pth --gpus 4,5,6,7 --dry-run
 ```
 
 - 仅初始化模型用 `--load-from PATH`；backbone initializer 仍是配置中的
@@ -77,13 +84,13 @@ python env/train.py --config configs/bev_next/bev_planner.py \
 python env/evaluation/val_curve.py \
   --config configs/bev_next/bev_planner.py \
   --checkpoints /path/to/raw.pth /path/to/ema.pth --labels raw ema \
-  --out eval_results/my_probe --gpus 0 --workers 0 --limit 2
+  --out eval_results/my_probe --gpus 4 --workers 0 --limit 2
 
 # 完整 split；选定哪些 epoch 就显式传哪些文件，按参数顺序展示
 python env/evaluation/val_curve.py \
   --config configs/bev_next/bev_planner.py \
   --checkpoints /path/to/epoch1.pth /path/to/epoch2.pth \
-  --labels epoch1 epoch2 --out eval_results/my_curve --gpus 0,1,2,3
+  --labels epoch1 epoch2 --out eval_results/my_curve --gpus 4,5,6,7
 ```
 
 `--limit` 为每个 rank 的帧上限，默认0表示全量；每个完整scene只属于一个rank。
@@ -158,9 +165,9 @@ NAVSIM使用 `download_navsim.py MANIFEST --workers 6`；manifest必须位于项
 可选参数 `--reference` 中的 `REFERENCE` 指向同一 checkpoint 已通过完整性核验的逐 rank 推理目录，其中含 `rank*.jsonl`。
 
 ```bash
-python env/evaluation/blind_test.py --config "$CONFIG" --checkpoint "$EMA" \
+CUDA_VISIBLE_DEVICES=4 python env/evaluation/blind_test.py --config "$CONFIG" --checkpoint "$EMA" \
   --out "$BLIND_OUTPUT" --device 0 --workers 3 --shards 2
-CUDA_VISIBLE_DEVICES=0 python env/evaluation/bev_attribution.py \
+CUDA_VISIBLE_DEVICES=4 python env/evaluation/bev_attribution.py \
   --config "$CONFIG" --checkpoint "$EMA" --reference "$REFERENCE" \
   --out "$ATTRIBUTION_OUTPUT" --figures "$FIGURE_OUTPUT"
 ```
@@ -211,7 +218,7 @@ python -m env.navsim.data --index work_dirs/navsim/navtrain.sqlite
 ```bash
 source env/navsim-env.sh
 EMA=work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118/iter_10548_ema.pth
-CUDA_VISIBLE_DEVICES=0,1,2,3 python -m torch.distributed.run --standalone --nproc_per_node=4 \
+CUDA_VISIBLE_DEVICES=4,5,6,7 python -m torch.distributed.run --standalone --nproc_per_node=4 \
   -m env.navsim.train --config configs/navsim/bev_planner.json --index work_dirs/navsim/navtrain.sqlite \
   --visual-ema "$EMA" --out work_dirs/navsim/train
 ```
@@ -246,7 +253,7 @@ Checkpoint 同时保存 resolved visual config（含 mean/std/input_size/grid_co
 ```bash
 source env/navsim-env.sh
 python -m env.navsim.evaluate cache --cache-dir work_dirs/navsim/metric_cache --workers 8
-CUDA_VISIBLE_DEVICES=0 python -m env.navsim.evaluate score --cache-dir work_dirs/navsim/metric_cache \
+CUDA_VISIBLE_DEVICES=4 python -m env.navsim.evaluate score --cache-dir work_dirs/navsim/metric_cache \
   --checkpoint work_dirs/navsim/light_acceptance/train/step_1000.pth --weights ema \
   --balanced-subset --out eval_results/navsim/light_acceptance
 ```
@@ -257,6 +264,47 @@ log/token 和原始预测轨迹；官方 CSV 的每个 token、valid 和子项�
 该选项是子集抽测而非全量 navtest 正式成绩。
 
 既有单 token PDM smoke 的 score=0，权重来自仅 6/4 个训练/验证样本的 smoke；该结果只证明官方评分链路可运行，不是模型性能证据。
+
+## NAVSIM V2-A
+
+独立配置为 `configs/navsim/bev_planner_v2a.json`。新增入口与 v1 分开，
+`env.navsim.train` 按配置中的 `arch_version` 路由；官方 Agent 按 checkpoint 路由，
+V2-A 推理模型不实例化辅助头。训练从 nuImages 318 项 backbone 初始化；不能使用旧 BEV EMA。
+状态与授权边界见 memory/STATUS.md：用户已授权后台完整训练，只跟踪前 100 updates。
+官方 PDM、配对诊断与冻结探针需用户在训练结束后另行通知，训练入口不会自动执行。
+
+V2-A 设备任务一律由 `bash env/navsim/launch_v2a.sh` 启动。它锁定物理 4–7，
+通过项目级预加载库拒绝打开前四卡节点，并在设备分配前核验实际节点。当前厂商管理
+接口返回错误的 0 卡计数，进程内回退到原生 CUDA 计数；不修改安装的 Torch/SDK。
+CPU 缓存任务先在项目根目录 `source env/navsim-env.sh`。
+分布式统一使用项目 `python -m torch.distributed.run`，不要使用指向系统 Python 的裸 `torchrun`。
+缓存只读取官方图像元数据/标注/地图，不读取 LiDAR 点云；训练只读取只读缓存，不在线解析地图/追踪表。
+
+```bash
+python -m env.navsim.build_v2a_cache --index work_dirs/navsim/navtrain.sqlite --out work_dirs/navsim/v2a/cache --workers 24
+python -m env.navsim.verify_v2a_cache --device cpu --cache work_dirs/navsim/v2a/cache --out work_dirs/navsim/v2a/cache_audit
+python -m env.navsim.plot_v2a_cache --index work_dirs/navsim/navtrain.sqlite --cache work_dirs/navsim/v2a/cache --out figure/navsim_v2a --evidence work_dirs/navsim/v2a/gate2
+bash env/navsim/launch_v2a.sh -m torch.distributed.run --standalone --nproc_per_node=4 -m env.navsim.train --config configs/navsim/bev_planner_v2a.json --index work_dirs/navsim/navtrain.sqlite --cache work_dirs/navsim/v2a/cache --nuimages ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth --out work_dirs/navsim/v2a/benchmark --gate benchmark
+```
+
+缓存逐 log 提交，完整 manifest 生成前全量训练入口拒绝读取。几何/筛选源码变化时禁止静默
+复用不同身份缓存；生成时源码 tar 与 identity 一并保留。百步门禁初始权重为 0.5/1.0，
+只在第 100 步测一次三路梯度并求满足 BEV/backbone 两处区间的共同权重；无共同区间时失败。
+`env.navsim.summarize_v2a_benchmark --run RUN --config CONFIG --lock-weights` 验证后锁定，拒绝二次校准。
+百步门禁完成后，用户明确指定正式训练 `w_det=0.9418537298`、`w_seg=10.0`。
+原校准建议 44.9385714452 保留在门禁证据，不能再运行校准覆盖人工设定。
+数值和证据边界见 `work_dirs/navsim/v2a/benchmark/benchmark_verified.json` 与 memory/STATUS.md。
+使用 `bash env/navsim/start_v2a_training.sh work_dirs/navsim/v2a/full_train COMMIT_SHA` 脱离启动，
+保存 `launcher.pid`、`train.log`、`source_commit.txt`；仅启动 `--full` 的完整 8 epoch，
+不支持中途恢复/重置 EMA。rank 0 SummaryWriter 的 `<work_dir>/tb` 使用 flush_secs=30，
+每 20 updates 写全有效 batch/DDP 平均的 loss_total、8 个分项、裁剪前梯度范数、总路程比、
+head/backbone LR 与有限性，每 epoch 写完整 val 指标。所有 rank 在反向前同步非有限检测，
+NaN/Inf 立即写 stop_status.json、health/is_finite=0 后共同退出。从 Epoch 2 末起 val 总路程
+比 <0.60 停止；原中后期训练 100-update 总路程窗口止损继续保留。每 epoch 保存 raw/EMA/optimizer
+及完整 val 指标。全量官方评分继续用 `env.navsim.evaluate score`；Final EMA 真感知诊断用
+`bash env/navsim/launch_v2a.sh -m env.navsim.diagnose_v2a --checkpoint CHECKPOINT --index INDEX --cache CACHE --out OUT --probe`。
+冻结探针沿用 1×1/514 参数、Adam 1e-3、BCE、两轮全 train 的协议；NAVSIM 与旧 nuScenes 的
+0.1019% 是不同数据集上的参照，不能表述为控制变量完全一致的因果对照。
 
 ## Phase 0 只读核查
 
@@ -270,15 +318,15 @@ python env/evaluation/phase0_baselines.py \
   --ego-run work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118 \
   --initializer ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth \
   --out work_dirs/phase0
-CUDA_VISIBLE_DEVICES=0 python env/evaluation/phase0_audit.py \
+CUDA_VISIBLE_DEVICES=4 python env/evaluation/phase0_audit.py \
   --config configs/bev_next/bev_planner.py \
   --checkpoint work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/iter_10548_ema.pth \
   --out work_dirs/phase0/zero
-CUDA_VISIBLE_DEVICES=0 python env/evaluation/phase0_depth.py \
+CUDA_VISIBLE_DEVICES=4 python env/evaluation/phase0_depth.py \
   --config configs/bev_next/bev_planner.py \
   --checkpoint work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/iter_10548_ema.pth \
   --out work_dirs/phase0/depth --figure figure/phase0_depth
-CUDA_VISIBLE_DEVICES=1 python env/tests/phase0_geometry.py \
+CUDA_VISIBLE_DEVICES=5 python env/tests/phase0_geometry.py \
   --depth-audit work_dirs/phase0/depth/depth_audit.json \
   --out work_dirs/phase0/loss_tests.json
 ```
@@ -305,12 +353,12 @@ optimizer step与EMA counter。报告和准入边界见[Phase 0报告](../report
 ```bash
 source env/ppu-env.sh
 python env/preprocess/build_nuscenes_mmp_cache.py --anchors-only
-CUDA_VISIBLE_DEVICES=0 python env/tests/mmp_gates.py 1
-CUDA_VISIBLE_DEVICES=0 python env/tests/mmp_gates.py 2
+CUDA_VISIBLE_DEVICES=4 python env/tests/mmp_gates.py 1
+CUDA_VISIBLE_DEVICES=4 python env/tests/mmp_gates.py 2
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python env/preprocess/build_nuscenes_mmp_cache.py
 python env/tests/mmp_cache_gate.py
-CUDA_VISIBLE_DEVICES=0 python env/train_mmp.py gate4 --out work_dirs/fb_mmp/gate4
-CUDA_VISIBLE_DEVICES=0,1,2,3 python -m torch.distributed.run --standalone --nproc_per_node=4 \
+CUDA_VISIBLE_DEVICES=4 python env/train_mmp.py gate4 --out work_dirs/fb_mmp/gate4
+CUDA_VISIBLE_DEVICES=4,5,6,7 python -m torch.distributed.run --standalone --nproc_per_node=4 \
   env/train_mmp.py gate5 --out work_dirs/fb_mmp/gate5
 ```
 
@@ -319,12 +367,7 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python -m torch.distributed.run --standalone --npro
 图件只在忽略的figure/fb_mmp。实际进度与结果见STATUS及改造报告。
 
 
-以下是修复后已执行并完成的全流程命令；原run目录保留证据，不再次覆盖运行：
-
-```bash
-python -m env.evaluation.run_mmp_step5 \
-  --run work_dirs/fb_mmp/step5_fixed --eval eval_results/fb_mmp/step5_fixed
-```
+修复后的全流程已完成；原 run 目录保留证据，不再次覆盖运行。历史入口 `env.evaluation.run_mmp_step5` 将物理 0–3 硬编码到子进程，会覆盖外层遮罩；当前禁止运行，除非先将设备选择改为允许的物理卡并核验。
 
 正式入口检查五门禁标记及锁定权重，固定10548更新，按879步保存raw/EMA；不从100步门禁权重续训。
 100步曲线由 `env/evaluation/plot_mmp_gates.py --run-dir work_dirs/fb_mmp/gate5 --out figure/fb_mmp/gate5_losses.png` 生成。
@@ -366,7 +409,7 @@ FB-MMP 上限为 0.002227816，两个单轨迹配置为 0.001。打开场景时�
 ```bash
 source env/ppu-env.sh
 umask 077
-python -m env.evaluation.val_replay_server --devices 0,1 \
+python -m env.evaluation.val_replay_server --devices 4,5 \
   --socket work_dirs/val_replay/runtime/http.sock --out eval_results/val_replay \
   --model configs/bev_next/bev_planner_fb_mmp.py work_dirs/fb_mmp/step5_fixed/train \
   --model configs/bev_next/bev_planner.py work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908 \

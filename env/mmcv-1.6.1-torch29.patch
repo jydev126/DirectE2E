@@ -1,0 +1,88 @@
+diff --git a/mmcv/parallel/_functions.py b/mmcv/parallel/_functions.py
+index 43580b4..bff57c8 100644
+--- a/mmcv/parallel/_functions.py
++++ b/mmcv/parallel/_functions.py
+@@ -72,7 +72,7 @@ class Scatter:
+         streams = None
+         if input_device == -1 and target_gpus != [-1]:
+             # Perform CPU to GPU copies in a background stream
+-            streams = [_get_stream(device) for device in target_gpus]
++            streams = [_get_stream(torch.device("cuda", device)) for device in target_gpus]
+ 
+         outputs = scatter(input, target_gpus, streams)
+         # Synchronize with the copy stream
+diff --git a/mmcv/runner/hooks/optimizer.py b/mmcv/runner/hooks/optimizer.py
+index fb3f90e..4e660de 100644
+--- a/mmcv/runner/hooks/optimizer.py
++++ b/mmcv/runner/hooks/optimizer.py
+@@ -149,9 +149,10 @@ class GradientCumulativeOptimizerHook(OptimizerHook):
+ 
+         residual_iters = runner.max_iters - runner.iter
+ 
+-        self.divisible_iters = (
++        divisible_residual = (
+             residual_iters // self.cumulative_iters * self.cumulative_iters)
+-        self.remainder_iters = residual_iters - self.divisible_iters
++        self.divisible_iters = runner.iter + divisible_residual
++        self.remainder_iters = residual_iters - divisible_residual
+ 
+         self.initialized = True
+ 
+diff --git a/mmcv/runner/iter_based_runner.py b/mmcv/runner/iter_based_runner.py
+index 06b4b7d..d4e4cff 100644
+--- a/mmcv/runner/iter_based_runner.py
++++ b/mmcv/runner/iter_based_runner.py
+@@ -218,7 +218,7 @@ class IterBasedRunner(BaseRunner):
+             # meta.update(epoch=self.epoch + 1, iter=self.iter) otherwise
+             # there will be problems with resumed checkpoints.
+             # More details in https://github.com/open-mmlab/mmcv/pull/1108
+-        meta.update(epoch=self.epoch + 1, iter=self.iter)
++        meta.update(epoch=self.epoch + 1, iter=self.iter + 1)
+ 
+         filename = filename_tmpl.format(self.iter + 1)
+         filepath = osp.join(out_dir, filename)
+diff --git a/setup.py b/setup.py
+index 274c13d..041182e 100644
+--- a/setup.py
++++ b/setup.py
+@@ -215,8 +215,8 @@ def get_extensions():
+         include_dirs.append(os.path.abspath('./mmcv/ops/csrc/common/cuda'))
+         cuda_args = os.getenv('MMCV_CUDA_ARGS')
+         extra_compile_args = {
+-            'nvcc': [cuda_args, '-std=c++14'] if cuda_args else ['-std=c++14'],
+-            'cxx': ['-std=c++14'],
++            'nvcc': [cuda_args, '-std=c++17'] if cuda_args else ['-std=c++17'],
++            'cxx': ['-std=c++17'],
+         }
+         if torch.cuda.is_available() or os.getenv('FORCE_CUDA', '0') == '1':
+             define_macros += [('MMCV_WITH_CUDA', None)]
+@@ -265,7 +265,7 @@ def get_extensions():
+         # to compile those cpp files, so there is no need to add the
+         # argument
+         if platform.system() != 'Windows':
+-            extra_compile_args['cxx'] = ['-std=c++14']
++            extra_compile_args['cxx'] = ['-std=c++17']
+ 
+         include_dirs = []
+ 
+@@ -344,7 +344,7 @@ def get_extensions():
+         # to compile those cpp files, so there is no need to add the
+         # argument
+         if 'nvcc' in extra_compile_args and platform.system() != 'Windows':
+-            extra_compile_args['nvcc'] += ['-std=c++14']
++            extra_compile_args['nvcc'] += ['-std=c++17']
+ 
+         ext_ops = extension(
+             name=ext_name,
+diff --git a/mmcv/parallel/distributed.py b/mmcv/parallel/distributed.py
+--- a/mmcv/parallel/distributed.py
++++ b/mmcv/parallel/distributed.py
+@@ -157,7 +157,7 @@ class MMDistributedDataParallel(DistributedDataParallel):
+             Any: Forward result of :attr:`module`.
+         """
+         module_to_run = self._replicated_tensor_module if \
+-            self._use_replicated_tensor_module else self.module
++            getattr(self, '_use_replicated_tensor_module', False) else self.module
+ 
+         if self.device_ids:
+             inputs, kwargs = self.to_kwargs(  # type: ignore

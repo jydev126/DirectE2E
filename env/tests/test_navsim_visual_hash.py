@@ -4,10 +4,21 @@ import unittest
 from unittest.mock import patch
 
 from env.navsim.agent import DirectE2EAgent
-from env.navsim.visual_config import visual_identity
+from env.navsim.visual_config import visual_identity, validate_visual_checkpoint
 
 
 class VisualHashTest(unittest.TestCase):
+    def test_new_v1_identity_carries_architecture_without_invalidating_legacy(self):
+        path = 'configs/bev_next/bev_planner.py'
+        legacy, legacy_sha = visual_identity(path)
+        resolved, digest = visual_identity(path, 'v1')
+        self.assertNotIn('arch_version', legacy)
+        self.assertEqual(resolved['arch_version'], 'v1')
+        self.assertNotEqual(legacy_sha, digest)
+        checkpoint = dict(config=dict(visual_config=path, arch_version='v1'),
+                          resolved_visual_config=resolved, visual_config_sha256=digest)
+        self.assertEqual(validate_visual_checkpoint(checkpoint), (resolved, digest))
+
     def test_agent_accepts_valid_and_rejects_tampered_hash(self):
         cfg = dict(visual_config="configs/bev_next/bev_planner.py")
         resolved, sha = visual_identity(cfg["visual_config"])
