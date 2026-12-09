@@ -138,6 +138,8 @@ def main():
     score.add_argument("--checkpoint", type=Path, required=True)
     score.add_argument("--weights", choices=["ema", "model"], default="ema")
     score.add_argument("--device", default="cuda", help="Agent device, e.g. cuda:0")
+    score.add_argument("--scoring-mode", choices=["calibrated_pdms", "legacy"], default="calibrated_pdms",
+                       help="V2-A proposal selection formula")
     score.add_argument("--save-raw-head", action="store_true", help="Save all proposal head outputs")
     score.add_argument("--shard-count", type=int, default=1, help="Partition full navtest deterministically")
     score.add_argument("--shard-index", type=int, default=0, help="Zero-based partition index")
@@ -212,6 +214,7 @@ def main():
         "agent._target_=env.navsim.agent.DirectE2EAgent",
         "+agent.checkpoint_path=" + json.dumps(str(checkpoint)), "+agent.weights=" + args.weights,
         "+agent.device=" + json.dumps(args.device),
+        "+agent.scoring_mode=" + json.dumps(args.scoring_mode),
         "+agent.trajectory_audit_path=" + json.dumps(str(trajectory_file)),
         *(["+agent.raw_output_path=" + json.dumps(str(out / 'raw_head.npyseq'))] if args.save_raw_head else []),
     ])
@@ -231,7 +234,7 @@ def main():
     summary = dict(scope=scope, samples=len(expected), metrics=metrics, weights=args.weights,
                    checkpoint=str(checkpoint), sha256=digest, csv=result_file.name,
                    valid_samples=len(expected), valid_rate=1., trajectory_audit=trajectories,
-                   cache=full_cache_summary, device=args.device,
+                   cache=full_cache_summary, device=args.device, scoring_mode=args.scoring_mode,
                    shard_index=args.shard_index, shard_count=args.shard_count,
                    raw_head=raw_summary,
                    seconds=time.perf_counter()-start)

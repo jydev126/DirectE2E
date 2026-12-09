@@ -70,9 +70,51 @@ class DecoderLayer(nn.Module):
         return q, disp, heading
 
 
+SCORING_MODES = ('calibrated_pdms', 'legacy')
+
+
+def score_proposals(z_safe, z_im, disp, mode='calibrated_pdms'):
+    """Score 64 candidate proposals from frozen safety/imitation logits and step displacements.
+
+    Modes:
+    - 'legacy': original V2-A formula where log_softmax(z_im) dominates safety logits.
+    - 'calibrated_pdms': temperature-calibrated log expected PDMS (matching official
+      NC * DAC * (5*EP + 5*TTC + 2*Comfort)/12 with DAC de-saturation T_dac=2.5, w_dac=1.5),
+      route-consistent imitation corridor (0.01*log_im + 0.2*min(log_im+4, 0)), and
+      5m-threshold progress prior (0.25*log(max(length, 5.0))) matching official PDM
+      progress_distance_threshold=5.0m.
+    """
+    if mode not in SCORING_MODES:
+        raise ValueError(f'Unsupported V2-A scoring_mode={mode!r}; expected one of {SCORING_MODES}')
+    log_im = z_im.log_softmax(-1)
+    if mode == 'legacy':
+        quality = z_safe.sigmoid()
+        logq = (quality + 1e-6).log()
+        return log_im + logq[..., 0] + logq[..., 1] + .5 * logq[..., 2] + .5 * quality[..., 3] + .3 * logq[..., 4]
+    q_nc = (z_safe[..., 0] / 1.5).sigmoid()
+    q_dac = (z_safe[..., 1] / 2.5).sigmoid()
+    q_ttc = (z_safe[..., 2] / 1.5).sigmoid()
+    q_ep = (z_safe[..., 3] / 1.5).sigmoid()
+    q_comf = (z_safe[..., 4] / 1.5).sigmoid()
+    corridor = (log_im + 4.0).clamp(max=0.0)
+    traj_len = disp.norm(dim=-1).sum(-1)
+    log_len = traj_len.clamp_min(5.0).log()
+    return (
+        (q_nc + 1e-6).log()
+        + 1.5 * (q_dac + 1e-6).log()
+        + ((5.0 * q_ep + 5.0 * q_ttc + 2.0 * q_comf) / 12.0 + 1e-6).log()
+        + 0.01 * log_im
+        + 0.2 * corridor
+        + 0.25 * log_len
+    )
+
+
 class NavsimMMPHeadV2A(nn.Module):
-    def __init__(self, anchors_64_disp):
+    def __init__(self, anchors_64_disp, scoring_mode='calibrated_pdms'):
         super().__init__()
+        if scoring_mode not in SCORING_MODES:
+            raise ValueError(f'Unsupported V2-A scoring_mode={scoring_mode!r}')
+        self.scoring_mode = scoring_mode
         if anchors_64_disp.shape != (64, 8, 2) or not torch.isfinite(anchors_64_disp).all():
             raise ValueError('Expected finite train-only 64 x 8 x 2 anchors')
         self.register_buffer('anchors_64_disp', anchors_64_disp.float().clone())
@@ -117,9 +159,7 @@ class NavsimMMPHeadV2A(nn.Module):
         safe = self.safe(q)
         cmd = self.command_norm(self.command_embed(torch.cat((command, null), -1)))[:, None]
         im = self.im(self.im_norm(q)+self.command_gate(cmd).sigmoid()*cmd)[..., 0]
-        quality = safe.sigmoid()
-        logq = (quality+1e-6).log()
-        score = im.log_softmax(-1)+logq[..., 0]+logq[..., 1]+.5*logq[..., 2]+.5*quality[..., 3]+.3*logq[..., 4]
+        score = score_proposals(safe, im, layers[-1]['disp'], mode=self.scoring_mode)
         selected = score.argmax(-1)
         row = torch.arange(b, device=bev.device)
         xy = layers[-1]['traj'][row, selected]

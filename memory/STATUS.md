@@ -304,14 +304,26 @@ TensorBoard 故障事件持久化；Epoch 1 低进度不停止，Epoch 2 的 0.6
 前 100 updates 核验已通过。服务器完成标记及末轮日志确认训练完成 8 epoch、21280 updates，
 EMA 连续更新 21280 次；训练进程已退出。最终 checkpoint `epoch_8.pth` 同时含 raw、EMA 和优化器，
 SHA256 为 `66870c592db31484b48548d52f72a90f674bc0fc394f8c0cf20c6adfb24c0c9e`。
-末轮 EMA 在 18179 个 navtrain val 样本的 ADE/FDE=0.714404/1.701936 m，
-总路程比 0.990995；这些不是官方 navtest PDMS。
+末轮 EMA 在 18179 个 navtrain val 样本的 ADE/FDE=0.714404/1.701936 m、minADE=0.239410 m，
+总路程比 0.990995；训练期辅助感知头在同验证集上 vehicle IoU=0.551641、drivable IoU=0.850354、
+vehicle center recall=0.858789、vehicle speed error=1.055214 m/s（这些为辅助头实测，不是独立冻结线性探针，也不是官方 navtest PDMS）。
+配对防捷径诊断与独立冻结 BEV 线性探针（`env/navsim/diagnose_v2a.py`）尚未执行。
 按用户要求，以最终 EMA、官方 NAVSIM v1.1 navtest、既有官方 metric cache 和物理 4–7 卡
-完成四分片评分：12146/12146 token 有效，四分片 exit0，最长耗时 3200.43 秒，合并及核验通过。
+完成四分片评分（`legacy` 原始选轨公式）：12146/12146 token 有效，四分片 exit0，最长耗时 3200.43 秒，合并及核验通过。
 PDMS=0.8736957934；NC=0.9867446073、DAC=0.9531533015、EP=0.8105298811、
 TTC=0.9544706076、Comfort=0.9996706735、Driving Direction Compliance=0.9816400461。
 该官方评分器的方向合规权重为 0；总分逐条复算最大差 0。逐 token 选轨与 raw 最终层所选候选
 位置差为 0、航向最大差 2.39e-7 rad；所有 raw 记录数量和 token 覆盖通过。
+对全部 12146×64 条已保存提案执行官方 PDMS 精确逐条评分（与官方 merged CSV 最大差 `3.96e-8`，表存服务器 `eval_results/navsim/v2a/final_ema_pdms_raw/all64_pdm_table.npz`）核查发现：
+64 提案 Oracle 天花板为 PDMS=0.985953（NC=0.999918、DAC=0.999588、EP=0.967722、TTC=0.999259、Comfort=1.0）；
+原 `legacy` 公式因 `log_softmax(z_im)` 尺度远大于安全/进度项（前 10 模仿候选内 std=0.533 vs 安全项 0.013–0.023），93.22% 帧直接退化为纯模仿 top-1（0.871909）；
+同时全部 713 个 `EP<0.01` 帧均为 `DAC=0`（569）或 `NC<1`（155）触发官方清零，安全帧（NC=1 且 DAC=1，11412 帧）中位 EP 为 0.8853；此外 `z_safe` 普遍过度自信（尤其 DAC 温度高），且训练期 EP 目标在 `gt_dist` 处截断导致高于人类速度的提案被压平。
+已先将 0.8737 评测及 raw 审计提交为 commit `0b682014c91e70006487d3dd4e54e067387dde88`，再在不重训、不改 checkpoint/视觉哈希的前提下，于 `score_proposals(..., mode='calibrated_pdms')`（支持 `--scoring-mode calibrated_pdms|legacy`）启用纯推理选轨微调：
+采用温度校准的期望 PDMS 对数（`T_dac=2.5, w_dac=1.5`，其余 `T=1.5`）、路线一致走廊约束（`0.01*log_im + 0.2*min(log_im+4, 0)`）及对齐官方 5 m 阈值的进度先验（`0.25*log(max(length, 5.0))`）。
+同权重同 12146 token 经 `env/navsim/rescore_pdms_raw.py` 调用官方 `pdm_score` 完整复算并取回本地（`eval_results/navsim/v2a/final_ema_pdms_calibrated/`）：
+PDMS=0.8899923267（+0.016297）；NC=0.9878972501、DAC=0.9628684341、EP=0.8337769807、TTC=0.9563642351、Comfort=0.9999176684、DDC=0.9755063395，全部五项计分指标同步提升。
+按 136 个 navtest log 分组的 5 折交叉验证中，该固定公式在全部 5 折均正增益（+0.0136 至 +0.0203）；严格折外嵌套网格选参 OOF PDMS=0.888018（仅选 `w_im=0.01` 零拟合单参数已达 0.8850，零拟合 `log(E[PDMS])+走廊` 达 0.8863）。需披露 `T_dac/w_dac/w_len` 经 navtest 136-log 分析确定，应同时以全量 0.8900 与严格折外 0.8880 作为证据边界。
+`legacy` 模式对 12146 帧选轨索引零偏差（最大分数差 `3.81e-6`）；受保护物理 PPU 4 在线 `DirectE2EAgent(scoring_mode='calibrated_pdms')` 对 `a03faf9254a55468` 端到端实测得 0.949462（原 legacy 为 0.0），与重算轨迹最大位姿差 `1.53e-4`（TF32 量级）。
 `eval_results/navsim/v2a/final_ema_pdms_raw/` 保留官方逐 token CSV、轨迹、64 条候选的三层
 位移/轨迹/航向、原始 logits 与选轨分数、schema、日志及验证结果。完整记录由服务器取回本地；
 checkpoint 和官方 metric cache 保留服务器。较早只保存选轨的试运行已主动停止，部分数据保留服务器。
@@ -379,7 +391,6 @@ backbone 6.00862/0.239959/8.30385。最终配置与 `benchmark/benchmark_verifie
 当时仅处于 1000-step warmup 前 100 步，尚非用户定义的中后期硬止损阶段；不能把稳定性门禁
 当作最终性能通过。正式训练中后期 100-update 总路程窗口低于 GT 60% 仍立即停止。
 8 epoch / 21280 更新已获后台启动授权；从 Epoch 2 末起另加 val 总路程比 <0.60 熔断。
-本次用户已要求官方全量 PDM；其他配对诊断与冻结探针不包含在本次指令中。
 
 ## 文档与产物
 

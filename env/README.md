@@ -304,10 +304,14 @@ NaN/Inf 立即写 stop_status.json、health/is_finite=0 后共同退出。从 Ep
 及完整 val 指标。全量官方评分继续用 `env.navsim.evaluate score`；Final EMA 真感知诊断用
 `bash env/navsim/launch_v2a.sh -m env.navsim.diagnose_v2a --checkpoint CHECKPOINT --index INDEX --cache CACHE --out OUT --probe`。
 评分入口支持 `--shard-count` / `--shard-index` 按排序后的 navtest token 确定性分片，
-`--device cuda:N` 指定受保护的逻辑设备；`--save-raw-head` 额外保存三层全部 64 条提案的
+`--device cuda:N` 指定受保护的逻辑设备，`--scoring-mode calibrated_pdms|legacy` 选择 V2-A
+推理选轨公式（默认 `calibrated_pdms`，`legacy` 精确复现原始 0.8737）；`--save-raw-head` 额外保存三层全部 64 条提案的
 位移、轨迹、航向向量，以及安全和模仿 logits、选轨分数、选中索引与最终轨迹。
 每个 `raw_head.npyseq` 是顺序连接的 float32 NPY 数组；`raw_head_schema.json` 标明字段切片，
 `raw_head_tokens.json` 标明同序 token。评分入口核验覆盖、有效性、轨迹与 raw 对应后才写索引。
+已有全量 raw 落盘时，可用纯 CPU 入口
+`CUDA_VISIBLE_DEVICES="" python -m env.navsim.rescore_pdms_raw --raw-root RAW_ROOT --cache-dir CACHE_DIR --scoring-mode calibrated_pdms --out OUT`
+复用同一 `score_proposals` 函数与官方 `pdm_score` 复算全部 12146 token（无需重新前向主干）。
 四份输出位于同一根目录下的 `shard_0` 至 `shard_3` 时，可用
 `bash env/navsim/launch_v2a.sh -m env.navsim.merge_pdms_shards --root ROOT --shards 4`
 验证身份、覆盖和逐行均值并合并，同时保留原分片与 raw 文件。原始轨迹与 token 的关联依赖官方

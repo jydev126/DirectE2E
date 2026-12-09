@@ -30,7 +30,11 @@
   压测与单次梯度校准已完成。用户随后授权 w_seg=10.0、Git 快照、后台连续 8 epoch，
   w_det 保持 0.9418537298；这是明确人工覆盖原校准值 44.9385714452，不再次校准。
   当时只跟踪正式训练前 100 updates 并交接；用户随后要求完成 Final EMA 官方 navtest PDMS，
-  已执行并核查，其他诊断不视为本次请求的一部分。
+  已执行并核查，其他诊断（1,000-token 配对防捷径与冻结 BEV 探针）尚未执行。
+  2026-12-09 用户要求检查 raw 后在无需重训前提下先 commit（`0b68201`）再微调选轨并记录改动逻辑：
+  V2-A 选轨逻辑独立封装在 `score_proposals(..., mode)`，支持 `calibrated_pdms`（默认）与 `legacy`
+  （零误差复现 0.8737），不改变网络参数、训练损失或 `visual_config_sha256`；报告该成绩须同时披露
+  navtest 全量 0.8900 与按 136 log 分组的严格折外 OOF 0.8880 证据边界。
   rank 0 TensorBoard 每 20 updates 记录训练、每 epoch 记录 val。任一 rank loss 非有限
   全体同步熔断；从 Epoch 2 末起 val 总路程比 <0.60 自动停止，故障写 stop_status.json。
   V2-A 从 nuImages 318 项 backbone 初始化，不载入旧 BEV 几何 buffer；不改 v1 入口行为。

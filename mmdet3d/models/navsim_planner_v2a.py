@@ -11,7 +11,7 @@ from .fbbev.aux_heads.navsim_aux_heads import NavsimAuxHeads, conv
 
 
 class NavsimPlannerV2A(nn.Module):
-    def __init__(self, visual_config, anchors_64_disp, auxiliary=True, enable_momentum=False):
+    def __init__(self, visual_config, anchors_64_disp, auxiliary=True, enable_momentum=False, scoring_mode='calibrated_pdms'):
         super().__init__()
         if enable_momentum:
             raise ValueError('Official single-token evaluation must be stateless')
@@ -30,7 +30,7 @@ class NavsimPlannerV2A(nn.Module):
         self.img_bev_encoder_backbone = build_backbone(spec.img_bev_encoder_backbone)
         self.img_bev_encoder_neck = build_neck(spec.img_bev_encoder_neck)
         self.position = nn.Sequential(conv(258, 256), nn.Conv2d(256, 256, 1))
-        self.planner_head = NavsimMMPHeadV2A(anchors_64_disp)
+        self.planner_head = NavsimMMPHeadV2A(anchors_64_disp, scoring_mode=scoring_mode)
         if auxiliary:
             self.aux_heads = NavsimAuxHeads()
         self.register_buffer('image_mean', torch.tensor(cfg.normalize_cfg.mean).reshape(1, 3, 1, 1))
