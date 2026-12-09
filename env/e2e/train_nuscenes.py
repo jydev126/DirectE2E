@@ -1,4 +1,4 @@
-"""Standalone DDP + EMA training and nuScenes validation for configs/e2e/nuscenes_base.json."""
+"""DirectE2E nuScenes DDP + EMA trainer (planning-only, zero detection/segmentation heads)."""
 import argparse
 import contextlib
 import copy
@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader, DistributedSampler
 from torch.utils.tensorboard import SummaryWriter
 
 from mmdet3d.models.fbbev.planner_head.mmp_geometry import safety_geometry
-from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import total_losses
+from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import planning_losses
 from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
 from env.e2e.nuscenes_data import NuScenesE2EDataset
 
@@ -50,10 +50,10 @@ def _log_jsonl(out_dir, **record):
 @torch.no_grad()
 def validate(model, loader, device, world, limit=0):
     model.eval()
-    acc = torch.zeros(20, device=device, dtype=torch.float64)
+    acc = torch.zeros(12, device=device, dtype=torch.float64)
     for step, item in enumerate(loader):
         x, y = _move(item, device)
-        o = model(x, return_details=True, probe=True)
+        o = model(x, return_details=True)
         poses = o['poses']
         gt = y['target'][..., :2]
         valid = y['fut_valid'].bool()
@@ -90,34 +90,6 @@ def validate(model, loader, device, world, limit=0):
         acc[9] += _traj_dist(poses[..., :2], valid)
         acc[10] += _traj_dist(gt, valid)
         acc[11] += len(gt)
-
-        pred_seg = o['aux']['seg'].sigmoid() > 0.5
-        packed = y['semantics'].long()
-        for j, ch in enumerate((3, 0)):
-            gt_s = ((packed >> ch) & 1).bool()
-            vm = torch.ones(len(gt_s), device=device, dtype=torch.bool) if ch == 3 else y['has_valid_map'].bool()
-            acc[12 + j * 2] += ((pred_seg[:, ch] & gt_s) & vm[:, None, None]).sum()
-            acc[13 + j * 2] += ((pred_seg[:, ch] | gt_s) & vm[:, None, None]).sum()
-
-        hm = o['aux']['det']['heatmap'][:, 0].sigmoid()
-        peaks = hm.eq(torch.nn.functional.max_pool2d(hm[:, None], 3, 1, 1)[:, 0]) & (hm > 0.1)
-        for b in range(len(gt)):
-            mask = y['det_valid_mask'][b].bool() & (y['det_boxes'][b, :, 9] == 0)
-            gt_b = y['det_boxes'][b, mask]
-            scores, indices = (hm[b] * peaks[b]).flatten().topk(48)
-            indices = indices[scores > 0.1]
-            yx = torch.stack((indices // 128, indices % 128), -1)
-            if len(gt_b) and len(yx):
-                off = o['aux']['det']['offset'][b, :, yx[:, 0], yx[:, 1]].T
-                xy = (yx.flip(-1) + off) * 0.5 + gt_b.new_tensor([-16.0, -32.0])
-                dist_m = torch.cdist(gt_b[:, :2], xy)
-                nearest = dist_m.argmin(-1)
-                hit = dist_m.min(-1).values <= 2.0
-                acc[16] += hit.sum()
-                vel = o['aux']['det']['vel'][b, :, yx[nearest, 0], yx[nearest, 1]].T
-                acc[18] += (vel[hit] - gt_b[hit, 7:9]).norm(dim=-1).sum()
-                acc[19] += hit.sum()
-            acc[17] += len(gt_b)
         if limit and step + 1 >= limit:
             break
 
@@ -136,10 +108,6 @@ def validate(model, loader, device, world, limit=0):
         collision_rate=v[6] / c_n,
         dac_rate=v[7] / max(v[8], 1.0),
         progress_ratio=v[9] / max(v[10], 1e-6),
-        vehicle_iou=v[12] / max(v[13], 1.0),
-        drivable_iou=v[14] / max(v[15], 1.0),
-        vehicle_center_recall=v[16] / max(v[17], 1.0),
-        vehicle_speed_error=v[18] / max(v[19], 1.0),
     )
 
 
@@ -213,7 +181,7 @@ def main():
     val_loader = DataLoader(val_ds, sampler=range(rank, len(val_ds), world), **loader_kw)
 
     anchors = torch.from_numpy(np.load(args.cache / 'anchors_64_disp.npy'))
-    model = NuScenesE2EPlanner(args.config, anchors, auxiliary=True)
+    model = NuScenesE2EPlanner(args.config, anchors)
     init_info = model.load_nuimages(args.nuimages)
     model = model.to(device)
     net = DDP(model, device_ids=[local]) if world > 1 else model
@@ -258,7 +226,7 @@ def main():
             device_proof=device_proof,
         )
 
-    loss_keys = ('total', 'plan', 'det', 'seg', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'subscore')
+    loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'subscore')
     stop_now = False
     for epoch in range(start_epoch, epochs):
         if stop_now:
@@ -281,7 +249,7 @@ def main():
             ctx = contextlib.nullcontext() if (world == 1 or sync_step) else net.no_sync()
             with ctx:
                 out = net(x, return_details=True)
-                parts = total_losses(out, y, x, cfg)
+                parts = planning_losses(out, y, x['ego_status'])
                 loss = parts['total'] / float(accum if not is_last_batch else (micro + 1))
 
                 finite = torch.tensor(1 if torch.isfinite(loss) else 0, device=device, dtype=torch.int32)
@@ -346,8 +314,9 @@ def main():
                         writer.add_scalar('train/grad_norm', grad_norm, step)
                         writer.add_scalar('train/progress_ratio', prog_ratio, step)
                     print(
-                        f'[ep {epoch+1:02d} step {step:05d}] loss={avg_l[0]:.3f} plan={avg_l[1]:.3f} '
-                        f'det={avg_l[2]:.3f} seg={avg_l[3]:.3f} prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
+                        f'[ep {epoch+1:02d} step {step:05d}] loss={avg_l[0]:.3f} reg={avg_l[1]:.3f} '
+                        f'cls={avg_l[2]:.3f} coll={avg_l[4]:.3f} road={avg_l[5]:.3f} sub={avg_l[6]:.3f} '
+                        f'prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
                         flush=True,
                     )
 
@@ -382,8 +351,7 @@ def main():
                 f'[VAL ep {epoch+1:02d}] avgL2={val_metrics["avg_l2"]:.4f} '
                 f'(1s={val_metrics["l2_1s"]:.3f} 2s={val_metrics["l2_2s"]:.3f} 3s={val_metrics["l2_3s"]:.3f}) '
                 f'minADE={val_metrics["minade_3s"]:.4f} CR={val_metrics["collision_rate"]*100:.2f}% '
-                f'DAC={val_metrics["dac_rate"]*100:.2f}% prog={val_metrics["progress_ratio"]:.3f} '
-                f'vehIoU={val_metrics["vehicle_iou"]:.3f} drvIoU={val_metrics["drivable_iou"]:.3f}',
+                f'DAC={val_metrics["dac_rate"]*100:.2f}% prog={val_metrics["progress_ratio"]:.3f}',
                 flush=True,
             )
 

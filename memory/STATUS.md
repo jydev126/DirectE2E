@@ -326,12 +326,12 @@ PDMS=0.8899923267（+0.016297）；NC=0.9878972501、DAC=0.9628684341、EP=0.833
 `legacy` 模式对 12146 帧选轨索引零偏差（最大分数差 `3.81e-6`）；受保护物理 PPU 4 在线 `DirectE2EAgent(scoring_mode='calibrated_pdms')` 对 `a03faf9254a55468` 端到端实测得 0.949462（原 legacy 为 0.0），与重算轨迹最大位姿差 `1.53e-4`（TF32 量级）。
 上述完整 raw 诊断与选轨微调报告见 [NAVSIM_V2A_RAW_ANALYSIS.md](../reports/NAVSIM_V2A_RAW_ANALYSIS.md)。
 
-### nuScenes V2-A 独立基础配置最小适配（`configs/e2e/nuscenes_base.json`）
+### nuScenes DirectE2E 独立基础配置最小适配（`configs/e2e/nuscenes_base.json`）
 
-按用户要求在既有仓库目录内完成 nuScenes 最小代码适配（不新增根目录文件夹，不继承 `configs/bev_planner.py`，不放在 `configs/bev_next/`）：
-- 独立 base 配置 `configs/e2e/nuscenes_base.json`；模型与损失薄封装 `mmdet3d/models/nuscenes_e2e_planner.py`、`mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py` 直接复用已验证的 V2-A 模块（`ResNet`/`CustomFPN`/`CM_DepthNet`/`NativeLSS`/`DepthAwareBackwardProjection`/`align_history`/`CustomResNet`/`FPN_LSS`/`NavsimAuxHeads`/`NavsimMMPHeadV2A`/`mmp_geometry`），仅在 `NavsimMMPHeadV2A` 将 `num_steps` 与 `command_dim` 参数化（默认 `8/4` 保持 NAVSIM 兼容）。
-- 缓存/数据/训练/冒烟/启动脚本位于 `env/e2e/`；使用 `IndexedSerializedInfos`（mmap 零拷贝，避免多 worker 宿主机 OOM）与静态标定 `sensor2ego` 外参，统一自车坐标系（`+x` 向前、`+y` 向左），6 相机、4 帧对齐、6 步 3s 未来轨迹与 `fut_valid` 掩码、nuScenes Renault Zoe 四圆几何及 `calibrated_pdms` 默认选轨。
-- 服务器受保护物理 PPU 4–7 最小验证已全部 exit 0：`env.e2e.smoke_verify` 通过 CPU/PPU 几何（`[74,92]`、越界道路梯度严格 0、静止碰撞损失 0.9283）、318 项 nuImages 严格加载、16 样本真数据缓存与 2 步前反向（全参数梯度有限且无缺失、峰值 allocated 19,599 MiB）以及 `auxiliary=False` 裁剪推理（`calibrated_pdms` 与 `legacy` 重复最大差 ≤1.91e-6）；`env.e2e.train_nuscenes` 4 卡 DDP 2 步训练+验证+checkpoint 保存通过（物理节点仅 4–7）。以上均为最小工程冒烟，不含正式全量训练或指标复现。
+按用户要求在既有仓库目录内完成 nuScenes 最小代码适配（不新增根目录文件夹，不继承 `configs/bev_planner.py`，不放在 `configs/bev_next/`），并按 DirectE2E 核心原则**彻底砍掉全部目标检测与语义分割头/标签/损失**：
+- 独立 base 配置 `configs/e2e/nuscenes_base.json`（无 `w_det`/`w_seg`）；模型与损失薄封装 `mmdet3d/models/nuscenes_e2e_planner.py`、`mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py` 直接复用已验证的规划主干与规划头模块（`ResNet`/`CustomFPN`/`CM_DepthNet`/`NativeLSS`/`DepthAwareBackwardProjection`/`align_history`/`CustomResNet`/`FPN_LSS`/`NavsimMMPHeadV2A`/`mmp_geometry`），无任何 `aux_heads`、无检测/分割监督，仅保留纯规划损失（多步 WTA 回归 + 分类 + 伪 GT 蒸馏 + 四圆碰撞 + 道路 SDF + 五维质量打分）。
+- 缓存/数据/训练/冒烟/启动脚本位于 `env/e2e/`；使用 `IndexedSerializedInfos`（mmap 零拷贝，防多 worker OOM）与静态标定 `sensor2ego` 外参，统一自车坐标系（`+x` 向前、`+y` 向左），6 相机、4 帧对齐、6 步 3s 未来轨迹与 `fut_valid` 掩码、nuScenes Renault Zoe 四圆几何及 `calibrated_pdms` 默认选轨；离线缓存仅存规划所需未来车框、道路 SDF 与多模态伪 GT（不含语义图与 3D 检测框）。
+- 服务器受保护物理 PPU 4–7 最小验证已通过（无检测/分割头版本）：`env.e2e.smoke_verify` 通过 CPU/PPU 几何、318 项 nuImages 严格加载、零 `aux_heads` 断言、2 步纯规划真数据前反向（全参数梯度有限且无缺失）及 `calibrated_pdms`/`legacy` 推理；`env.e2e.train_nuscenes` 4 卡 DDP 2 步训练+验证+checkpoint 保存通过（物理节点仅 4–7）。以上均为最小工程冒烟，不含正式全量训练或指标复现。
 `eval_results/navsim/v2a/final_ema_pdms_raw/` 保留官方逐 token CSV、轨迹、64 条候选的三层
 位移/轨迹/航向、原始 logits 与选轨分数、schema、日志及验证结果。完整记录由服务器取回本地；
 checkpoint 和官方 metric cache 保留服务器。较早只保存选轨的试运行已主动停止，部分数据保留服务器。

@@ -1,4 +1,4 @@
-"""Minimal real-data + physical PPU 4 verification for configs/e2e/nuscenes_base.json."""
+"""Minimal real-data + physical PPU 4 verification for DirectE2E nuScenes (zero det/seg heads)."""
 import argparse
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import numpy as np
 import torch
 
 from mmdet3d.models.fbbev.planner_head.mmp_geometry import safety_geometry, sample_bev
-from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import total_losses
+from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import planning_losses
 from mmdet3d.models.fbbev.view_transformation.navsim_projection import NativeLSS, align_history
 from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
 from env.e2e.build_nuscenes_cache import build_cache
@@ -77,7 +77,8 @@ def main():
 
     ds = NuScenesE2EDataset(args.data_root, smoke_cache, split='train', history_frames=cfg['history_frames'], cameras=cfg['cameras'])
     anchors = torch.from_numpy(np.load(smoke_cache / 'anchors_64_disp.npy'))
-    model = NuScenesE2EPlanner(args.config, anchors, auxiliary=True).to(device)
+    model = NuScenesE2EPlanner(args.config, anchors).to(device)
+    assert not hasattr(model, 'aux_heads'), 'DirectE2E must have zero detection/segmentation heads'
     init_info = model.load_nuimages(args.nuimages)
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-4)
 
@@ -87,7 +88,7 @@ def main():
         x = {k: torch.stack([it[0][k] for it in items]).to(device) for k in items[0][0]}
         y = {k: torch.stack([it[1][k] for it in items]).to(device) for k in items[0][1]}
         out = model(x, return_details=True)
-        parts = total_losses(out, y, x, cfg)
+        parts = planning_losses(out, y, x['ego_status'])
         assert all(torch.isfinite(v).all() for v in parts.values()), f'Nonfinite loss: {parts}'
         opt.zero_grad(set_to_none=True)
         parts['total'].backward()
@@ -97,11 +98,10 @@ def main():
         opt.step()
         step_losses.append({k: float(v.item()) for k, v in parts.items()})
 
-    state = {k: v for k, v in model.state_dict().items() if not k.startswith('aux_heads.')}
+    state = model.state_dict()
     poses_by_mode = {}
     for mode in ('calibrated_pdms', 'legacy'):
-        inf = NuScenesE2EPlanner(args.config, anchors, auxiliary=False, scoring_mode=mode).to(device).eval()
-        assert not hasattr(inf, 'aux_heads')
+        inf = NuScenesE2EPlanner(args.config, anchors, scoring_mode=mode).to(device).eval()
         inf.load_state_dict(state, strict=True)
         with torch.inference_mode():
             p1 = inf(x)
@@ -112,12 +112,13 @@ def main():
 
     report = dict(
         status='ok',
+        aux_heads_present=False,
         device_proof=device_proof,
         geo_cpu=geo_cpu,
         geo_ppu=geo_ppu,
         initialization=init_info,
         two_step_losses=step_losses,
-        inference_pruned=poses_by_mode,
+        inference_modes=poses_by_mode,
         peak_allocated_mib=torch.cuda.max_memory_allocated(device) / (1024**2),
     )
     args.out.mkdir(parents=True, exist_ok=True)

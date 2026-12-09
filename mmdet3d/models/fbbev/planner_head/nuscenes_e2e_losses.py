@@ -1,9 +1,8 @@
-"""Thin nuScenes loss adapter reusing verified mmp_geometry and NavsimAuxHeads.losses."""
+"""DirectE2E nuScenes planning-only losses (zero detection or segmentation losses)."""
 import torch
 from torch.nn import functional as F
 from scipy.optimize import linear_sum_assignment
 
-from ..aux_heads.navsim_aux_heads import NavsimAuxHeads
 from .mmp_geometry import headings, prefix_valid, safety_geometry
 
 
@@ -102,8 +101,10 @@ def planning_losses(pred, labels, ego_status):
     sub = (sub * mask).sum((1, 2)) / mask.sum((1, 2)).clamp_min(1.0)
 
     per_sample = 5.0 * reg + cls + 1.5 * distill + 2.0 * geo['coll'] + geo['road'] + 1.5 * sub
+    total = (per_sample * labels['sample_weight']).mean()
     return dict(
-        plan=(per_sample * labels['sample_weight']).mean(),
+        total=total,
+        plan=total,
         im_reg=reg.mean(),
         im_cls=cls.mean(),
         distill=distill.mean(),
@@ -111,12 +112,3 @@ def planning_losses(pred, labels, ego_status):
         road=geo['road'].mean(),
         subscore=sub.mean(),
     )
-
-
-def total_losses(output, labels, features, cfg):
-    parts = {
-        **planning_losses(output, labels, features['ego_status']),
-        **NavsimAuxHeads.losses(output['aux'], labels),
-    }
-    parts['total'] = parts['plan'] + float(cfg['w_det']) * parts['det'] + float(cfg['w_seg']) * parts['seg']
-    return parts

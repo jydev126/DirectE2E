@@ -322,10 +322,10 @@ sequential worker 按顺序调用 Agent 和返回全部有效评分；若有失�
 冻结探针沿用 1×1/514 参数、Adam 1e-3、BCE、两轮全 train 的协议；NAVSIM 与旧 nuScenes 的
 0.1019% 是不同数据集上的参照，不能表述为控制变量完全一致的因果对照。
 
-## nuScenes E2E V2-A（`configs/e2e/nuscenes_base.json`）
+## nuScenes DirectE2E（`configs/e2e/nuscenes_base.json`）
 
-独立于 `configs/bev_planner.py` 与 `configs/bev_next/` 的 nuScenes base 配置，直接复用 V2-A 已验证模块，
-脚本位于 `env/e2e/`；`env/e2e/launch.sh` 复用物理 PPU 4–7 预加载保护。
+独立于 `configs/bev_planner.py` 与 `configs/bev_next/` 的纯规划 nuScenes base 配置（**零目标检测、零语义分割辅助头与监督**），
+直接复用已验证规划主干与规划头模块，脚本位于 `env/e2e/`；`env/e2e/launch.sh` 复用物理 PPU 4–7 预加载保护。
 
 ```bash
 # 1. 构建全量 nuScenes 离线监督缓存（纯 CPU，一次性）

@@ -1,4 +1,4 @@
-"""Offline ego-frame nuScenes supervision cache for configs/e2e/nuscenes_base.json."""
+"""Offline nuScenes planning-only supervision cache (zero detection/segmentation labels)."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import hashlib
@@ -31,22 +31,6 @@ def _write_json(path, obj):
     tmp.replace(path)
 
 
-def _category(name):
-    if name in ('car', 'truck', 'bus', 'trailer', 'construction_vehicle',
-                'vehicle.emergency.ambulance', 'vehicle.emergency.police'):
-        return 0
-    if name in ('pedestrian', 'human.pedestrian.personal_mobility', 'human.pedestrian.stroller'):
-        return 1
-    if name in ('bicycle', 'motorcycle'):
-        return 2
-    return 3
-
-
-def _rotation2d(yaw):
-    c, s = np.cos(yaw), np.sin(yaw)
-    return np.array([[c, -s], [s, c]], dtype=np.float64)
-
-
 def _init_worker(data_root):
     global NUSC, DATA_ROOT, MAPS
     torch.set_num_threads(1)
@@ -69,93 +53,31 @@ def _get_map(loc):
     return MAPS[loc]
 
 
-def _raster_polygon(poly, pos, rot2, shape, lower, res):
-    out = np.zeros(shape, np.uint8)
-    polys = list(poly.geoms) if poly.geom_type == 'MultiPolygon' else [poly]
-    for p in polys:
-        layer = np.zeros(shape, np.uint8)
-        for j, ring in enumerate([p.exterior, *p.interiors]):
-            xy = (np.asarray(ring.coords)[:, :2] - pos[:2]) @ rot2
-            pix = np.rint((xy - lower) / res - 0.5).astype(np.int32)
-            cv2.fillPoly(layer, [pix], 1 if j == 0 else 0)
-        out |= layer
-    return out
-
-
-def _map_labels(info):
+def _drivable_sdf(info):
     nmap, _, _ = _get_map(info['map_location'])
-    rot = Quaternion(info['ego2global_rotation']).rotation_matrix
-    rot2 = rot[:2, :2]
+    rot2 = Quaternion(info['ego2global_rotation']).rotation_matrix[:2, :2]
     pos = np.asarray(info['ego2global_translation'], dtype=np.float64)
     corners = np.array([[-20.0, -36.0], [-20.0, 36.0], [52.0, -36.0], [52.0, 36.0]]) @ rot2.T + pos[:2]
-    patch = (*corners.min(0), *corners.max(0))
-    recs = nmap.get_records_in_patch(
-        patch, ['drivable_area', 'walkway', 'ped_crossing', 'lane', 'lane_connector'], mode='intersect'
-    )
-
+    recs = nmap.get_records_in_patch((*corners.min(0), *corners.max(0)), ['drivable_area'], mode='intersect')['drivable_area']
     road = np.zeros((288, 288), np.uint8)
-    sem = np.zeros((4, 128, 128), np.uint8)
-    for tok in recs['drivable_area']:
+    for tok in recs:
         for ptok in nmap.get('drivable_area', tok)['polygon_tokens']:
             poly = nmap.extract_polygon(ptok)
-            road |= _raster_polygon(poly, pos, rot2, (288, 288), np.array([-20.0, -36.0]), 0.25)
-            sem[0] |= _raster_polygon(poly, pos, rot2, (128, 128), np.array([-16.0, -32.0]), 0.5)
-    for layer_name in ('walkway', 'ped_crossing'):
-        for tok in recs[layer_name]:
-            poly = nmap.extract_polygon(nmap.get(layer_name, tok)['polygon_token'])
-            sem[1] |= _raster_polygon(poly, pos, rot2, (128, 128), np.array([-16.0, -32.0]), 0.5)
-    for layer_name in ('lane', 'lane_connector'):
-        for tok in recs[layer_name]:
-            arc = nmap.arcline_path_3.get(tok, [])
-            if not arc:
-                continue
-            pts = np.asarray(discretize_lane(arc, resolution_meters=1.0))[:, :2]
-            xy = (pts - pos[:2]) @ rot2
-            pix = np.rint((xy - np.array([-16.0, -32.0])) / 0.5 - 0.5).astype(np.int32)
-            cv2.polylines(sem[2], [pix], False, 1, 1)
-
+            polys = list(poly.geoms) if poly.geom_type == 'MultiPolygon' else [poly]
+            for p in polys:
+                layer = np.zeros((288, 288), np.uint8)
+                for j, ring in enumerate([p.exterior, *p.interiors]):
+                    xy = (np.asarray(ring.coords)[:, :2] - pos[:2]) @ rot2
+                    pix = np.rint((xy - np.array([-20.0, -36.0])) / 0.25 - 0.5).astype(np.int32)
+                    cv2.fillPoly(layer, [pix], 1 if j == 0 else 0)
+                road |= layer
     inside = road.astype(bool)
     has_map = bool(inside.any())
     sdf = ((distance_transform_edt(inside) - distance_transform_edt(~inside)) * 0.25 if has_map else np.zeros((288, 288))).astype(np.float16)
-    return sem, sdf, has_map
+    return sdf, has_map
 
 
-def _det_and_future(info, sem):
-    r_l2e = Quaternion(info['lidar2ego_rotation']).rotation_matrix
-    t_l2e = np.asarray(info['lidar2ego_translation'], dtype=np.float64)
-    l2e_yaw = float(np.arctan2(r_l2e[1, 0], r_l2e[0, 0]))
-
-    boxes_lid = np.asarray(info['gt_boxes'], dtype=np.float64)
-    vels_lid = np.asarray(info['gt_velocity'], dtype=np.float64)
-    names = list(info['gt_names'])
-
-    det = np.zeros((48, 10), np.float32)
-    dv = np.zeros(48, dtype=bool)
-    if len(boxes_lid):
-        xyz_ego = boxes_lid[:, :3] @ r_l2e.T + t_l2e
-        lwh = boxes_lid[:, 3:6]
-        yaw_ego = boxes_lid[:, 6] + l2e_yaw
-        yaw_ego = np.arctan2(np.sin(yaw_ego), np.cos(yaw_ego))
-        v3 = np.zeros((len(boxes_lid), 3), dtype=np.float64)
-        v_finite = np.isfinite(vels_lid).all(-1)
-        v3[v_finite, :2] = vels_lid[v_finite]
-        v_ego = (v3 @ r_l2e.T)[:, :2]
-        cls = np.asarray([_category(n) for n in names], dtype=np.int64)
-
-        valid = np.isfinite(xyz_ego).all(-1) & np.isfinite(lwh).all(-1) & (lwh > 0).all(-1)
-        inside = valid & (xyz_ego[:, 0] >= -16.0) & (xyz_ego[:, 0] < 48.0) & (xyz_ego[:, 1] >= -32.0) & (xyz_ego[:, 1] < 32.0)
-        order = np.argsort(np.linalg.norm(xyz_ego[:, :2], axis=-1), kind='stable')
-        chosen = [j for j in order if inside[j]][:48]
-        for i, j in enumerate(chosen):
-            det[i] = [*xyz_ego[j], *lwh[j], yaw_ego[j], *v_ego[j], cls[j]]
-            dv[i] = True
-        for j in np.flatnonzero(valid & (cls == 0)):
-            x, y = xyz_ego[j, :2]
-            l, w = lwh[j, 0], lwh[j, 1]
-            corner = np.array([[-1, -1], [-1, 1], [1, 1], [1, -1]], dtype=np.float64) * [l / 2.0, w / 2.0]
-            xy = corner @ _rotation2d(yaw_ego[j]).T + [x, y]
-            cv2.fillPoly(sem[3], [np.rint((xy - np.array([-16.0, -32.0])) / 0.5 - 0.5).astype(np.int32)], 1)
-
+def _future_boxes(info):
     sample = NUSC.get('sample', info['token'])
     rot = Quaternion(info['ego2global_rotation']).rotation_matrix
     pos = np.asarray(info['ego2global_translation'], dtype=np.float64)
@@ -182,7 +104,7 @@ def _det_and_future(info, sem):
             fboxes[j, t] = [center[0], center[1], a['size'][1], a['size'][0], np.arctan2(direction[1], direction[0])]
             fvalid[j, t] = True
             tok = a['next']
-    return det, dv, fboxes, fvalid
+    return fboxes, fvalid
 
 
 def _kinematic_error(info, gt, valid):
@@ -262,16 +184,15 @@ def _process_chunk(job):
         info = infos[idx]
         gt = np.cumsum(np.asarray(info['gt_ego_fut_trajs'], dtype=np.float32), axis=0)[:6]
         valid = np.asarray(info['gt_ego_fut_masks'])[:6].astype(bool)
-        sem, sdf, has_map = _map_labels(info)
-        det, dv, fboxes, fvalid = _det_and_future(info, sem)
-        packed = (sem[0] | (sem[1] << 1) | (sem[2] << 2) | (sem[3] << 3)).astype(np.uint8)
+        sdf, has_map = _drivable_sdf(info)
+        fboxes, fvalid = _future_boxes(info)
         if is_train:
             pseudo, pv, ekin = _select_pseudo(info, gt, valid, fboxes, fvalid, sdf, has_map, vocab)
         else:
             _, ekin = _kinematic_error(info, gt, valid)
             pseudo = np.zeros((6, 6, 2), np.float32)
             pv = np.zeros(6, dtype=bool)
-        results.append((idx, packed, det, dv, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin))
+        results.append((idx, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin))
     return results
 
 
@@ -311,9 +232,6 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
         sdir = out_dir / split_name
         sdir.mkdir(parents=True, exist_ok=True)
         specs = dict(
-            semantics=('uint8', (n, 128, 128)),
-            det_boxes=('float32', (n, 48, 10)),
-            det_valid_mask=('bool', (n, 48)),
             future_boxes=('float32', (n, 32, 6, 5)),
             future_valid=('bool', (n, 32, 6)),
             sdf=('float16', (n, 288, 288)),
@@ -331,10 +249,7 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
         if workers <= 1:
             _init_worker(data_root)
             for job in jobs:
-                for idx, packed, det, dv, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin in _process_chunk(job):
-                    arrays['semantics'][idx] = packed
-                    arrays['det_boxes'][idx] = det
-                    arrays['det_valid_mask'][idx] = dv
+                for idx, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin in _process_chunk(job):
                     arrays['future_boxes'][idx] = fboxes
                     arrays['future_valid'][idx] = fvalid
                     arrays['sdf'][idx] = sdf
@@ -346,10 +261,7 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
         else:
             with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(data_root,)) as ex:
                 for rows in ex.map(_process_chunk, jobs):
-                    for idx, packed, det, dv, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin in rows:
-                        arrays['semantics'][idx] = packed
-                        arrays['det_boxes'][idx] = det
-                        arrays['det_valid_mask'][idx] = dv
+                    for idx, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin in rows:
                         arrays['future_boxes'][idx] = fboxes
                         arrays['future_valid'][idx] = fvalid
                         arrays['sdf'][idx] = sdf
@@ -380,7 +292,6 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
             tau_kin=tau_kin,
             high_weight_samples=int((sw > 1.5).sum()),
             valid_map_rate=float(np.asarray(arrays['has_valid_map']).mean()),
-            det_boxes_total=int(np.asarray(arrays['det_valid_mask']).sum()),
             future_steps_total=int(np.asarray(arrays['future_valid']).sum()),
             pseudo_frame_rate=float(pv_arr.any(-1).mean()),
             pseudo_mean_per_frame=float(pv_arr.sum(-1).mean()),

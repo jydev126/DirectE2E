@@ -88,9 +88,6 @@ class NuScenesE2EDataset(Dataset):
         self.arrays = {
             name: np.load(self.cache_dir / f'{name}.npy', mmap_mode='r')
             for name in (
-                'semantics',
-                'det_boxes',
-                'det_valid_mask',
                 'future_boxes',
                 'future_valid',
                 'sdf',

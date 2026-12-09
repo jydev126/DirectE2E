@@ -57,6 +57,9 @@
 - Git 统一在 DirectE2E 根目录管理，不按模型拆分跟踪；未经用户允许不得在仓库根目录新建顶层目录，
   新配置放入 `configs/e2e/`（独立 base，不继承 `configs/bev_planner.py`，不放入 `configs/bev_next/`），
   模型/损失放入 `mmdet3d/models/` 并直接复用既有已验证模块以减少变量，脚本放入 `env/e2e/`。
+  **核心原则（2026-12-09 用户明确纠正）**：DirectE2E 的研究意义是不使用任何目标检测、语义分割辅助任务；
+  `configs/e2e/nuscenes_base.json`、`mmdet3d/models/nuscenes_e2e_planner.py` 及后续 DirectE2E 新实现
+  严禁挂载检测/分割头与对应监督损失（已完成的 NAVSIM V2-A 历史权重与评测仅作历史对照保留，不改写 provenance）。
   用户已决定将官方源码提到根目录，以 BEV-Planner 为起点持续演进；配置、模块、分支和 run 区分实验。
   首提交保留官方根 tree 原样，记录完整上游 commit/tree；项目适配留作独立差异。
   历史训练/恢复提交及评测 provenance 不改写；私密信息、数据、权重、运行产物

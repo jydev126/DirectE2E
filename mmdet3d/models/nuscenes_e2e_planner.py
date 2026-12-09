@@ -1,20 +1,23 @@
-"""Minimal nuScenes E2E planner directly reusing verified V2-A modules (independent base config)."""
+"""DirectE2E nuScenes planner: zero detection/segmentation heads, independent base config."""
 from pathlib import Path
 import torch
 from torch import nn
 from mmcv import Config
 
 from mmdet3d.models import build_backbone, build_head, build_neck
-from .fbbev.aux_heads.navsim_aux_heads import NavsimAuxHeads, conv
 from .fbbev.planner_head.navsim_mmp_head import NavsimMMPHeadV2A
 from .fbbev.view_transformation.fb_mmp_projection import DepthAwareBackwardProjection
 from .fbbev.view_transformation.navsim_projection import NativeLSS, align_history
 
 
-class NuScenesE2EPlanner(nn.Module):
-    """Exact V2-A architecture adapted minimally to nuScenes (6 cams, 6 steps / 3s, 3 commands)."""
+def _conv(in_ch, out_ch):
+    return nn.Sequential(nn.Conv2d(in_ch, out_ch, 3, padding=1, bias=False), nn.BatchNorm2d(out_ch), nn.ReLU())
 
-    def __init__(self, config_path, anchors_64_disp, auxiliary=True, scoring_mode=None):
+
+class NuScenesE2EPlanner(nn.Module):
+    """Pure DirectE2E planner (no object detection or semantic segmentation heads)."""
+
+    def __init__(self, config_path, anchors_64_disp, scoring_mode=None):
         super().__init__()
         path = Path(config_path)
         if not path.is_absolute():
@@ -30,17 +33,15 @@ class NuScenesE2EPlanner(nn.Module):
         self.depth_net = build_head(spec.depth_net)
         self.forward_projection = NativeLSS()
         self.backward_projection = DepthAwareBackwardProjection()
-        self.temporal = nn.Sequential(conv(323, 128), conv(128, 80))
+        self.temporal = nn.Sequential(_conv(323, 128), _conv(128, 80))
         self.img_bev_encoder_backbone = build_backbone(spec.img_bev_encoder_backbone)
         self.img_bev_encoder_neck = build_neck(spec.img_bev_encoder_neck)
-        self.position = nn.Sequential(conv(258, 256), nn.Conv2d(256, 256, 1))
+        self.position = nn.Sequential(_conv(258, 256), nn.Conv2d(256, 256, 1))
         self.planner_head = NavsimMMPHeadV2A(
             anchors_64_disp,
             scoring_mode=mode,
             command_dim=int(cfg.num_commands),
         )
-        if auxiliary:
-            self.aux_heads = NavsimAuxHeads()
         self.register_buffer('image_mean', torch.tensor(cfg.normalize_cfg.mean).reshape(1, 3, 1, 1))
         self.register_buffer('image_std', torch.tensor(cfg.normalize_cfg.std).reshape(1, 3, 1, 1))
 
@@ -101,13 +102,9 @@ class NuScenesE2EPlanner(nn.Module):
         xy = torch.stack((x, y), 0)[None].expand(bev.size(0), -1, -1, -1) / 64.0 - 127.0 / 128.0
         return self.position(torch.cat((bev, xy), 1))
 
-    def forward(self, features, return_details=False, probe=False):
+    def forward(self, features, return_details=False):
         bev = self.encode_bev(features)
         output = self.planner_head(bev, features['ego_status'], features['command'])
-        if self.training or probe:
-            if not hasattr(self, 'aux_heads'):
-                raise RuntimeError('Auxiliary heads were pruned')
-            output['aux'] = self.aux_heads(bev)
         if return_details:
             output['bev'] = bev
             return output

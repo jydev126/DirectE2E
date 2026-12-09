@@ -1,5 +1,5 @@
 {
-  "arch_version": "e2e_nuscenes_v2a",
+  "arch_version": "e2e_nuscenes_direct",
   "dataset": "nuscenes",
   "cameras": [
     "CAM_FRONT_LEFT",
@@ -28,8 +28,6 @@
   "minimum_lr_ratio": 0.001,
   "ema_decay": 0.999,
   "seed": 0,
-  "w_det": 0.9418537297589947,
-  "w_seg": 10.0,
   "align_prev_bev": true,
   "normalize_cfg": {
     "mean": [123.675, 116.28, 103.53],
