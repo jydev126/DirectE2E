@@ -17,10 +17,8 @@
 - 用户规定默认只可使用物理 PPU 4–7；未经明确说明，禁止对 0–3 做任何操作，不干预任何运行在前四卡的线程或任务。设备遮罩可能被启动脚本覆盖，启动前必须检查实际设备映射；禁止通过重启或清理处理前四卡任务。
 
 - SSH：`ssh -p 201 yjy@8.130.170.205`（2026-12-08 已再次验证 SSH key 登录成功）。
-- 2026-12-09 核查：TensorBoard 监听服务器 `127.0.0.1:6006`，日志目录为
-  `work_dirs/navsim/v2a/full_train/tb`；经 SSH 将本机临时端口转发至该地址，HTTP 返回 200。
-  服务器没有 `ufw` 命令；服务与端口状态可能变化，本机访问可用
-  `ssh -p 201 -L 6006:127.0.0.1:6006 yjy@8.130.170.205`。
+- 2026-12-09：TensorBoard 监听服务器 `127.0.0.1:6006`，HTTP 200，加载 `v2a_det_seg`（`work_dirs/navsim/v2a/full_train/tb`）和 `directe2e`（`work_dirs/e2e/navsim_base_train/tb`）。本机访问可用 `ssh -F /dev/null -p 201 -L 6006:127.0.0.1:6006 yjy@8.130.170.205`。服务状态可能变化。
+
 - 2026-12-08 用户运行完项目恢复脚本。实查 `/ada` 和 `/dataset` 均为 PolarFS，
   `/mnt/oss/userdata` 为 OSS；项目备份对恢复目录的 rsync 只读 size-only 比对差异 0，
   64 个链接全部匹配且无悬空；FB-MMP final EMA 与 NAVSIM step1000 SHA256 均匹配原记录。
