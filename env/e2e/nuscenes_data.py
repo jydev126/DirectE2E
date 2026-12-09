@@ -91,6 +91,7 @@ class NuScenesE2EDataset(Dataset):
                 'future_boxes',
                 'future_valid',
                 'sdf',
+                'lane_dir',
                 'pseudo',
                 'pseudo_valid',
                 'has_valid_map',
@@ -126,10 +127,14 @@ class NuScenesE2EDataset(Dataset):
         cam2ego = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, len(self.cameras), 1, 1))
         ego2curr = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, 1, 1))
 
+        decoded_cache = {}
         for t, hidx in enumerate(hist_ids):
             frame = curr if hidx == idx else self.infos[hidx]
             prev_e2g = _pose_matrix(frame['ego2global_translation'], frame['ego2global_rotation'])
             ego2curr[t] = (curr_g2e @ prev_e2g).astype(np.float32)
+            if hidx in decoded_cache:
+                images[t], intrinsics[t], cam2ego[t] = decoded_cache[hidx]
+                continue
             for c, cname in enumerate(self.cameras):
                 cam = frame['cams'][cname]
                 bgr = cv2.imread(str(self._resolve_cam_path(cam['data_path'])), cv2.IMREAD_COLOR)
@@ -140,6 +145,7 @@ class NuScenesE2EDataset(Dataset):
                 intrinsics[t, c] = adj_k
                 cam2ego[t, c, :3, :3] = Quaternion(cam['sensor2ego_rotation']).rotation_matrix.astype(np.float32)
                 cam2ego[t, c, :3, 3] = np.asarray(cam['sensor2ego_translation'], dtype=np.float32)
+            decoded_cache[hidx] = (images[t], intrinsics[t], cam2ego[t])
 
         lcf = np.asarray(curr['gt_ego_lcf_feat'], dtype=np.float32)
         ego_status = np.nan_to_num(lcf[:4], nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)

@@ -11,7 +11,7 @@ from .fbbev.aux_heads.navsim_aux_heads import NavsimAuxHeads, conv
 
 
 class NavsimPlannerV2A(nn.Module):
-    def __init__(self, visual_config, anchors_64_disp, auxiliary=True, enable_momentum=False, scoring_mode='calibrated_pdms'):
+    def __init__(self, visual_config, anchors_64_disp, auxiliary=True, enable_momentum=False, scoring_mode='expected_pdms', num_quality=None):
         super().__init__()
         if enable_momentum:
             raise ValueError('Official single-token evaluation must be stateless')
@@ -21,6 +21,7 @@ class NavsimPlannerV2A(nn.Module):
         cfg = Config.fromfile(str(path)); spec = cfg.model
         if cfg.arch_version != 'v2a' or not cfg.align_prev_bev:
             raise ValueError('Expected aligned V2-A configuration')
+        self.detach_history = bool(cfg.get('detach_history', False))
         self.img_backbone = build_backbone(dict(spec.img_backbone, init_cfg=None))
         self.img_neck = build_neck(spec.img_neck)
         self.depth_net = build_head(spec.depth_net)
@@ -30,8 +31,9 @@ class NavsimPlannerV2A(nn.Module):
         self.img_bev_encoder_backbone = build_backbone(spec.img_bev_encoder_backbone)
         self.img_bev_encoder_neck = build_neck(spec.img_bev_encoder_neck)
         self.position = nn.Sequential(conv(258, 256), nn.Conv2d(256, 256, 1))
-        self.planner_head = NavsimMMPHeadV2A(anchors_64_disp, scoring_mode=scoring_mode)
-        if auxiliary:
+        nq = int(cfg.get('num_quality', 5)) if num_quality is None else int(num_quality)
+        self.planner_head = NavsimMMPHeadV2A(anchors_64_disp, scoring_mode=scoring_mode, num_quality=nq)
+        if auxiliary and cfg.get('use_aux_heads', True):
             self.aux_heads = NavsimAuxHeads()
         self.register_buffer('image_mean', torch.tensor(cfg.normalize_cfg.mean).reshape(1, 3, 1, 1))
         self.register_buffer('image_std', torch.tensor(cfg.normalize_cfg.std).reshape(1, 3, 1, 1))
@@ -60,11 +62,18 @@ class NavsimPlannerV2A(nn.Module):
         images = features['images']
         if images.dtype != torch.uint8 or tuple(images.shape[1:]) != (4, 8, 3, 256, 704):
             raise ValueError('Expected B x 4 x 8 x 3 x 256 x 704 RGB uint8')
-        sweeps = [self.encode_sweep(images[:, t], features['intrinsics'][:, t], features['camera_to_ego'][:, t]) for t in range(4)]
-        current = sweeps[-1]; history, masks = [], []
+        current = self.encode_sweep(images[:, 3], features['intrinsics'][:, 3], features['camera_to_ego'][:, 3])
+        hist_sweeps = []
+        for t in range(3):
+            if self.detach_history:
+                with torch.no_grad():
+                    hist_sweeps.append(self.encode_sweep(images[:, t], features['intrinsics'][:, t], features['camera_to_ego'][:, t]))
+            else:
+                hist_sweeps.append(self.encode_sweep(images[:, t], features['intrinsics'][:, t], features['camera_to_ego'][:, t]))
+        history, masks = [], []
         drop = torch.rand(current.size(0), 1, 1, 1, device=current.device) < .25 if self.training else None
         for t in range(3):
-            aligned, mask = align_history(sweeps[t], features['ego_to_current'][:, t])
+            aligned, mask = align_history(hist_sweeps[t], features['ego_to_current'][:, t])
             if drop is not None:
                 aligned = torch.where(drop, current.detach(), aligned)
                 mask = torch.where(drop, torch.ones_like(mask), mask)
@@ -79,10 +88,10 @@ class NavsimPlannerV2A(nn.Module):
     def forward(self, features, return_details=False, probe=False):
         bev = self.encode_bev(features)
         output = self.planner_head(bev, features['ego_status'], features['command'])
-        if self.training or probe:
-            if not hasattr(self, 'aux_heads'):
-                raise RuntimeError('Auxiliary heads were pruned')
+        if (self.training or probe) and hasattr(self, 'aux_heads'):
             output['aux'] = self.aux_heads(bev)
+        elif probe and not hasattr(self, 'aux_heads'):
+            raise RuntimeError('Auxiliary heads are absent or pruned')
         if return_details:
             output['bev'] = bev
             return output

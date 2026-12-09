@@ -72,36 +72,55 @@ class DecoderLayer(nn.Module):
         return q, disp, heading
 
 
-SCORING_MODES = ('calibrated_pdms', 'legacy')
+SCORING_MODES = ('expected_pdms', 'calibrated_pdms', 'legacy')
 
 
-def score_proposals(z_safe, z_im, disp, mode='calibrated_pdms'):
-    """Score 64 candidate proposals from frozen safety/imitation logits and step displacements.
+def score_proposals(z_safe, z_im, disp, mode='expected_pdms'):
+    """Score 64 candidate proposals from safety/imitation logits and step displacements.
 
     Modes:
+    - 'expected_pdms' (default zero-fitting anchor): uncalibrated log expected PDMS
+      matching official NC * DAC * (5*EP + 5*TTC + 2*Comfort)/12 plus route-consistent
+      imitation corridor (0.01*log_im + 0.2*min(log_im+4, 0)); adds log(q_ddc) when
+      a 6th DDC safety dimension is present. Zero test-set fitted hyperparameters.
+    - 'calibrated_pdms': exploratory variant with temperature de-saturation
+      (T_dac=2.5, w_dac=1.5; others T=1.5) and 5m-threshold progress prior
+      (0.25*log(max(length, 5.0))). Note: constants were explored on navtest 136 logs
+      rather than calibrated on navtrain-val.
     - 'legacy': original V2-A formula where log_softmax(z_im) dominates safety logits.
-    - 'calibrated_pdms': temperature-calibrated log expected PDMS (matching official
-      NC * DAC * (5*EP + 5*TTC + 2*Comfort)/12 with DAC de-saturation T_dac=2.5, w_dac=1.5),
-      route-consistent imitation corridor (0.01*log_im + 0.2*min(log_im+4, 0)), and
-      5m-threshold progress prior (0.25*log(max(length, 5.0))) matching official PDM
-      progress_distance_threshold=5.0m.
     """
     if mode not in SCORING_MODES:
         raise ValueError(f'Unsupported V2-A scoring_mode={mode!r}; expected one of {SCORING_MODES}')
     log_im = z_im.log_softmax(-1)
+    has_ddc = z_safe.shape[-1] >= 6
     if mode == 'legacy':
         quality = z_safe.sigmoid()
         logq = (quality + 1e-6).log()
-        return log_im + logq[..., 0] + logq[..., 1] + .5 * logq[..., 2] + .5 * quality[..., 3] + .3 * logq[..., 4]
+        score = log_im + logq[..., 0] + logq[..., 1] + .5 * logq[..., 2] + .5 * quality[..., 3] + .3 * logq[..., 4]
+        if has_ddc:
+            score = score + .5 * logq[..., 5]
+        return score
+    corridor = (log_im + 4.0).clamp(max=0.0)
+    if mode == 'expected_pdms':
+        q = z_safe.sigmoid()
+        score = (
+            (q[..., 0] + 1e-6).log()
+            + (q[..., 1] + 1e-6).log()
+            + ((5.0 * q[..., 3] + 5.0 * q[..., 2] + 2.0 * q[..., 4]) / 12.0 + 1e-6).log()
+            + 0.01 * log_im
+            + 0.2 * corridor
+        )
+        if has_ddc:
+            score = score + (q[..., 5] + 1e-6).log()
+        return score
     q_nc = (z_safe[..., 0] / 1.5).sigmoid()
     q_dac = (z_safe[..., 1] / 2.5).sigmoid()
     q_ttc = (z_safe[..., 2] / 1.5).sigmoid()
     q_ep = (z_safe[..., 3] / 1.5).sigmoid()
     q_comf = (z_safe[..., 4] / 1.5).sigmoid()
-    corridor = (log_im + 4.0).clamp(max=0.0)
     traj_len = disp.norm(dim=-1).sum(-1)
     log_len = traj_len.clamp_min(5.0).log()
-    return (
+    score = (
         (q_nc + 1e-6).log()
         + 1.5 * (q_dac + 1e-6).log()
         + ((5.0 * q_ep + 5.0 * q_ttc + 2.0 * q_comf) / 12.0 + 1e-6).log()
@@ -109,14 +128,20 @@ def score_proposals(z_safe, z_im, disp, mode='calibrated_pdms'):
         + 0.2 * corridor
         + 0.25 * log_len
     )
+    if has_ddc:
+        score = score + ((z_safe[..., 5] / 1.5).sigmoid() + 1e-6).log()
+    return score
 
 
 class NavsimMMPHeadV2A(nn.Module):
-    def __init__(self, anchors_64_disp, scoring_mode='calibrated_pdms', command_dim=4):
+    def __init__(self, anchors_64_disp, scoring_mode='expected_pdms', command_dim=4, num_quality=5):
         super().__init__()
         if scoring_mode not in SCORING_MODES:
             raise ValueError(f'Unsupported V2-A scoring_mode={scoring_mode!r}')
+        if num_quality not in (5, 6):
+            raise ValueError(f'Expected num_quality in (5, 6), got {num_quality}')
         self.scoring_mode = scoring_mode
+        self.num_quality = int(num_quality)
         if anchors_64_disp.ndim != 3 or anchors_64_disp.shape[0] != 64 or anchors_64_disp.shape[2] != 2 or not torch.isfinite(anchors_64_disp).all():
             raise ValueError('Expected finite train-only 64 x T x 2 anchors')
         self.num_steps = int(anchors_64_disp.shape[1])
@@ -129,7 +154,7 @@ class NavsimMMPHeadV2A(nn.Module):
             (nn.Conv2d(256, 256, 3, stride=2, padding=1, bias=False), nn.BatchNorm2d(256), nn.ReLU())])
         self.global_position = nn.Linear(2, 256)
         self.layers = nn.ModuleList([DecoderLayer(num_steps=self.num_steps) for _ in range(3)])
-        self.safe = nn.Sequential(nn.LayerNorm(256), mlp(256, 128, 5))
+        self.safe = nn.Sequential(nn.LayerNorm(256), mlp(256, 128, self.num_quality))
         self.command_embed = mlp(int(command_dim)+1, 128, 256)
         self.command_norm = nn.LayerNorm(256)
         self.command_gate = nn.Linear(256, 256)

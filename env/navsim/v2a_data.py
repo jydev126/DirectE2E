@@ -8,9 +8,10 @@ from env.navsim.data import NavtrainDataset
 
 
 class NavtrainV2ADataset(NavtrainDataset):
-    def __init__(self,index,data_root,split,cache):
+    def __init__(self,index,data_root,split,cache,include_aux=True):
         super().__init__(index,data_root,split)
         self.cache=Path(cache)
+        self.include_aux=bool(include_aux)
         manifest=json.loads((self.cache/'manifest.json').read_text())
         if not manifest['complete'] or manifest['frames']!=103288:
             raise ValueError('Incomplete V2-A cache')
@@ -30,9 +31,12 @@ class NavtrainV2ADataset(NavtrainDataset):
     def __getitem__(self,index):
         features,target=super().__getitem__(index)
         if self.arrays is None:
-            names=('semantics','det_boxes','det_valid_mask','future_boxes','future_valid','sdf',
-                   'pseudo','pseudo_valid','has_valid_map','sample_weight')
+            names=('future_boxes','future_valid','sdf','pseudo','pseudo_valid','has_valid_map','sample_weight')
+            if self.include_aux:
+                names=('semantics','det_boxes','det_valid_mask',*names)
             self.arrays={name:np.load(self.cache/(name+'.npy'),mmap_mode='r') for name in names}
+            if (self.cache/'lane_dir.npy').exists():
+                self.arrays['lane_dir']=np.load(self.cache/'lane_dir.npy',mmap_mode='r')
         labels={name:torch.as_tensor(np.array(array[self.rows[index]],copy=True)) for name,array in self.arrays.items()}
         labels['target']=target
         return features,labels

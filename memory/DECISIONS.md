@@ -31,10 +31,12 @@
   w_det 保持 0.9418537298；这是明确人工覆盖原校准值 44.9385714452，不再次校准。
   当时只跟踪正式训练前 100 updates 并交接；用户随后要求完成 Final EMA 官方 navtest PDMS，
   已执行并核查，其他诊断（1,000-token 配对防捷径与冻结 BEV 探针）尚未执行。
-  2026-12-09 用户要求检查 raw 后在无需重训前提下先 commit（`0b68201`）再微调选轨并记录改动逻辑：
-  V2-A 选轨逻辑独立封装在 `score_proposals(..., mode)`，支持 `calibrated_pdms`（默认）与 `legacy`
-  （零误差复现 0.8737），不改变网络参数、训练损失或 `visual_config_sha256`；报告该成绩须同时披露
-  navtest 全量 0.8900 与按 136 log 分组的严格折外 OOF 0.8880 证据边界。
+  2026-12-09 用户要求检查 raw 后在无需重训前提下先 commit（`0b68201`）再微调选轨并记录改动逻辑，
+  随后进一步明确两项约束：（1）**主汇报锚点与默认选轨固定为零拟合 `expected_pdms`**（`log(E[PDMS]) + 走廊`，
+  `navtest` 0.8863，零测试集调参），`calibrated_pdms`（全量 0.8900 / 136-log 折外 OOF 0.8880）因参数参考过
+  `navtest` 仅作为探索性上限对照保留，`legacy` 零误差复现 0.8737；（2）针对削弱 `w_im` 暴露的 DDC 监督缺口，
+  在共享规划头及 nuScenes/NAVSIM 两套脚本中新增第 6 维 DDC 显式顺行监督（`lane_dir` 栅格化 + `lane_direction_compliance`
+  + `num_quality=6` + `log(q_ddc)`），同时保持对 5 维历史 `epoch_8.pth` 的严格兼容。
   rank 0 TensorBoard 每 20 updates 记录训练、每 epoch 记录 val。任一 rank loss 非有限
   全体同步熔断；从 Epoch 2 末起 val 总路程比 <0.60 自动停止，故障写 stop_status.json。
   V2-A 从 nuImages 318 项 backbone 初始化，不载入旧 BEV 几何 buffer；不改 v1 入口行为。
@@ -58,7 +60,7 @@
   新配置放入 `configs/e2e/`（独立 base，不继承 `configs/bev_planner.py`，不放入 `configs/bev_next/`），
   模型/损失放入 `mmdet3d/models/` 并直接复用既有已验证模块以减少变量，脚本放入 `env/e2e/`。
   **核心原则（2026-12-09 用户明确纠正）**：DirectE2E 的研究意义是不使用任何目标检测、语义分割辅助任务；
-  `configs/e2e/nuscenes_base.json`、`mmdet3d/models/nuscenes_e2e_planner.py` 及后续 DirectE2E 新实现
+  `configs/e2e/nuscenes_base.json`、`configs/e2e/navsim_base.json`、`mmdet3d/models/nuscenes_e2e_planner.py` 及后续 DirectE2E 新实现
   严禁挂载检测/分割头与对应监督损失（已完成的 NAVSIM V2-A 历史权重与评测仅作历史对照保留，不改写 provenance）。
   用户已决定将官方源码提到根目录，以 BEV-Planner 为起点持续演进；配置、模块、分支和 run 区分实验。
   首提交保留官方根 tree 原样，记录完整上游 commit/tree；项目适配留作独立差异。

@@ -24,10 +24,11 @@ from nuplan.common.maps.maps_datatypes import SemanticMapLayer
 from nuplan.common.actor_state.vehicle_parameters import get_pacifica_parameters
 from env.navsim.data import split_config
 from mmdet3d.models.fbbev.planner_head.navsim_losses import geometry, GEOMETRY
+from mmdet3d.models.fbbev.planner_head.mmp_geometry import rasterize_lane_dir
 
 ARRAYS = dict(semantics=('uint8', (128,128)), det_boxes=('float32',(48,10)),
               det_valid_mask=('bool',(48,)), future_boxes=('float32',(32,8,5)), future_valid=('bool',(32,8)),
-              sdf=('float16',(288,288)), pseudo=('float32',(6,8,2)), pseudo_valid=('bool',(6,)),
+              sdf=('float16',(288,288)), lane_dir=('int8',(2,128,128)), pseudo=('float32',(6,8,2)), pseudo_valid=('bool',(6,)),
               has_valid_map=('bool',()), sample_weight=('float32',()), e_kin=('float32',()))
 MAPS = {}
 
@@ -68,7 +69,7 @@ def map_labels(frame):
     selected = drivable.sindex.query(query_box(pose[0]-80, pose[1]-80, pose[0]+80, pose[1]+80), predicate='intersects')
     objects[SemanticMapLayer.DRIVABLE_AREA] = [SimpleNamespace(polygon=p) for p in drivable.iloc[selected].geometry]
     semantics = np.zeros((4,128,128),np.uint8); road = np.zeros((288,288),np.uint8)
-    lanes = []
+    lanes = []; lane_polylines = []
     for layer in layers:
         for obj in objects[layer]:
             if layer == SemanticMapLayer.DRIVABLE_AREA:
@@ -84,11 +85,15 @@ def map_labels(frame):
                 xy = (global_xy-pose[:2]) @ rotation(pose[2])
                 theta = np.array([p.heading for p in points])-pose[2]
                 lanes.extend(np.column_stack((xy,theta)))
+                if layer == SemanticMapLayer.LANE:
+                    lane_polylines.append(xy)
                 pixel = np.rint((xy-[-16.,-32.])/.5-.5).astype(np.int32)
                 cv2.polylines(semantics[2], [pixel], False, 1, 1)
     valid = bool(road.any())
     sdf = ((distance_transform_edt(road)-distance_transform_edt(1-road))*.25 if valid else np.zeros_like(road)).astype(np.float16)
-    return semantics, sdf, valid, np.asarray(lanes)
+    lanes_arr = np.asarray(lanes)
+    lane_dir = rasterize_lane_dir(lane_polylines) if (valid and lane_polylines) else np.zeros((2, 128, 128), dtype=np.int8)
+    return semantics, sdf, lane_dir, valid, lanes_arr
 
 
 def category(name):
@@ -187,12 +192,12 @@ def process_log(job):
     count = 0
     for token,frames in loader.scene_frames_dicts.items():
         i = token_index[token]
-        semantics,sdf,has_map,lanes = map_labels(frames[3])
+        semantics,sdf,lane_dir,has_map,lanes = map_labels(frames[3])
         det,dv,boxes,bv = detection_and_future(frames,semantics)
         labels = dict(future_boxes=boxes,future_valid=bv,sdf=sdf,has_valid_map=has_map)
         speed = np.linalg.norm(frames[3]['ego_dynamic_state'][:2])
         pseudo,pv = select_pseudo(vocab,gt[i],speed,labels,lanes)
-        values = dict(labels,det_boxes=det,det_valid_mask=dv,pseudo=pseudo,pseudo_valid=pv,
+        values = dict(labels,lane_dir=lane_dir,det_boxes=det,det_valid_mask=dv,pseudo=pseudo,pseudo_valid=pv,
                       semantics=sum(semantics[c] << c for c in range(4)))
         for key,value in values.items(): arrays[key][i] = value
         count += 1
@@ -201,12 +206,66 @@ def process_log(job):
     return result
 
 
+def process_log_lane_dir(job):
+    """Incrementally rasterize lane_dir.npy onto an existing verified V2-A cache without rebuilding other arrays."""
+    name, out_string, data_root, spec, token_index = job
+    torch.set_num_threads(1); cv2.setNumThreads(1)
+    out = Path(out_string); marker = out/'logs_lane_dir'/f'{name}.json'
+    if marker.exists(): return json.loads(marker.read_text())
+    lane_dir_arr = np.load(out/'lane_dir.npy', mmap_mode='r+')
+    has_map_arr = np.load(out/'has_valid_map.npy', mmap_mode='r')
+    loader = SceneLoader(Path(data_root)/'navsim_logs/trainval',None,SceneFilter(**dict(spec,log_names=[name])),SensorConfig.build_no_sensors())
+    count = 0
+    for token,frames in loader.scene_frames_dicts.items():
+        i = token_index[token]
+        if not bool(has_map_arr[i]):
+            lane_dir_arr[i] = 0; count += 1; continue
+        frame = frames[3]; mname = frame['map_location']
+        if mname not in MAPS: MAPS[mname] = Scene._build_map_api(mname)
+        api = MAPS[mname]; pose = Scene._build_ego_status(frame).ego_pose
+        objs = api.get_proximal_map_objects(Point2D(*pose[:2]), 80., [SemanticMapLayer.LANE])[SemanticMapLayer.LANE]
+        rot = rotation(pose[2]); polylines = []
+        for obj in objs:
+            pts = obj.baseline_path.discrete_path
+            if pts:
+                polylines.append((np.array([[p.x, p.y] for p in pts]) - pose[:2]) @ rot)
+        lane_dir_arr[i] = rasterize_lane_dir(polylines) if polylines else 0
+        count += 1
+    lane_dir_arr.flush()
+    result = dict(log=name, count=count); write_json(marker, result)
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--index',type=Path,required=True); p.add_argument('--out',type=Path,required=True)
     p.add_argument('--workers',type=int,default=8); p.add_argument('--probe-logs',type=int,default=0)
     p.add_argument('--anchors-only',action='store_true')
+    p.add_argument('--lane-dir-only',action='store_true',help='Attach lane_dir.npy onto an existing complete V2-A cache without rebuilding')
     a = p.parse_args(); torch.set_num_threads(1)
+    if a.lane_dir_only:
+        manifest = json.loads((a.out/'manifest.json').read_text())
+        if not manifest.get('complete'): raise ValueError('Existing cache is incomplete')
+        identity = json.loads((a.out/'identity.json').read_text())
+        tokens = identity['tokens']; n = len(tokens)
+        spec, logs = split_config()
+        (a.out/'logs_lane_dir').mkdir(exist_ok=True)
+        path = a.out/'lane_dir.npy'
+        if not path.exists():
+            np.lib.format.open_memmap(path, mode='w+', dtype='int8', shape=(n, 2, 128, 128)).flush()
+        jobs = [(name, str(a.out), os.environ['OPENSCENE_DATA_ROOT'], spec, dict(zip(tokens, range(n)))) for name in sorted(logs)]
+        if a.probe_logs: jobs = jobs[:a.probe_logs]
+        start = time.monotonic()
+        with ProcessPoolExecutor(max_workers=a.workers) as pool:
+            for i, result in enumerate(pool.map(process_log_lane_dir, jobs)):
+                print(json.dumps(dict(event='lane_dir_log', done=i+1, total=len(jobs), seconds=time.monotonic()-start, **result)), flush=True)
+        if a.probe_logs: return
+        counts = [json.loads(p.read_text())['count'] for p in (a.out/'logs_lane_dir').glob('*.json')]
+        assert sum(counts) == n and len(counts) == len(logs)
+        summary = dict(complete=True, frames=n, lane_width_m=3.5, min_cos=0.7071, non_intersection_lane_only=True,
+                       seconds=time.monotonic()-start)
+        write_json(a.out/'lane_dir_manifest.json', summary); print(json.dumps(summary), flush=True)
+        return
     a.out.mkdir(parents=True,exist_ok=True); (a.out/'logs').mkdir(exist_ok=True)
     vehicle = get_pacifica_parameters()
     assert np.allclose([vehicle.length,vehicle.width,vehicle.rear_axle_to_center],[GEOMETRY[0],GEOMETRY[1],GEOMETRY[3]])

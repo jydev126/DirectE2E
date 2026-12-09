@@ -318,20 +318,20 @@ TTC=0.9544706076、Comfort=0.9996706735、Driving Direction Compliance=0.9816400
 64 提案 Oracle 天花板为 PDMS=0.985953（NC=0.999918、DAC=0.999588、EP=0.967722、TTC=0.999259、Comfort=1.0）；
 原 `legacy` 公式因 `log_softmax(z_im)` 尺度远大于安全/进度项（前 10 模仿候选内 std=0.533 vs 安全项 0.013–0.023），93.22% 帧直接退化为纯模仿 top-1（0.871909）；
 同时全部 713 个 `EP<0.01` 帧均为 `DAC=0`（569）或 `NC<1`（155）触发官方清零，安全帧（NC=1 且 DAC=1，11412 帧）中位 EP 为 0.8853；此外 `z_safe` 普遍过度自信（尤其 DAC 温度高），且训练期 EP 目标在 `gt_dist` 处截断导致高于人类速度的提案被压平。
-已先将 0.8737 评测及 raw 审计提交为 commit `0b682014c91e70006487d3dd4e54e067387dde88`，再在不重训、不改 checkpoint/视觉哈希的前提下，于 `score_proposals(..., mode='calibrated_pdms')`（支持 `--scoring-mode calibrated_pdms|legacy`）启用纯推理选轨微调：
-采用温度校准的期望 PDMS 对数（`T_dac=2.5, w_dac=1.5`，其余 `T=1.5`）、路线一致走廊约束（`0.01*log_im + 0.2*min(log_im+4, 0)`）及对齐官方 5 m 阈值的进度先验（`0.25*log(max(length, 5.0))`）。
-同权重同 12146 token 经 `env/navsim/rescore_pdms_raw.py` 调用官方 `pdm_score` 完整复算并取回本地（`eval_results/navsim/v2a/final_ema_pdms_calibrated/`）：
-PDMS=0.8899923267（+0.016297）；NC=0.9878972501、DAC=0.9628684341、EP=0.8337769807、TTC=0.9563642351、Comfort=0.9999176684、DDC=0.9755063395，全部五项计分指标同步提升。
-按 136 个 navtest log 分组的 5 折交叉验证中，该固定公式在全部 5 折均正增益（+0.0136 至 +0.0203）；严格折外嵌套网格选参 OOF PDMS=0.888018（仅选 `w_im=0.01` 零拟合单参数已达 0.8850，零拟合 `log(E[PDMS])+走廊` 达 0.8863）。需披露 `T_dac/w_dac/w_len` 经 navtest 136-log 分析确定，应同时以全量 0.8900 与严格折外 0.8880 作为证据边界。
+已先将 0.8737 评测及 raw 审计提交为 commit `0b682014c91e70006487d3dd4e54e067387dde88`，随后在不重训、不改 checkpoint/视觉哈希的前提下，在 `score_proposals(..., mode)` 中提供三种模式（`expected_pdms` 默认 / `calibrated_pdms` / `legacy`）：
+- **主汇报锚点（零测试集拟合 `expected_pdms`，默认）**：按官方公式构造 `T=1.0` 期望 PDMS 对数加路线一致走廊（`0.01*log_im + 0.2*min(log_im+4, 0)`，无长度先验、无 `navtest` 调参），在全部 12,146 token 上达 **PDMS=0.8863**（+0.0126；NC=0.9898、DAC=0.9583、EP=0.8243、TTC=0.9630、Comfort=1.0000、DDC=0.9793）。
+- **探索性上限对照（`calibrated_pdms`，commit `5bc6a80`）**：引入温度去饱和（`T_dac=2.5, w_dac=1.5`，其余 `T=1.5`）及 5 m 阈值进度先验（`0.25*log(max(length, 5.0))`），经 `env/navsim/rescore_pdms_raw.py` 调用官方 `pdm_score` 完整复算并取回本地（`eval_results/navsim/v2a/final_ema_pdms_calibrated/`）达 PDMS=0.8899923267（+0.016297；NC=0.9878972501、DAC=0.9628684341、EP=0.8337769807、TTC=0.9563642351、Comfort=0.9999176684、DDC=0.9755063395），按 136 log 分组 5 折全部正增益（+0.0136 至 +0.0203），严格折外嵌套网格选参 OOF PDMS=0.888018（仅单参数 `w_im=0.01` 为 0.8850）。因 `T_dac/w_dac/w_len` 探索参考过 `navtest` 136-log 表（而非严格在 `navtrain-val` 拟合），该分数仅作探索性参考，**对外主锚点固定为零拟合 `expected_pdms` = 0.8863**。
+- **短板 1（DDC 监督缺口）**：压低 `w_im` 时唯独 DDC 相对纯模仿（0.9817）下滑至 0.9744–0.9793，因原 5 维 `z_safe` 无显式 DDC 顺行监督。
 `legacy` 模式对 12146 帧选轨索引零偏差（最大分数差 `3.81e-6`）；受保护物理 PPU 4 在线 `DirectE2EAgent(scoring_mode='calibrated_pdms')` 对 `a03faf9254a55468` 端到端实测得 0.949462（原 legacy 为 0.0），与重算轨迹最大位姿差 `1.53e-4`（TF32 量级）。
-上述完整 raw 诊断与选轨微调报告见 [NAVSIM_V2A_RAW_ANALYSIS.md](../reports/NAVSIM_V2A_RAW_ANALYSIS.md)。
+上述完整 raw 诊断、校准边界与双数据集修复见 [NAVSIM_V2A_RAW_ANALYSIS.md](../reports/NAVSIM_V2A_RAW_ANALYSIS.md)。
 
-### nuScenes DirectE2E 独立基础配置最小适配（`configs/e2e/nuscenes_base.json`）
+### DirectE2E 纯规划独立基础配置与双数据集 DDC 修复（`configs/e2e/`）
 
-按用户要求在既有仓库目录内完成 nuScenes 最小代码适配（不新增根目录文件夹，不继承 `configs/bev_planner.py`，不放在 `configs/bev_next/`），并按 DirectE2E 核心原则**彻底砍掉全部目标检测与语义分割头/标签/损失**：
-- 独立 base 配置 `configs/e2e/nuscenes_base.json`（无 `w_det`/`w_seg`）；模型与损失薄封装 `mmdet3d/models/nuscenes_e2e_planner.py`、`mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py` 直接复用已验证的规划主干与规划头模块（`ResNet`/`CustomFPN`/`CM_DepthNet`/`NativeLSS`/`DepthAwareBackwardProjection`/`align_history`/`CustomResNet`/`FPN_LSS`/`NavsimMMPHeadV2A`/`mmp_geometry`），无任何 `aux_heads`、无检测/分割监督，仅保留纯规划损失（多步 WTA 回归 + 分类 + 伪 GT 蒸馏 + 四圆碰撞 + 道路 SDF + 五维质量打分）。
-- 缓存/数据/训练/冒烟/启动脚本位于 `env/e2e/`；使用 `IndexedSerializedInfos`（mmap 零拷贝，防多 worker OOM）与静态标定 `sensor2ego` 外参，统一自车坐标系（`+x` 向前、`+y` 向左），6 相机、4 帧对齐、6 步 3s 未来轨迹与 `fut_valid` 掩码、nuScenes Renault Zoe 四圆几何及 `calibrated_pdms` 默认选轨；离线缓存仅存规划所需未来车框、道路 SDF 与多模态伪 GT（不含语义图与 3D 检测框）。
-- 服务器受保护物理 PPU 4–7 最小验证已通过（无检测/分割头版本）：`env.e2e.smoke_verify` 通过 CPU/PPU 几何、318 项 nuImages 严格加载、零 `aux_heads` 断言、2 步纯规划真数据前反向（全参数梯度有限且无缺失）及 `calibrated_pdms`/`legacy` 推理；`env.e2e.train_nuscenes` 4 卡 DDP 2 步训练+验证+checkpoint 保存通过（物理节点仅 4–7）。以上均为最小工程冒烟，不含正式全量训练或指标复现。
+按用户要求在既有仓库目录内完成 nuScenes 与 NAVSIM 纯规划适配（不新增根目录文件夹，不继承 `configs/bev_planner.py`，不放在 `configs/bev_next/`），严格遵循 DirectE2E 核心原则（**零目标检测、零语义分割辅助头与监督**），并针对上述 DDC 缺口与校准边界同步更新两套脚本：
+- **nuScenes（`configs/e2e/nuscenes_base.json`）**：无 `w_det`/`w_seg`、`num_quality=6`、`scoring_mode='expected_pdms'`、`detach_history=true`、`per_device_batch_size=8`（4×8=32，`accum=1`）；模型与损失薄封装 `mmdet3d/models/nuscenes_e2e_planner.py`、`mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py` 直接复用已验证模块。`env/e2e/` 使用 `IndexedSerializedInfos`（mmap 零拷贝）与静态 `sensor2ego` 外参；`lane_dir` 采用非路口 `LANE` 专属 `3.5 m` 宽栅格化与像素级多方向冲突屏蔽（`dot < 0.7071` 置零），`ddc_loss` 沿真实轨迹运动切向 `headings(final)` 反传；同时修复停车 `EP` 蠕行偏差（`gt_dist < 2 m → ep=1`）、`EP` 改用 `BCEWithLogits` 与二值头 `0.02` 标签平滑、复用 `geo`/`ddc_out` 并跳过 TTC 冗余 SDF、合并 3 层匈牙利单次 CPU 同步。
+  - 此前 5 维无检测/分割版本（commit `e3fd863`）已在服务器受保护物理 PPU 4–7 通过最小验证（`env.e2e.smoke_verify` 及 4 卡 DDP 2 步 `env.e2e.train_nuscenes`）。
+- **NAVSIM（新增独立 `configs/e2e/navsim_base.json`，保留历史 `configs/navsim/bev_planner_v2a.json` 不改）**：`use_aux_heads: false`、`num_quality: 6`、`scoring_mode: "expected_pdms"`、`detach_history: true`、`per_device_batch_size: 4`；同步接入上述全部数学与算力修复，`env/navsim/build_v2a_cache.py` 新增 `--lane-dir-only` 支持在既有 103,288 帧缓存上增量补写 `lane_dir.npy` 避免全量重建，`v2a_data.py` 在无辅助头时跳过加载 `semantics`/`det_boxes`，并保持对 5 维历史 `epoch_8.pth` 的严格加载兼容。
+- **当前验证边界**：按用户要求（“先不测了。停一下。”），本轮新增的 **6 维 DDC 监督、`lane_dir` 冲突屏蔽栅格化、EP/校准与算力优化、`expected_pdms` 默认切换与 `configs/e2e/navsim_base.json` 仅完成本地语法与配置静态检查，尚未同步服务器，也未在服务器上运行缓存/smoke/训练/评测**。
 `eval_results/navsim/v2a/final_ema_pdms_raw/` 保留官方逐 token CSV、轨迹、64 条候选的三层
 位移/轨迹/航向、原始 logits 与选轨分数、schema、日志及验证结果。完整记录由服务器取回本地；
 checkpoint 和官方 metric cache 保留服务器。较早只保存选轨的试运行已主动停止，部分数据保留服务器。

@@ -71,8 +71,10 @@ PDMS 0.509529（非正式全量成绩），具体证据见 STATUS。用户于 20
 64 提案三层形变局部/全局解码与五维质量评分。三门禁已通过；用户随后授权 w_seg=10.0、
 TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完成，用户随后要求对 Final EMA
 推理并计算官方 navtest PDMS 及分项：原 `legacy` 选轨 12146/12146 有效，PDMS 0.8736957934；
-先提交 `0b68201` 后完成无重训纯推理选轨微调（`calibrated_pdms`），官方 `pdm_score` 全量复算达
-PDMS 0.8899923267（严格 5 折按 log 折外 OOF 0.888018，64 提案 Oracle 0.985953）；细项及证据边界见 STATUS。
+先提交 `0b68201` 后完成无重训纯推理选轨分析：零测试集拟合默认锚点 `expected_pdms` 达 0.8863，探索性 `calibrated_pdms`
+官方 `pdm_score` 全量复算达 0.8899923267（严格 5 折按 log 折外 OOF 0.888018，64 提案 Oracle 0.985953）；细项及证据边界见 STATUS。
+后续纯 DirectE2E 路线（零检测、零分割辅助头 + 6 维含 DDC 质量监督 + 默认 `expected_pdms` 选轨）已落地
+`configs/e2e/nuscenes_base.json` 与 `configs/e2e/navsim_base.json`（最新 6 维 DDC 修改仅完成本地静态检查，待用户恢复测试后同步服务器验证）。
 1,000-token 配对防捷径与独立冻结 BEV 线性探针尚待用户决定执行顺序。
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

@@ -304,14 +304,19 @@ NaN/Inf 立即写 stop_status.json、health/is_finite=0 后共同退出。从 Ep
 及完整 val 指标。全量官方评分继续用 `env.navsim.evaluate score`；Final EMA 真感知诊断用
 `bash env/navsim/launch_v2a.sh -m env.navsim.diagnose_v2a --checkpoint CHECKPOINT --index INDEX --cache CACHE --out OUT --probe`。
 评分入口支持 `--shard-count` / `--shard-index` 按排序后的 navtest token 确定性分片，
-`--device cuda:N` 指定受保护的逻辑设备，`--scoring-mode calibrated_pdms|legacy` 选择 V2-A
-推理选轨公式（默认 `calibrated_pdms`，`legacy` 精确复现原始 0.8737）；`--save-raw-head` 额外保存三层全部 64 条提案的
+`--device cuda:N` 指定受保护的逻辑设备，`--scoring-mode expected_pdms|calibrated_pdms|legacy` 选择 V2-A
+推理选轨公式（默认零拟合 `expected_pdms` = 0.8863，`calibrated_pdms` 为探索性对照 0.8900 / OOF 0.8880，`legacy` 精确复现原始 0.8737）；`--save-raw-head` 额外保存三层全部 64 条提案的
 位移、轨迹、航向向量，以及安全和模仿 logits、选轨分数、选中索引与最终轨迹。
 每个 `raw_head.npyseq` 是顺序连接的 float32 NPY 数组；`raw_head_schema.json` 标明字段切片，
 `raw_head_tokens.json` 标明同序 token。评分入口核验覆盖、有效性、轨迹与 raw 对应后才写索引。
 已有全量 raw 落盘时，可用纯 CPU 入口
-`CUDA_VISIBLE_DEVICES="" python -m env.navsim.rescore_pdms_raw --raw-root RAW_ROOT --cache-dir CACHE_DIR --scoring-mode calibrated_pdms --out OUT`
+`CUDA_VISIBLE_DEVICES="" python -m env.navsim.rescore_pdms_raw --raw-root RAW_ROOT --cache-dir CACHE_DIR --scoring-mode expected_pdms --out OUT`
 复用同一 `score_proposals` 函数与官方 `pdm_score` 复算全部 12146 token（无需重新前向主干）。
+纯 DirectE2E（零检测/分割头 + 6 维 DDC 监督 + `detach_history`）NAVSIM 配置为 `configs/e2e/navsim_base.json`，可先用
+`CUDA_VISIBLE_DEVICES="" python -m env.navsim.build_v2a_cache --index work_dirs/navsim/navtrain.sqlite --out work_dirs/navsim/v2a/cache --workers 24 --lane-dir-only`
+在既有 103,288 帧缓存上增量补写 `lane_dir.npy`（无需重算 `sdf`/`future_boxes`/`pseudo`），再用
+`bash env/navsim/start_v2a_training.sh work_dirs/e2e/navsim_run1 COMMIT_SHA configs/e2e/navsim_base.json work_dirs/navsim/v2a/cache`
+启动（目前 6 维 DDC、无辅助头与 `detach_history` 路径尚未在服务器实测）。
 四份输出位于同一根目录下的 `shard_0` 至 `shard_3` 时，可用
 `bash env/navsim/launch_v2a.sh -m env.navsim.merge_pdms_shards --root ROOT --shards 4`
 验证身份、覆盖和逐行均值并合并，同时保留原分片与 raw 文件。原始轨迹与 token 的关联依赖官方
@@ -324,8 +329,9 @@ sequential worker 按顺序调用 Agent 和返回全部有效评分；若有失�
 
 ## nuScenes DirectE2E（`configs/e2e/nuscenes_base.json`）
 
-独立于 `configs/bev_planner.py` 与 `configs/bev_next/` 的纯规划 nuScenes base 配置（**零目标检测、零语义分割辅助头与监督**），
+独立于 `configs/bev_planner.py` 与 `configs/bev_next/` 的纯规划 nuScenes base 配置（**零目标检测、零语义分割辅助头与监督**，6 维安全质量头含显式 DDC 顺行监督，默认零拟合 `expected_pdms` 选轨），
 直接复用已验证规划主干与规划头模块，脚本位于 `env/e2e/`；`env/e2e/launch.sh` 复用物理 PPU 4–7 预加载保护。
+（注：新增 `lane_dir.npy` / 6 维 DDC 监督与默认 `expected_pdms` 切换仅完成本地静态检查，尚未同步服务器测试。）
 
 ```bash
 # 1. 构建全量 nuScenes 离线监督缓存（纯 CPU，一次性）

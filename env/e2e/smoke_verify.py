@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from mmdet3d.models.fbbev.planner_head.mmp_geometry import safety_geometry, sample_bev
+from mmdet3d.models.fbbev.planner_head.mmp_geometry import lane_direction_compliance, rasterize_lane_dir, safety_geometry, sample_bev
 from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import planning_losses
 from mmdet3d.models.fbbev.view_transformation.navsim_projection import NativeLSS, align_history
 from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
@@ -51,7 +51,23 @@ def verify_geometry(device):
     stopped = torch.zeros(1, 1, 6, 2, device=device, requires_grad=True)
     geo_c = safety_geometry(stopped, valid, boxes, bvalid, sdf, has_map, exempt_stopped=False)
     assert geo_c['coll'].item() > 0.0 and not geo_c['nc'].item()
-    return dict(lss_peak_yx=[74, 92], outside_road_grad_zero=True, stopped_coll_loss=float(geo_c['coll'].item()))
+
+    # Verify intersection conflict masking and finite path gradient on wrong-way motion.
+    cross = rasterize_lane_dir([np.array([[0.0, 0.0], [20.0, 0.0]]), np.array([[10.0, -10.0], [10.0, 10.0]])])
+    ix_c, iy_c = int(round((10.0 + 16.0) / 0.5 - 0.5)), int(round((0.0 + 32.0) / 0.5 - 0.5))
+    assert cross[0, iy_c, ix_c] == 0 and cross[1, iy_c, ix_c] == 0, 'Crossing lanes must be masked to (0,0)'
+    lane_t = torch.from_numpy(rasterize_lane_dir([np.array([[0.0, 0.0], [20.0, 0.0]])]))[None].to(device)
+    wrong = torch.stack([torch.tensor([10.0 - 1.0 * s, 0.0], device=device) for s in range(1, 7)])[None, None].requires_grad_()
+    ddc_out = lane_direction_compliance(wrong, valid, lane_t, has_map)
+    ddc_grad = torch.autograd.grad(ddc_out['ddc_loss'].sum(), wrong)[0]
+    assert (not ddc_out['ddc'].item()) and ddc_out['ddc_loss'].item() > 0.0 and torch.isfinite(ddc_grad).all() and ddc_grad.abs().max().item() > 0.0
+    return dict(
+        lss_peak_yx=[74, 92],
+        outside_road_grad_zero=True,
+        stopped_coll_loss=float(geo_c['coll'].item()),
+        ddc_conflict_masked=True,
+        ddc_wrong_way_loss=float(ddc_out['ddc_loss'].item()),
+    )
 
 
 def main():
@@ -72,13 +88,14 @@ def main():
     geo_ppu = verify_geometry(device)
 
     smoke_cache = args.out / 'smoke_cache'
-    if not (smoke_cache / 'identity.json').exists():
+    if not (smoke_cache / 'train' / 'lane_dir.npy').exists():
         build_cache(args.data_root, smoke_cache, workers=1, limit=16)
 
     ds = NuScenesE2EDataset(args.data_root, smoke_cache, split='train', history_frames=cfg['history_frames'], cameras=cfg['cameras'])
     anchors = torch.from_numpy(np.load(smoke_cache / 'anchors_64_disp.npy'))
     model = NuScenesE2EPlanner(args.config, anchors).to(device)
     assert not hasattr(model, 'aux_heads'), 'DirectE2E must have zero detection/segmentation heads'
+    assert model.planner_head.num_quality == int(cfg.get('num_quality', 6))
     init_info = model.load_nuimages(args.nuimages)
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=1e-4)
 
@@ -100,7 +117,7 @@ def main():
 
     state = model.state_dict()
     poses_by_mode = {}
-    for mode in ('calibrated_pdms', 'legacy'):
+    for mode in ('expected_pdms', 'calibrated_pdms', 'legacy'):
         inf = NuScenesE2EPlanner(args.config, anchors, scoring_mode=mode).to(device).eval()
         inf.load_state_dict(state, strict=True)
         with torch.inference_mode():

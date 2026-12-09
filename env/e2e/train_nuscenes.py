@@ -17,7 +17,7 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader, DistributedSampler
 from torch.utils.tensorboard import SummaryWriter
 
-from mmdet3d.models.fbbev.planner_head.mmp_geometry import safety_geometry
+from mmdet3d.models.fbbev.planner_head.mmp_geometry import lane_direction_compliance, safety_geometry
 from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import planning_losses
 from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
 from env.e2e.nuscenes_data import NuScenesE2EDataset
@@ -50,7 +50,7 @@ def _log_jsonl(out_dir, **record):
 @torch.no_grad()
 def validate(model, loader, device, world, limit=0):
     model.eval()
-    acc = torch.zeros(12, device=device, dtype=torch.float64)
+    acc = torch.zeros(14, device=device, dtype=torch.float64)
     for step, item in enumerate(loader):
         x, y = _move(item, device)
         o = model(x, return_details=True)
@@ -86,6 +86,14 @@ def validate(model, loader, device, world, limit=0):
             acc[6] += (~geo['nc'][:, 0]).sum()
             acc[7] += (geo['dac'][:, 0] & geo['dac_valid'][:, 0]).sum()
             acc[8] += geo['dac_valid'][:, 0].sum()
+            ddc = lane_direction_compliance(
+                poses[complete, None, :, :2],
+                valid[complete],
+                y['lane_dir'][complete],
+                y['has_valid_map'][complete],
+            )
+            acc[12] += (ddc['ddc'][:, 0] & ddc['ddc_valid'][:, 0]).sum()
+            acc[13] += ddc['ddc_valid'][:, 0].sum()
 
         acc[9] += _traj_dist(poses[..., :2], valid)
         acc[10] += _traj_dist(gt, valid)
@@ -107,6 +115,7 @@ def validate(model, loader, device, world, limit=0):
         total_samples=int(v[11]),
         collision_rate=v[6] / c_n,
         dac_rate=v[7] / max(v[8], 1.0),
+        ddc_rate=v[12] / max(v[13], 1.0),
         progress_ratio=v[9] / max(v[10], 1e-6),
     )
 
@@ -226,7 +235,7 @@ def main():
             device_proof=device_proof,
         )
 
-    loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'subscore')
+    loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore')
     stop_now = False
     for epoch in range(start_epoch, epochs):
         if stop_now:
@@ -315,8 +324,8 @@ def main():
                         writer.add_scalar('train/progress_ratio', prog_ratio, step)
                     print(
                         f'[ep {epoch+1:02d} step {step:05d}] loss={avg_l[0]:.3f} reg={avg_l[1]:.3f} '
-                        f'cls={avg_l[2]:.3f} coll={avg_l[4]:.3f} road={avg_l[5]:.3f} sub={avg_l[6]:.3f} '
-                        f'prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
+                        f'cls={avg_l[2]:.3f} coll={avg_l[4]:.3f} road={avg_l[5]:.3f} ddc={avg_l[6]:.3f} '
+                        f'sub={avg_l[7]:.3f} prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
                         flush=True,
                     )
 
@@ -351,7 +360,8 @@ def main():
                 f'[VAL ep {epoch+1:02d}] avgL2={val_metrics["avg_l2"]:.4f} '
                 f'(1s={val_metrics["l2_1s"]:.3f} 2s={val_metrics["l2_2s"]:.3f} 3s={val_metrics["l2_3s"]:.3f}) '
                 f'minADE={val_metrics["minade_3s"]:.4f} CR={val_metrics["collision_rate"]*100:.2f}% '
-                f'DAC={val_metrics["dac_rate"]*100:.2f}% prog={val_metrics["progress_ratio"]:.3f}',
+                f'DAC={val_metrics["dac_rate"]*100:.2f}% DDC={val_metrics["ddc_rate"]*100:.2f}% '
+                f'prog={val_metrics["progress_ratio"]:.3f}',
                 flush=True,
             )
 

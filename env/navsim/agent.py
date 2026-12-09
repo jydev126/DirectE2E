@@ -13,7 +13,7 @@ from mmdet3d.models.navsim_planner import NavsimPlanner
 
 
 class DirectE2EAgent(AbstractAgent):
-    def __init__(self, checkpoint_path: str, weights: str = "ema", device: str = "cuda", trajectory_audit_path: str = None, enable_momentum: bool = False, raw_output_path: str = None, scoring_mode: str = "calibrated_pdms"):
+    def __init__(self, checkpoint_path: str, weights: str = "ema", device: str = "cuda", trajectory_audit_path: str = None, enable_momentum: bool = False, raw_output_path: str = None, scoring_mode: str = "expected_pdms"):
         super().__init__(requires_scene=False)
         if weights not in ("ema", "model"):
             raise ValueError("Choose ema or model weights from the NAVSIM checkpoint")
@@ -44,8 +44,10 @@ class DirectE2EAgent(AbstractAgent):
             if self.device.type == 'cuda':
                 initialize_guard()
             from mmdet3d.models.navsim_planner_v2a import NavsimPlannerV2A
+            num_quality = int(state['planner_head.safe.1.2.bias'].shape[0])
             self.planner = NavsimPlannerV2A(checkpoint['config']['visual_config'],
-                state['planner_head.anchors_64_disp'], auxiliary=False, scoring_mode=self.scoring_mode)
+                state['planner_head.anchors_64_disp'], auxiliary=False,
+                scoring_mode=self.scoring_mode, num_quality=num_quality)
             state = {k: v for k, v in state.items() if not k.startswith('aux_heads.')}
         elif arch == 'v1':
             self.planner = NavsimPlanner(checkpoint["config"]["visual_config"])

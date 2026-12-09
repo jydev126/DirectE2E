@@ -22,6 +22,7 @@ from env.navsim.training_monitor import TrainingMonitor,TRAIN_PARTS,trajectory_d
 from env.runtime import digest
 from mmdet3d.models.navsim_planner_v2a import NavsimPlannerV2A
 from mmdet3d.models.fbbev.planner_head.navsim_losses import planning_losses
+from mmdet3d.models.fbbev.planner_head.mmp_geometry import lane_direction_compliance
 from mmdet3d.models.fbbev.aux_heads.navsim_aux_heads import NavsimAuxHeads
 
 
@@ -30,8 +31,13 @@ def move(item,device):
 
 
 def losses(output,labels,features):
-    return {**planning_losses(output,labels['target'],labels,features['ego_status']),
-            **NavsimAuxHeads.losses(output['aux'],labels)}
+    result=planning_losses(output,labels['target'],labels,features['ego_status'])
+    if 'aux' in output:
+        result.update(NavsimAuxHeads.losses(output['aux'],labels))
+    else:
+        zero=result['plan']*0.0
+        result.update(det=zero,seg=zero)
+    return result
 
 
 def gradient_norms(parts,output,model,world):
@@ -91,35 +97,41 @@ def calibrate(norms,cfg):
 
 @torch.no_grad()
 def validate(model,loader,device,world,limit=0):
-    model.eval(); total=torch.zeros(14,device=device,dtype=torch.float64)
+    model.eval(); has_aux=hasattr(model,'aux_heads'); total=torch.zeros(16,device=device,dtype=torch.float64)
     for i,item in enumerate(loader):
-        x,y=move(item,device); o=model(x,return_details=True,probe=True)
+        x,y=move(item,device); o=model(x,return_details=True,probe=has_aux)
         err=(o['poses'][...,:2]-y['target'][...,:2]).norm(dim=-1)
         modes=(o['layers'][-1]['traj']-y['target'][:,None,:,:2]).norm(dim=-1).mean(-1).min(-1).values
         total[:4]+=torch.stack((err.mean(-1).sum(),err[:,-1].sum(),modes.sum(),err.new_tensor(len(err))))
         total[12]+=trajectory_distance(o['poses'][...,:2])
         total[13]+=trajectory_distance(y['target'][...,:2])
-        pred=o['aux']['seg'].sigmoid()>.5; packed=y['semantics'].long()
-        for j,c in enumerate((3,0)):
-            gt=((packed>>c)&1).bool(); valid=torch.ones(len(gt),device=device,dtype=torch.bool) if c==3 else y['has_valid_map'].bool()
-            total[4+j*2]+=((pred[:,c]&gt)&valid[:,None,None]).sum()
-            total[5+j*2]+=((pred[:,c]|gt)&valid[:,None,None]).sum()
-        hm=o['aux']['det']['heatmap'][:,0].sigmoid()
-        peaks=hm.eq(torch.nn.functional.max_pool2d(hm[:,None],3,1,1)[:,0])&(hm>.1)
-        for b in range(len(err)):
-            mask=y['det_valid_mask'][b]&(y['det_boxes'][b,:,9]==0)
-            gt=y['det_boxes'][b,mask]
-            scores,indices=(hm[b]*peaks[b]).flatten().topk(48)
-            indices=indices[scores>.1]
-            yx=torch.stack((indices//128,indices%128),-1)
-            if len(gt) and len(yx):
-                off=o['aux']['det']['offset'][b,:,yx[:,0],yx[:,1]].T
-                xy=(yx.flip(-1)+off)*.5+gt.new_tensor([-16.,-32.])
-                distance=torch.cdist(gt[:,:2],xy); nearest=distance.argmin(-1); hit=distance.min(-1).values<=2
-                total[8]+=hit.sum()
-                vel=o['aux']['det']['vel'][b,:,yx[nearest,0],yx[nearest,1]].T
-                total[10]+=(vel[hit]-gt[hit,7:9]).norm(dim=-1).sum(); total[11]+=hit.sum()
-            total[9]+=len(gt)
+        if 'lane_dir' in y:
+            valid=torch.ones(len(err),o['poses'].size(1),device=device,dtype=torch.bool)
+            ddc_out=lane_direction_compliance(o['poses'][:,None,:,:2],valid,y['lane_dir'],y['has_valid_map'])
+            dv=ddc_out['ddc_valid'][:,0]
+            total[14]+=(ddc_out['ddc'][:,0]&dv).sum(); total[15]+=dv.sum()
+        if has_aux:
+            pred=o['aux']['seg'].sigmoid()>.5; packed=y['semantics'].long()
+            for j,c in enumerate((3,0)):
+                gt=((packed>>c)&1).bool(); valid=torch.ones(len(gt),device=device,dtype=torch.bool) if c==3 else y['has_valid_map'].bool()
+                total[4+j*2]+=((pred[:,c]&gt)&valid[:,None,None]).sum()
+                total[5+j*2]+=((pred[:,c]|gt)&valid[:,None,None]).sum()
+            hm=o['aux']['det']['heatmap'][:,0].sigmoid()
+            peaks=hm.eq(torch.nn.functional.max_pool2d(hm[:,None],3,1,1)[:,0])&(hm>.1)
+            for b in range(len(err)):
+                mask=y['det_valid_mask'][b]&(y['det_boxes'][b,:,9]==0)
+                gt=y['det_boxes'][b,mask]
+                scores,indices=(hm[b]*peaks[b]).flatten().topk(48)
+                indices=indices[scores>.1]
+                yx=torch.stack((indices//128,indices%128),-1)
+                if len(gt) and len(yx):
+                    off=o['aux']['det']['offset'][b,:,yx[:,0],yx[:,1]].T
+                    xy=(yx.flip(-1)+off)*.5+gt.new_tensor([-16.,-32.])
+                    distance=torch.cdist(gt[:,:2],xy); nearest=distance.argmin(-1); hit=distance.min(-1).values<=2
+                    total[8]+=hit.sum()
+                    vel=o['aux']['det']['vel'][b,:,yx[nearest,0],yx[nearest,1]].T
+                    total[10]+=(vel[hit]-gt[hit,7:9]).norm(dim=-1).sum(); total[11]+=hit.sum()
+                total[9]+=len(gt)
         if limit and i+1>=limit: break
     if world>1: dist.all_reduce(total)
     v=total.cpu().tolist()
@@ -127,6 +139,7 @@ def validate(model,loader,device,world,limit=0):
                 vehicle_iou=v[4]/max(v[5],1),drivable_iou=v[6]/max(v[7],1),
                 vehicle_center_recall=v[8]/max(v[9],1),vehicle_speed_error=v[10]/max(v[11],1),
                 progress_ratio=v[12]/max(v[13],1e-6),predicted_distance_m=v[12],gt_distance_m=v[13],
+                ddc_rate=v[14]/max(v[15],1),ddc_valid_samples=int(v[15]),
                 center_recall_threshold_m=2.,heatmap_threshold=.1,max_vehicle_detections=48)
 
 
@@ -156,13 +169,20 @@ def main():
                        uuid=str(torch.cuda.get_device_properties(device).uuid),**device_proof)
     (a.out/f'device_rank{rank}.json').write_text(json.dumps(device_record,indent=2)+'\n')
     monitor=TrainingMonitor(a.out,device,rank,world)
-    train,val=[NavtrainV2ADataset(a.index,os.environ['OPENSCENE_DATA_ROOT'],s,a.cache) for s in ('train','val')]
+    use_aux=bool(cfg.get('use_aux_heads',True))
+    per_dev=int(cfg.get('per_device_batch_size',2))
+    global_bs=int(cfg.get('global_batch_size',32))
+    accumulation=max(1,global_bs//(per_dev*world))
+    if world==4 and per_dev*world*accumulation!=global_bs:
+        raise ValueError(f'per_dev({per_dev})*world({world})*accum({accumulation}) != global_bs({global_bs})')
+    train,val=[NavtrainV2ADataset(a.index,os.environ['OPENSCENE_DATA_ROOT'],s,a.cache,include_aux=use_aux) for s in ('train','val')]
     sampler=DistributedSampler(train,num_replicas=world,rank=rank,seed=0)
-    options=dict(batch_size=2,num_workers=cfg['workers'],pin_memory=True,persistent_workers=True,prefetch_factor=2)
+    options=dict(batch_size=per_dev,num_workers=cfg['workers'],pin_memory=True,persistent_workers=True,prefetch_factor=2)
     loader=DataLoader(train,sampler=sampler,**options)
     val_loader=DataLoader(val,sampler=range(rank,len(val),world),**options)
-    accumulation=4 if world==4 else 1
-    model=NavsimPlannerV2A(cfg['visual_config'],torch.from_numpy(np.load(a.cache/'navtrain_anchors_64_disp.npy')))
+    model=NavsimPlannerV2A(cfg['visual_config'],torch.from_numpy(np.load(a.cache/'navtrain_anchors_64_disp.npy')),
+                           auxiliary=use_aux,scoring_mode=cfg.get('scoring_mode','expected_pdms'),
+                           num_quality=int(cfg.get('num_quality',5)))
     initialization=model.load_nuimages(a.nuimages); initialization["sha256"]=digest(a.nuimages); model=model.to(device)
     net=DDP(model,device_ids=[local]) if world>1 else model
     ema=copy.deepcopy(model).eval().requires_grad_(False)
@@ -202,12 +222,12 @@ def main():
             with net.no_sync() if world>1 and not sync else contextlib.nullcontext():
                 output=net(x,return_details=True); parts=losses(output,y,x)
                 # One measurement over all four microbatches and all four ranks.
-                if a.gate=='benchmark' and step==99:
+                if a.gate=='benchmark' and step==99 and use_aux:
                     calibration_state=calibration_microbatch(parts,output,model,accumulation,calibration_state)
                     if sync:
                         norms=calibration_norms(calibration_state,world); calibration=calibrate(norms,cfg)
                         calibration_state=None
-                loss=parts['plan']+cfg['w_det']*parts['det']+cfg['w_seg']*parts['seg']
+                loss=parts['plan']+(cfg.get('w_det',0.)*parts['det']+cfg.get('w_seg',0.)*parts['seg'] if use_aux else 0.)
                 monitor.check_finite(loss,step+1,epoch+1)
                 update_losses+=torch.stack([loss.detach(),*[parts[name].detach() for name in TRAIN_PARTS]])*len(y['target'])
                 (loss*len(y['target'])).backward()
@@ -222,7 +242,7 @@ def main():
             norm=torch.nn.utils.clip_grad_norm_(model.parameters(),35,error_if_nonfinite=False)
             monitor.check_finite(norm,step+1,epoch+1,phase='gradient')
             ratio=(step+1)/1000 if step<1000 else .001+.999*(1+math.cos(math.pi*(step-1000)/(21280-1000-1)))/2
-            for group,lr in zip(optimizer.param_groups,(1e-4,2e-5)): group['lr']=ratio*lr
+            for group,lr in zip(optimizer.param_groups,(float(cfg['lr']),float(cfg['backbone_lr']))): group['lr']=ratio*lr
             optimizer.step(); optimizer.zero_grad(set_to_none=True); update_ema(ema,model,.999)
             pair=update_progress.clone(); update_progress.zero_()
             if world>1: dist.all_reduce(pair)

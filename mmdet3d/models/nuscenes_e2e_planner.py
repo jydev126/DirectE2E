@@ -26,7 +26,8 @@ class NuScenesE2EPlanner(nn.Module):
         spec = cfg.model
         self.num_cameras = len(cfg.cameras)
         self.history_frames = int(cfg.history_frames)
-        mode = scoring_mode or cfg.get('scoring_mode', 'calibrated_pdms')
+        self.detach_history = bool(cfg.get('detach_history', True))
+        mode = scoring_mode or cfg.get('scoring_mode', 'expected_pdms')
 
         self.img_backbone = build_backbone(dict(spec.img_backbone, init_cfg=None))
         self.img_neck = build_neck(spec.img_neck)
@@ -41,6 +42,7 @@ class NuScenesE2EPlanner(nn.Module):
             anchors_64_disp,
             scoring_mode=mode,
             command_dim=int(cfg.num_commands),
+            num_quality=int(cfg.get('num_quality', 6)),
         )
         self.register_buffer('image_mean', torch.tensor(cfg.normalize_cfg.mean).reshape(1, 3, 1, 1))
         self.register_buffer('image_std', torch.tensor(cfg.normalize_cfg.std).reshape(1, 3, 1, 1))
@@ -78,15 +80,18 @@ class NuScenesE2EPlanner(nn.Module):
         expected = (self.history_frames, self.num_cameras, 3, 256, 704)
         if images.dtype != torch.uint8 or tuple(images.shape[1:]) != expected:
             raise ValueError(f'Expected B x {expected} RGB uint8, got {images.dtype} {tuple(images.shape)}')
-        sweeps = [
-            self.encode_sweep(images[:, t], features['intrinsics'][:, t], features['camera_to_ego'][:, t])
-            for t in range(self.history_frames)
-        ]
-        current = sweeps[-1]
+        current = self.encode_sweep(images[:, -1], features['intrinsics'][:, -1], features['camera_to_ego'][:, -1])
+        hist_sweeps = []
+        for t in range(self.history_frames - 1):
+            if self.detach_history:
+                with torch.no_grad():
+                    hist_sweeps.append(self.encode_sweep(images[:, t], features['intrinsics'][:, t], features['camera_to_ego'][:, t]))
+            else:
+                hist_sweeps.append(self.encode_sweep(images[:, t], features['intrinsics'][:, t], features['camera_to_ego'][:, t]))
         history, masks = [], []
         drop = torch.rand(current.size(0), 1, 1, 1, device=current.device) < 0.25 if self.training else None
         for t in range(self.history_frames - 1):
-            aligned, mask = align_history(sweeps[t], features['ego_to_current'][:, t])
+            aligned, mask = align_history(hist_sweeps[t], features['ego_to_current'][:, t])
             if drop is not None:
                 aligned = torch.where(drop, current.detach(), aligned)
                 mask = torch.where(drop, torch.ones_like(mask), mask)

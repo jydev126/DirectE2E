@@ -72,10 +72,17 @@ def verify_trajectories(path, expected_count):
 def verify_raw_head(path, trajectory_path, tokens, out):
     import numpy as np
 
+    with path.open('rb') as probe_stream:
+        first_raw = np.load(probe_stream, allow_pickle=False)
+    base_size = 24 + 3 * 3 * (64 * 8 * 2) + 64 + 64 + 1
+    rem = int(first_raw.shape[0]) - base_size
+    if rem % 64 != 0 or rem // 64 not in (5, 6):
+        raise ValueError(f'Unexpected raw head record length: {first_raw.shape[0]}')
+    num_quality = rem // 64
     fields = [('poses', [8, 3])]
     fields += [(f'layer_{i}_{name}', [64, 8, 2]) for i in range(3)
                for name in ('disp', 'traj', 'heading')]
-    fields += [('z_safe', [64, 5]), ('z_im', [64]), ('score', [64]), ('selected', [1])]
+    fields += [('z_safe', [64, num_quality]), ('z_im', [64]), ('score', [64]), ('selected', [1])]
     offsets, offset = [], 0
     for name, shape in fields:
         size = math.prod(shape)
@@ -138,8 +145,8 @@ def main():
     score.add_argument("--checkpoint", type=Path, required=True)
     score.add_argument("--weights", choices=["ema", "model"], default="ema")
     score.add_argument("--device", default="cuda", help="Agent device, e.g. cuda:0")
-    score.add_argument("--scoring-mode", choices=["calibrated_pdms", "legacy"], default="calibrated_pdms",
-                       help="V2-A proposal selection formula")
+    score.add_argument("--scoring-mode", choices=["expected_pdms", "calibrated_pdms", "legacy"], default="expected_pdms",
+                       help="V2-A proposal selection formula (default: zero-fitting expected_pdms)")
     score.add_argument("--save-raw-head", action="store_true", help="Save all proposal head outputs")
     score.add_argument("--shard-count", type=int, default=1, help="Partition full navtest deterministically")
     score.add_argument("--shard-index", type=int, default=0, help="Zero-based partition index")

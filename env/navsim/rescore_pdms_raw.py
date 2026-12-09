@@ -47,7 +47,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--raw-root', type=Path, required=True, help='Root containing shard_0..shard_{k-1} raw head outputs')
     parser.add_argument('--cache-dir', type=Path, required=True, help='Official navtest metric cache directory')
-    parser.add_argument('--scoring-mode', choices=SCORING_MODES, default='calibrated_pdms')
+    parser.add_argument('--scoring-mode', choices=SCORING_MODES, default='expected_pdms')
     parser.add_argument('--shards', type=int, default=4)
     parser.add_argument('--workers', type=int, default=32)
     parser.add_argument('--out', type=Path, required=True)

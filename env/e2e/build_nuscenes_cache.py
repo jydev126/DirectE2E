@@ -18,7 +18,7 @@ from sklearn.cluster import KMeans
 import torch
 
 from mmdet3d.datasets.indexed_infos import IndexedSerializedInfos
-from mmdet3d.models.fbbev.planner_head.mmp_geometry import RADIUS, safety_geometry
+from mmdet3d.models.fbbev.planner_head.mmp_geometry import RADIUS, rasterize_lane_dir, safety_geometry
 
 NUSC = None
 DATA_ROOT = None
@@ -44,21 +44,31 @@ def _get_map(loc):
     if loc not in MAPS:
         nmap = NuScenesMap(dataroot=DATA_ROOT, map_name=loc)
         lanes = []
-        for rec in nmap.lane + nmap.lane_connector:
+        lane_arcs = {}
+        for rec in nmap.lane:
+            arc = nmap.arcline_path_3.get(rec['token'], [])
+            if arc:
+                pts = discretize_lane(arc, resolution_meters=1.0)
+                lanes.extend(pts)
+                lane_arcs[rec['token']] = np.asarray(pts, dtype=np.float64)[:, :2]
+        for rec in nmap.lane_connector:
             arc = nmap.arcline_path_3.get(rec['token'], [])
             if arc:
                 lanes.extend(discretize_lane(arc, resolution_meters=1.0))
         lanes_arr = np.asarray(lanes, dtype=np.float64)
-        MAPS[loc] = (nmap, lanes_arr, cKDTree(lanes_arr[:, :2]))
+        MAPS[loc] = (nmap, lanes_arr, cKDTree(lanes_arr[:, :2]), lane_arcs)
     return MAPS[loc]
 
 
-def _drivable_sdf(info):
-    nmap, _, _ = _get_map(info['map_location'])
-    rot2 = Quaternion(info['ego2global_rotation']).rotation_matrix[:2, :2]
+def _drivable_sdf_and_lane_dir(info):
+    nmap, _, _, lane_arcs = _get_map(info['map_location'])
+    rot = Quaternion(info['ego2global_rotation']).rotation_matrix
+    rot2 = rot[:2, :2]
     pos = np.asarray(info['ego2global_translation'], dtype=np.float64)
     corners = np.array([[-20.0, -36.0], [-20.0, 36.0], [52.0, -36.0], [52.0, 36.0]]) @ rot2.T + pos[:2]
-    recs = nmap.get_records_in_patch((*corners.min(0), *corners.max(0)), ['drivable_area'], mode='intersect')['drivable_area']
+    patch = (*corners.min(0), *corners.max(0))
+    found = nmap.get_records_in_patch(patch, ['drivable_area', 'lane'], mode='intersect')
+    recs = found['drivable_area']
     road = np.zeros((288, 288), np.uint8)
     for tok in recs:
         for ptok in nmap.get('drivable_area', tok)['polygon_tokens']:
@@ -74,7 +84,11 @@ def _drivable_sdf(info):
     inside = road.astype(bool)
     has_map = bool(inside.any())
     sdf = ((distance_transform_edt(inside) - distance_transform_edt(~inside)) * 0.25 if has_map else np.zeros((288, 288))).astype(np.float16)
-    return sdf, has_map
+
+    # Rasterize only non-intersection LANE centerlines (excludes lane_connector) with conflict masking.
+    lane_polylines = [(lane_arcs[tok] - pos[:2]) @ rot2 for tok in found['lane'] if tok in lane_arcs]
+    lane_dir = rasterize_lane_dir(lane_polylines) if (has_map and lane_polylines) else np.zeros((2, 128, 128), dtype=np.int8)
+    return sdf, lane_dir, has_map
 
 
 def _future_boxes(info):
@@ -141,7 +155,7 @@ def _select_pseudo(info, gt, valid, fboxes, fvalid, sdf, has_map, vocab):
 
     rot = Quaternion(info['ego2global_rotation']).rotation_matrix
     pos = np.asarray(info['ego2global_translation'], dtype=np.float64)
-    _, lanes, tree = _get_map(info['map_location'])
+    _, lanes, tree, _ = _get_map(info['map_location'])
     global_xy = vocab @ rot[:2, :2].T + pos[:2]
     _, ix = tree.query(global_xy.reshape(-1, 2))
     lane_yaw = lanes[ix, 2].reshape(len(vocab), 6) - np.arctan2(rot[1, 0], rot[0, 0])
@@ -184,7 +198,7 @@ def _process_chunk(job):
         info = infos[idx]
         gt = np.cumsum(np.asarray(info['gt_ego_fut_trajs'], dtype=np.float32), axis=0)[:6]
         valid = np.asarray(info['gt_ego_fut_masks'])[:6].astype(bool)
-        sdf, has_map = _drivable_sdf(info)
+        sdf, lane_dir, has_map = _drivable_sdf_and_lane_dir(info)
         fboxes, fvalid = _future_boxes(info)
         if is_train:
             pseudo, pv, ekin = _select_pseudo(info, gt, valid, fboxes, fvalid, sdf, has_map, vocab)
@@ -192,7 +206,7 @@ def _process_chunk(job):
             _, ekin = _kinematic_error(info, gt, valid)
             pseudo = np.zeros((6, 6, 2), np.float32)
             pv = np.zeros(6, dtype=bool)
-        results.append((idx, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin))
+        results.append((idx, fboxes, fvalid, sdf, lane_dir, pseudo, pv, has_map, ekin))
     return results
 
 
@@ -235,6 +249,7 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
             future_boxes=('float32', (n, 32, 6, 5)),
             future_valid=('bool', (n, 32, 6)),
             sdf=('float16', (n, 288, 288)),
+            lane_dir=('int8', (n, 2, 128, 128)),
             pseudo=('float32', (n, 6, 6, 2)),
             pseudo_valid=('bool', (n, 6)),
             has_valid_map=('bool', (n,)),
@@ -249,10 +264,11 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
         if workers <= 1:
             _init_worker(data_root)
             for job in jobs:
-                for idx, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin in _process_chunk(job):
+                for idx, fboxes, fvalid, sdf, lane_dir, pseudo, pv, has_map, ekin in _process_chunk(job):
                     arrays['future_boxes'][idx] = fboxes
                     arrays['future_valid'][idx] = fvalid
                     arrays['sdf'][idx] = sdf
+                    arrays['lane_dir'][idx] = lane_dir
                     arrays['pseudo'][idx] = pseudo
                     arrays['pseudo_valid'][idx] = pv
                     arrays['has_valid_map'][idx] = has_map
@@ -261,10 +277,11 @@ def build_cache(data_root, out_dir, workers=16, limit=0):
         else:
             with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(data_root,)) as ex:
                 for rows in ex.map(_process_chunk, jobs):
-                    for idx, fboxes, fvalid, sdf, pseudo, pv, has_map, ekin in rows:
+                    for idx, fboxes, fvalid, sdf, lane_dir, pseudo, pv, has_map, ekin in rows:
                         arrays['future_boxes'][idx] = fboxes
                         arrays['future_valid'][idx] = fvalid
                         arrays['sdf'][idx] = sdf
+                        arrays['lane_dir'][idx] = lane_dir
                         arrays['pseudo'][idx] = pseudo
                         arrays['pseudo_valid'][idx] = pv
                         arrays['has_valid_map'][idx] = has_map
