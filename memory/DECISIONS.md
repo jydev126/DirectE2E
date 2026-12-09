@@ -29,7 +29,8 @@
   Step 1–4：全 navtrain 离线缓存、几何/剪枝门禁、2-step、4×2×4 的 100-update
   压测与单次梯度校准已完成。用户随后授权 w_seg=10.0、Git 快照、后台连续 8 epoch，
   w_det 保持 0.9418537298；这是明确人工覆盖原校准值 44.9385714452，不再次校准。
-  只跟踪正式训练前 100 updates 并交接，不挂机等待；Final EMA 三项验收须等用户另行通知。
+  当时只跟踪正式训练前 100 updates 并交接；用户随后要求完成 Final EMA 官方 navtest PDMS，
+  已执行并核查，其他诊断不视为本次请求的一部分。
   rank 0 TensorBoard 每 20 updates 记录训练、每 epoch 记录 val。任一 rank loss 非有限
   全体同步熔断；从 Epoch 2 末起 val 总路程比 <0.60 自动停止，故障写 stop_status.json。
   V2-A 从 nuImages 318 项 backbone 初始化，不载入旧 BEV 几何 buffer；不改 v1 入口行为。

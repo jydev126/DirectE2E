@@ -69,6 +69,7 @@ train/val/EMA/resume 以及单 token 官方缓存与评分。用户于2026-12-07
 PDMS 0.509529（非正式全量成绩），具体证据见 STATUS。用户于 2026-12-08 授权独立 `configs/navsim/bev_planner_v2a.json` 的 Step 1–4：
 纯视觉 R50/256×704/128×128、对齐四帧与 temporal dropout、训练辅助检测/语义头、
 64 提案三层形变局部/全局解码与五维质量评分。三门禁已通过；用户随后授权 w_seg=10.0、
-TensorBoard 与自动熔断、提交快照后后台连续训练 8 epoch。仅跟踪前 100 updates 即交接；
-Final EMA 三项验收待训练完成后用户另行通知。旧 v1 与 nuScenes 作为兼容基线保留。
+TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完成，用户随后要求对 Final EMA
+推理并计算官方 navtest PDMS 及分项：12146/12146 有效，PDMS 0.8736957934；细项及证据见 STATUS。
+旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

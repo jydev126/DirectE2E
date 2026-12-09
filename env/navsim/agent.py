@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import torch
 from navsim.agents.abstract_agent import AbstractAgent
 from navsim.common.dataclasses import AgentInput, Trajectory
@@ -12,7 +13,7 @@ from mmdet3d.models.navsim_planner import NavsimPlanner
 
 
 class DirectE2EAgent(AbstractAgent):
-    def __init__(self, checkpoint_path: str, weights: str = "ema", device: str = "cuda", trajectory_audit_path: str = None, enable_momentum: bool = False):
+    def __init__(self, checkpoint_path: str, weights: str = "ema", device: str = "cuda", trajectory_audit_path: str = None, enable_momentum: bool = False, raw_output_path: str = None):
         super().__init__(requires_scene=False)
         if weights not in ("ema", "model"):
             raise ValueError("Choose ema or model weights from the NAVSIM checkpoint")
@@ -20,6 +21,7 @@ class DirectE2EAgent(AbstractAgent):
         self.weights = weights
         self.device = torch.device(device)
         self.trajectory_audit_path = trajectory_audit_path
+        self.raw_output_path = raw_output_path
         if enable_momentum:
             raise ValueError('Single-token Agent cannot maintain cross-call momentum')
 
@@ -54,7 +56,20 @@ class DirectE2EAgent(AbstractAgent):
     @torch.inference_mode()
     def compute_trajectory(self, agent_input: AgentInput) -> Trajectory:
         inputs = {k: v[None].to(self.device) for k, v in features(agent_input).items()}
-        poses = self.planner(inputs)[0].cpu()
+        if self.raw_output_path:
+            output = self.planner(inputs, return_details=True)
+            poses = output['poses'][0].cpu()
+            parts = [poses.reshape(-1)]
+            for layer in output['layers']:
+                parts.extend(layer[key][0].reshape(-1).cpu() for key in ('disp', 'traj', 'heading'))
+            parts.extend(output[key][0].reshape(-1).cpu() for key in ('z_safe', 'z_im', 'score', 'selected'))
+            raw = torch.cat([part.float() for part in parts]).numpy()
+            if not np.isfinite(raw).all():
+                raise ValueError('Nonfinite NAVSIM raw head output')
+            with Path(self.raw_output_path).open('ab') as stream:
+                np.save(stream, raw, allow_pickle=False)
+        else:
+            poses = self.planner(inputs)[0].cpu()
         if not torch.isfinite(poses).all():
             raise ValueError("Nonfinite NAVSIM trajectory")
         if self.trajectory_audit_path is not None:

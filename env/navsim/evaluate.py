@@ -69,6 +69,38 @@ def verify_trajectories(path, expected_count):
                 sanity_limits=dict(displacement_m=200, step_speed_mps=80))
 
 
+def verify_raw_head(path, trajectory_path, tokens, out):
+    import numpy as np
+
+    fields = [('poses', [8, 3])]
+    fields += [(f'layer_{i}_{name}', [64, 8, 2]) for i in range(3)
+               for name in ('disp', 'traj', 'heading')]
+    fields += [('z_safe', [64, 5]), ('z_im', [64]), ('score', [64]), ('selected', [1])]
+    offsets, offset = [], 0
+    for name, shape in fields:
+        size = math.prod(shape)
+        offsets.append(dict(name=name, shape=shape, start=offset, end=offset + size))
+        offset += size
+    with path.open('rb') as raw_stream, trajectory_path.open() as trajectory_stream:
+        for token, line in zip(tokens, trajectory_stream, strict=True):
+            raw = np.load(raw_stream, allow_pickle=False)
+            if raw.shape != (offset,) or raw.dtype != np.float32 or not np.isfinite(raw).all():
+                raise ValueError(f'Invalid raw head record: {token}')
+            if not np.array_equal(raw[:24].reshape(8, 3), np.asarray(json.loads(line), dtype=np.float32)):
+                raise ValueError(f'Raw and scored trajectories differ: {token}')
+            selected = int(raw[-1])
+            if raw[-1] != selected or not 0 <= selected < 64 or selected != np.argmax(raw[-65:-1]):
+                raise ValueError(f'Invalid raw proposal selection: {token}')
+        if raw_stream.read(1):
+            raise ValueError('Extra raw head records')
+    schema = dict(format='concatenated numpy .npy records, float32, allow_pickle=False',
+                  token_order='raw_head_tokens.json', fields=offsets, floats_per_record=offset,
+                  samples=len(tokens))
+    (out / 'raw_head_schema.json').write_text(json.dumps(schema, indent=2) + '\n')
+    (out / 'raw_head_tokens.json').write_text(json.dumps(tokens) + '\n')
+    return schema
+
+
 def verify_results(path, expected):
     from dataclasses import fields
     from navsim.common.dataclasses import PDMResults
@@ -105,6 +137,10 @@ def main():
     score.add_argument("--balanced-subset", action="store_true", help="One token per navtest log; reuse full cache")
     score.add_argument("--checkpoint", type=Path, required=True)
     score.add_argument("--weights", choices=["ema", "model"], default="ema")
+    score.add_argument("--device", default="cuda", help="Agent device, e.g. cuda:0")
+    score.add_argument("--save-raw-head", action="store_true", help="Save all proposal head outputs")
+    score.add_argument("--shard-count", type=int, default=1, help="Partition full navtest deterministically")
+    score.add_argument("--shard-index", type=int, default=0, help="Zero-based partition index")
     score.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     config = Path(os.environ["NAVSIM_DEVKIT_ROOT"]) / "navsim/planning/script/config/common/train_test_split"
@@ -148,6 +184,10 @@ def main():
         return
 
     full_cache_summary = check_cache(cache_dir, expected)
+    if args.shard_count < 1 or not 0 <= args.shard_index < args.shard_count:
+        parser.error("Invalid shard count or index")
+    if args.shard_count != 1 and (args.smoke_token or args.balanced_subset):
+        parser.error("Sharding applies only to full navtest")
     if args.balanced_subset:
         if args.smoke_token:
             parser.error("--balanced-subset cannot be combined with smoke")
@@ -155,6 +195,10 @@ def main():
         expected = {r["token"] for r in records}
         overrides += ["train_test_split.scene_filter.tokens=" + json.dumps(sorted(expected))]
         scope = "navtest_balanced_subset"
+    elif args.shard_count != 1:
+        expected = set(sorted(expected)[args.shard_index::args.shard_count])
+        overrides += ["train_test_split.scene_filter.tokens=" + json.dumps(sorted(expected))]
+        scope = f"navtest_shard_{args.shard_index}_of_{args.shard_count}"
     checkpoint = args.checkpoint.resolve(strict=True)
     args.out.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix=scope + "_", dir=args.out.resolve()))
@@ -167,17 +211,30 @@ def main():
         "metric_cache_path=" + json.dumps(str(cache_dir)),
         "agent._target_=env.navsim.agent.DirectE2EAgent",
         "+agent.checkpoint_path=" + json.dumps(str(checkpoint)), "+agent.weights=" + args.weights,
+        "+agent.device=" + json.dumps(args.device),
         "+agent.trajectory_audit_path=" + json.dumps(str(trajectory_file)),
+        *(["+agent.raw_output_path=" + json.dumps(str(out / 'raw_head.npyseq'))] if args.save_raw_head else []),
     ])
     (result_file,) = list(out.glob("*.csv"))
     metrics = verify_results(result_file, expected)
     trajectories = verify_trajectories(trajectory_file, len(expected))
+    # Sequential official scoring appends one trajectory per successful CSV row.
+    # Only associate them after full validity and count verification.
+    with result_file.open(newline="") as stream:
+        tokens = [row["token"] for row in csv.DictReader(stream) if row["token"] != "average"]
+    with trajectory_file.open() as source, (out / "trajectories_by_token.jsonl").open("w") as target:
+        for token, line in zip(tokens, source, strict=True):
+            target.write(json.dumps(dict(token=token, poses=json.loads(line)), allow_nan=False) + "\n")
+    raw_summary = verify_raw_head(out / 'raw_head.npyseq', trajectory_file, tokens, out) if args.save_raw_head else None
     with checkpoint.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     summary = dict(scope=scope, samples=len(expected), metrics=metrics, weights=args.weights,
                    checkpoint=str(checkpoint), sha256=digest, csv=result_file.name,
                    valid_samples=len(expected), valid_rate=1., trajectory_audit=trajectories,
-                   cache=full_cache_summary, seconds=time.perf_counter()-start)
+                   cache=full_cache_summary, device=args.device,
+                   shard_index=args.shard_index, shard_count=args.shard_count,
+                   raw_head=raw_summary,
+                   seconds=time.perf_counter()-start)
     (out / "verified.json").write_text(json.dumps(summary, indent=2) + "\n")
     if not trajectories["scale_ok"]:
         raise ValueError(f"Trajectory scale sanity failed: {trajectories}")

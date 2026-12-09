@@ -1,6 +1,6 @@
 # DirectE2E 当前状态
 
-最后更新：2026-12-08。两项工程的既有测试使用项目服务器及原厂 PPU。
+最后更新：2026-12-09。两项工程的既有测试使用项目服务器及原厂 PPU。
 
 ## BEV-Planner
 
@@ -193,7 +193,7 @@ FB-MMP 验证帧 4504 两轴归因相对原 NPZ 的最大绝对差为 9.32e-10 �
   相对 L2 最高 0.000310414，重复差 0；配置显式开启 matmul/cudnn TF32。
   随后同精度完整完成 200-update 四卡压测，loss/梯度全有限，exit 0、无 OOM。
   [精度记录](../work_dirs/audit_fixes/precision/precision.json)。
-- 全量 8 epoch 训练与全量 navtest 评分未启动且本轮明确禁止。用户授权轻量闭环：
+- 早期先开展轻量闭环：
   复用已审计的 200-update 证据，构建全量 metric cache，按耗时门槛执行 1,000-update 短训，
   再执行固定子集官方 PDM 抽测。模型与 nuScenes 保持不变。
 
@@ -286,18 +286,48 @@ CSV token 覆盖及全部子项均值独立重算通过，EMA 评测 checkpoint 
 [评分验收](../eval_results/navsim/light_acceptance/navtest_balanced_subset_txwyas2x/verified.json)；
 [官方 CSV](../eval_results/navsim/light_acceptance/navtest_balanced_subset_txwyas2x/2026.12.07.10.06.01.csv)。
 短训、精度、缓存元数据、评分及 token/轨迹均已取回本地；大 checkpoint 和全量 cache 保留服务器。
-未执行完整 8 epoch、全量 PDM 或任何模型结构修改。
+该轻量闭环没有执行完整 8 epoch 或全量 PDM；后续 V2-A 运行见下节。
 具体命令见 [env](../env/README.md)。
 
-### NAVSIM V2-A 正式训练启动准备
+### NAVSIM V2-A 后台正式训练
 
 2026-12-08 三门禁完成后，用户明确授权将 w_seg 改为 10.0，提交快照后后台连续训练 8 epoch。
-本次只跟踪正式训练前 100 updates；最终三项验收须等用户另行通知，禁止自动启动。
+训练已完成；用户随后要求推理并计算 PDMS 及其分项。
 现有 SummaryWriter/TensorBoard 2.20.0 可用，未安装依赖或改动厂商 Torch/NumPy。
 rank 0 每 20 步写完整有效 batch/DDP 汇总训练指标，验证每 epoch 写全量指标（含总路程比）。
 CPU 四 rank 的 NaN/Inf/验证进度注入测试均通过，所有 rank 正常同步退出、stop_status 与
 TensorBoard 故障事件持久化；Epoch 1 低进度不停止，Epoch 2 的 0.60 放行、0.59 熔断。
-正式训练尚未启动，当前准备 Git 快照。
+正式训练已用 nohup/setsid 脱离启动，launcher PID 94640；监控仅到第 100 update。
+源码快照 commit=`cc9be593d8c9ae249ebc9651f139aca21e8d7685`，396 个运行源码文件与提交一致。
+输出 `/ada/yjy/DirectE2E/work_dirs/navsim/v2a/full_train`，日志 `train.log`，TB `tb/`，
+启动 PID 在 `launcher.pid`，完整源码归档/文件哈希与实验协议在同目录。
+前 100 updates 核验已通过。服务器完成标记及末轮日志确认训练完成 8 epoch、21280 updates，
+EMA 连续更新 21280 次；训练进程已退出。最终 checkpoint `epoch_8.pth` 同时含 raw、EMA 和优化器，
+SHA256 为 `66870c592db31484b48548d52f72a90f674bc0fc394f8c0cf20c6adfb24c0c9e`。
+末轮 EMA 在 18179 个 navtrain val 样本的 ADE/FDE=0.714404/1.701936 m，
+总路程比 0.990995；这些不是官方 navtest PDMS。
+按用户要求，以最终 EMA、官方 NAVSIM v1.1 navtest、既有官方 metric cache 和物理 4–7 卡
+完成四分片评分：12146/12146 token 有效，四分片 exit0，最长耗时 3200.43 秒，合并及核验通过。
+PDMS=0.8736957934；NC=0.9867446073、DAC=0.9531533015、EP=0.8105298811、
+TTC=0.9544706076、Comfort=0.9996706735、Driving Direction Compliance=0.9816400461。
+该官方评分器的方向合规权重为 0；总分逐条复算最大差 0。逐 token 选轨与 raw 最终层所选候选
+位置差为 0、航向最大差 2.39e-7 rad；所有 raw 记录数量和 token 覆盖通过。
+`eval_results/navsim/v2a/final_ema_pdms_raw/` 保留官方逐 token CSV、轨迹、64 条候选的三层
+位移/轨迹/航向、原始 logits 与选轨分数、schema、日志及验证结果。完整记录由服务器取回本地；
+checkpoint 和官方 metric cache 保留服务器。较早只保存选轨的试运行已主动停止，部分数据保留服务器。
+取回的 66 个文件与服务器 SHA256 清单逐项一致；服务器 checkpoint 实测含 786 项 raw、786 项 EMA
+和 optimizer，epoch=8、step=ema_updates=21280。
+单 token 预检中，相同卡保存 raw 前后选轨最大差 0.000446，属 TF32 实测量级；并行四卡的结果
+使用同一训练 checkpoint 和配置，非逐位复现声明。该成绩为单次单种子开环 NAVSIM v1.1 评测。
+四 rank PID 94706/94707/94708/94709 的 UUID 对应物理 4/5/6/7，实际设备节点只有后四卡。
+loss/梯度均有限；rank 0 单一事件文件在 step20/40/60/80/100 包含全部规定训练 tags，
+文件大小 88→815→1542→2269→2996→3723 字节，持续写入已核验。
+前五个 20-update 窗口的平均 loss 为 49.9751/49.3691/46.8055/45.2887/44.2539，
+平均裁剪前 grad_norm 为 171.7651/136.6421/132.2042/95.6837/101.9135，
+按总路程汇总的 progress_ratio 为 1.26431/0.74169/0.35957/0.18940/0.25680。
+第 100 步 loss=41.54076、grad_norm_pre_clip=88.54867、progress_ratio=0.31462。
+这只是早期启动/日志验收，非最终质量结果；当前早期进度偏低，后续按脚本自动止损。
+交接证据 `work_dirs/navsim/v2a/full_train/first100_verified.json` 已取回。
 用户纠正设备分配后，已加入项目级物理节点保护；仅允许物理 4–7。受保护预检的逻辑
 0–3 UUID 与后四卡 PCI 一一匹配，实际打开节点仅 4–7。旧设备作业已退出，不能以
 新预检倒推旧作业归属；当前验收使用 `gate1_guarded`、`two_step_guarded` 和 `benchmark`。
@@ -346,10 +376,10 @@ backbone 0.68152:1.29860:1，全部落在 [0.5,2.5]；未网格搜索或重复�
 backbone 6.00862/0.239959/8.30385。最终配置与 `benchmark/benchmark_verified.json` 已取回。
 
 早期质量现象如实保留：末 10 步选轨进度比的逐 batch 算术均值 0.41149（首 10 步 1.33879）。
-当前仅处于 1000-step warmup 前 100 步，尚非用户定义的中后期硬止损阶段；不能把稳定性门禁
+当时仅处于 1000-step warmup 前 100 步，尚非用户定义的中后期硬止损阶段；不能把稳定性门禁
 当作最终性能通过。正式训练中后期 100-update 总路程窗口低于 GT 60% 仍立即停止。
 8 epoch / 21280 更新已获后台启动授权；从 Epoch 2 末起另加 val 总路程比 <0.60 熔断。
-官方全量 PDM、1000-token 配对诊断及独立冻结探针等用户在训练结束后另行通知。
+本次用户已要求官方全量 PDM；其他配对诊断与冻结探针不包含在本次指令中。
 
 ## 文档与产物
 
