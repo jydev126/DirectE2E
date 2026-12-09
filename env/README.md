@@ -322,6 +322,27 @@ sequential worker 按顺序调用 Agent 和返回全部有效评分；若有失�
 冻结探针沿用 1×1/514 参数、Adam 1e-3、BCE、两轮全 train 的协议；NAVSIM 与旧 nuScenes 的
 0.1019% 是不同数据集上的参照，不能表述为控制变量完全一致的因果对照。
 
+## nuScenes E2E V2-A（`configs/e2e/nuscenes_base.json`）
+
+独立于 `configs/bev_planner.py` 与 `configs/bev_next/` 的 nuScenes base 配置，直接复用 V2-A 已验证模块，
+脚本位于 `env/e2e/`；`env/e2e/launch.sh` 复用物理 PPU 4–7 预加载保护。
+
+```bash
+# 1. 构建全量 nuScenes 离线监督缓存（纯 CPU，一次性）
+cd /ada/yjy/DirectE2E && source env/ppu-env.sh
+CUDA_VISIBLE_DEVICES="" python -m env.e2e.build_nuscenes_cache \
+  --data-root data/nuscenes --out work_dirs/e2e/nuscenes_cache --workers 24
+
+# 2. 最小单卡物理 PPU 4 验证（可选）
+bash env/e2e/launch.sh -m env.e2e.smoke_verify \
+  --config configs/e2e/nuscenes_base.json --data-root data/nuscenes \
+  --nuimages ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth \
+  --out work_dirs/e2e/smoke_verify
+
+# 3. 正式四卡训练（物理 PPU 4,5,6,7，12 epoch，global BS=32；后台脱离启动）
+bash env/e2e/start_train.sh work_dirs/e2e/nuscenes_v2a_run1 work_dirs/e2e/nuscenes_cache configs/e2e/nuscenes_base.json
+```
+
 ## Phase 0 只读核查
 
 历史Phase 0核查不修改生产模型/管线/配置，无optimizer update；本轮不重复这些核查。复现时先`source env/ppu-env.sh`，

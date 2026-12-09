@@ -324,6 +324,14 @@ TTC=0.9544706076、Comfort=0.9996706735、Driving Direction Compliance=0.9816400
 PDMS=0.8899923267（+0.016297）；NC=0.9878972501、DAC=0.9628684341、EP=0.8337769807、TTC=0.9563642351、Comfort=0.9999176684、DDC=0.9755063395，全部五项计分指标同步提升。
 按 136 个 navtest log 分组的 5 折交叉验证中，该固定公式在全部 5 折均正增益（+0.0136 至 +0.0203）；严格折外嵌套网格选参 OOF PDMS=0.888018（仅选 `w_im=0.01` 零拟合单参数已达 0.8850，零拟合 `log(E[PDMS])+走廊` 达 0.8863）。需披露 `T_dac/w_dac/w_len` 经 navtest 136-log 分析确定，应同时以全量 0.8900 与严格折外 0.8880 作为证据边界。
 `legacy` 模式对 12146 帧选轨索引零偏差（最大分数差 `3.81e-6`）；受保护物理 PPU 4 在线 `DirectE2EAgent(scoring_mode='calibrated_pdms')` 对 `a03faf9254a55468` 端到端实测得 0.949462（原 legacy 为 0.0），与重算轨迹最大位姿差 `1.53e-4`（TF32 量级）。
+上述完整 raw 诊断与选轨微调报告见 [NAVSIM_V2A_RAW_ANALYSIS.md](../reports/NAVSIM_V2A_RAW_ANALYSIS.md)。
+
+### nuScenes V2-A 独立基础配置最小适配（`configs/e2e/nuscenes_base.json`）
+
+按用户要求在既有仓库目录内完成 nuScenes 最小代码适配（不新增根目录文件夹，不继承 `configs/bev_planner.py`，不放在 `configs/bev_next/`）：
+- 独立 base 配置 `configs/e2e/nuscenes_base.json`；模型与损失薄封装 `mmdet3d/models/nuscenes_e2e_planner.py`、`mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py` 直接复用已验证的 V2-A 模块（`ResNet`/`CustomFPN`/`CM_DepthNet`/`NativeLSS`/`DepthAwareBackwardProjection`/`align_history`/`CustomResNet`/`FPN_LSS`/`NavsimAuxHeads`/`NavsimMMPHeadV2A`/`mmp_geometry`），仅在 `NavsimMMPHeadV2A` 将 `num_steps` 与 `command_dim` 参数化（默认 `8/4` 保持 NAVSIM 兼容）。
+- 缓存/数据/训练/冒烟/启动脚本位于 `env/e2e/`；使用 `IndexedSerializedInfos`（mmap 零拷贝，避免多 worker 宿主机 OOM）与静态标定 `sensor2ego` 外参，统一自车坐标系（`+x` 向前、`+y` 向左），6 相机、4 帧对齐、6 步 3s 未来轨迹与 `fut_valid` 掩码、nuScenes Renault Zoe 四圆几何及 `calibrated_pdms` 默认选轨。
+- 服务器受保护物理 PPU 4–7 最小验证已全部 exit 0：`env.e2e.smoke_verify` 通过 CPU/PPU 几何（`[74,92]`、越界道路梯度严格 0、静止碰撞损失 0.9283）、318 项 nuImages 严格加载、16 样本真数据缓存与 2 步前反向（全参数梯度有限且无缺失、峰值 allocated 19,599 MiB）以及 `auxiliary=False` 裁剪推理（`calibrated_pdms` 与 `legacy` 重复最大差 ≤1.91e-6）；`env.e2e.train_nuscenes` 4 卡 DDP 2 步训练+验证+checkpoint 保存通过（物理节点仅 4–7）。以上均为最小工程冒烟，不含正式全量训练或指标复现。
 `eval_results/navsim/v2a/final_ema_pdms_raw/` 保留官方逐 token CSV、轨迹、64 条候选的三层
 位移/轨迹/航向、原始 logits 与选轨分数、schema、日志及验证结果。完整记录由服务器取回本地；
 checkpoint 和官方 metric cache 保留服务器。较早只保存选轨的试运行已主动停止，部分数据保留服务器。
