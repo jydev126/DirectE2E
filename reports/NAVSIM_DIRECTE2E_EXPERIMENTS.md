@@ -128,4 +128,28 @@
      - `w_ddc = 0.25` 在**零损伤 DDC（保持 `0.97752` 不变）**的前提下直接涨 **+0.14 分**至 `0.88549`；
      - 未做任何测试集拟合的理论组合 `zero_fit_combo_no_len` 已达 **`0.88612`**（+0.20 分，`DAC` 突破 **`97.01%`**），基本追平带检测/分割头的 V2-A（`0.8863`）。
   3. **H2（进度长度先验 / 直接照搬 V2-A `calibrated_pdms`）被证伪**：直接加长度先验会让 `navsim_base` 的 `NC / TTC` 损失大于 `EP` 收益（旧 `calibrated_pdms` 反而大跌 `-0.75 分` 至 `0.87659`），也印证了绝不能把旧模型在 `navtest` 上调出的参数直接套用到新模型。
-  4. **下一步（Exp 2 / Step 2）**：在 `navtrain-val`（18,179 样本）上严格拟合 6 维校准 + 空间邻域共识 + 轻重排器（零 `navtest` 调参），并同步测试既有 `epoch_8 raw` / `ep7+ep8` 同锚点 logit 集成是否能进一步拉高 `NC / TTC`。
+  4. **下一步（Exp 2 / Step 2）**：在 `navtrain-val`（18,179 样本）上严格拟合 6 维校准 + 空间邻域共识 + 轻重排器（零 `navtest` 调参），并测试既有 `epoch_8 raw` / `ep7+ep8` 同锚点 logit 集成是否能进一步拉高 `NC / TTC`。
+
+### Exp 2（Step 2）：严格零泄露 `navtrain-val` 校准、轻量重排器与多权重集成（已完成）
+- **猜想**：
+  1. 在 `navtrain-val`（18,179 样本，214 个 log，5 折按 log 分组）上严格拟合 6 维 Platt 校准、选择最优解析选轨规则（Method A）或训练 46 维冻结输出重排器（Method B），能否在**完全不接触 `navtest`** 的前提下稳定提升 `navtest` 官方 PDMS；
+  2. 既有 `epoch_8 raw` / `epoch_7 ema` 与 `epoch_8 ema` 做同锚点 logit 集成（Method C），能否在 `navtrain-val` 上明显压低动态噪声。
+- **做了什么**：
+  1. 在受保护物理 PPU 4–7（与 nuScenes 4 卡训练并行，剩余显存 `72.1 GiB/卡`）上运行 [`env/navsim/dump_val_all64.py`](../env/navsim/dump_val_all64.py)（`batch_size=2, workers=2`，3 权重共享 DataLoader 单趟峰值显存仅 `1,618 MiB`，耗时 `1,175.6 s`），导出 `ep8_ema`、`ep8_raw`、`ep7_ema` 在全部 18,179 个 `navtrain-val` 样本上的 64 提案输出与 `quality_targets` proxy 标签。
+  2. 在纯 CPU 运行 [`env/navsim/fit_val_calibrator.py`](../env/navsim/fit_val_calibrator.py)（耗时 `262.6 s`），严格仅用 `navtrain-val` 5 折 log 分组 CV 完成校准/选参/重排器训练，锁死全部参数与权重后一次性在 `navtest`（`all64_pdm_table.npz`）评测；结果取回本地 [`exp2_val_calibrated.json`](../eval_results/e2e/navsim_base_final_ema_pdms_raw/exp2_val_calibrated.json)。
+  3. 对胜出的零泄露方案 Method A 执行官方 `navsim.evaluate.pdm_score.pdm_score()` 全部 12,146 样本 CSV 复算核验，取回本地 [`verified.json`](../eval_results/e2e/navsim_base_exp2_verified/verified.json) 与 [`navtest_exp2_method_a.csv`](../eval_results/e2e/navsim_base_exp2_verified/navtest_exp2_method_a.csv)。
+- **得到了什么**：
+
+| 方案（严格零 `navtest` 调参） | `navtrain-val` 5 折 proxy PDMS | `navtest` 官方 PDMS | ΔPDMS | NC | DAC | EP | TTC | Comfort | DDC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 基线 `expected_pdms` | 0.90683 | **0.88412** | 0.00000 | 0.98353 | 0.96806 | 0.82346 | 0.94632 | 1.00000 | 0.97752 |
+| **Method A（`unbiased_ls + ddc_soft_guard_0.1 + rel2.5 + w_dac=1.3`）** | **0.90973** | **0.88480** | **+0.00068** | **0.98288** | **0.96929** | **0.82373** | **0.94673** | **0.99992** | **0.97711** |
+| Method B-Linear（46 维特征 5 折集成） | 0.91875 | 0.87530 | -0.00882 | 0.98123 | 0.96641 | 0.81235 | 0.93883 | 0.99975 | 0.96806 |
+| Method B-MLP（46 维特征 5 折集成） | 0.92658 | 0.88389 | -0.00023 | 0.98333 | 0.97044 | 0.82293 | 0.94385 | 0.99992 | 0.96958 |
+| Method C（`ep8_ema + ep8_raw` 同锚点集成） | 0.90716（+0.00033） | 未跑 `navtest`（未达 `+0.0005` 门槛） | — | — | — | — | — | — | — |
+
+- **结论与证据边界**：
+  1. **低自由度解析规则（Method A）可稳定零泄露正向迁移**：仅通过 `navtrain-val` 选出的 4 项轻量修正，在 `navtest` 官方 `pdm_score()` 复算中取得 **`0.88480`（+0.00068，12,146/12,146 有效）**，`DAC` 升至 `96.93%`、`EP` 与 `TTC` 同步微升、`DDC` 保持 `97.71%`。
+  2. **高自由度重排器（Method B）暴露 proxy 与官方评测器差距**：MLP 在 `navtrain-val` proxy PDMS 上暴涨 `+1.97 分`（`0.9068 → 0.9266`），但在 `navtest` 官方 PDMS 上回落至 `0.88389` 且 `DDC` 跌至 `0.9696`。根因在于 `navtrain-val` proxy 使用 `gt_dist` 截断 EP（而非官方 `PDM-Closed`）且未经过 `PDMSimulator` 闭环跟踪，46 维模型会过拟合 proxy 偏差。
+  3. **同训练轨迹权重集成（Method C）收益极微**：`ep8_ema` 与 `ep8_raw` 提案平均 ADE 仅差 `0.017 m`，`navtrain-val` 仅差 `+0.00033`，不值得为 2× 推理成本在 `navtest` 上叠加。
+  4. **下一步建议（Exp 3）**：无重训单权重纯靠 proxy 校准的天花板已基本摸清（约 `+0.07` 到 `+0.20` 分量级）；若要真正突破 **0.89–0.90+**，两条最高性价比路径为：① 在 `navtrain-val` 上构建一小批（如 2,000 样本）**官方 `PDM` metric cache** 以消除 proxy 偏差后再训轻量重排器；② 从 `epoch_8.pth` 放开 `detach_history: false` 做 **2–4 epoch 短续训**（直接补强动态 `NC / TTC` 表征）。
