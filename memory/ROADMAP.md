@@ -74,7 +74,7 @@ TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完
 先提交 `0b68201` 后完成无重训纯推理选轨分析：零测试集拟合默认锚点 `expected_pdms` 达 0.8863，探索性 `calibrated_pdms`
 官方 `pdm_score` 全量复算达 0.8899923267（严格 5 折按 log 折外 OOF 0.888018，64 提案 Oracle 0.985953）；细项及证据边界见 STATUS。
 后续纯 DirectE2E 路线（零检测、零分割辅助头 + 6 维含 DDC 质量监督 + 默认 `expected_pdms` 选轨）已落地
-`configs/e2e/nuscenes_base.json` 与 `configs/e2e/navsim_base.json`：`configs/e2e/navsim_base.json` 8 epoch 重训及官方 navtest 全量评测已完成（PDMS 0.88412，12,146/12,146 有效），进入无重训/轻成本升点实验阶段（持续记录见 [NAVSIM_DIRECTE2E_EXPERIMENTS.md](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md)）；`configs/e2e/nuscenes_base.json` 即将同步服务器并启动 12 epoch 训练。
+`configs/e2e/nuscenes_base.json` 与 `configs/e2e/navsim_base.json`：`configs/e2e/navsim_base.json` 8 epoch 重训及官方 navtest 全量评测已完成（PDMS 0.88412，12,146/12,146 有效），并已完成 Step 1 全量 64 提案 Oracle（0.98457）与零拟合诊断（持续记录见 [NAVSIM_DIRECTE2E_EXPERIMENTS.md](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md)）；`configs/e2e/nuscenes_base.json` 6 维缓存、smoke 与 4 卡后台 12 epoch 训练已启动（PID 918508，按要求 20 iter 后停止跟踪）。
 1,000-token 配对防捷径与独立冻结 BEV 线性探针尚待用户决定执行顺序。
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。
