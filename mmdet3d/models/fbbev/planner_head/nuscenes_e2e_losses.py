@@ -157,3 +157,103 @@ def planning_losses(pred, labels, ego_status):
         ddc=ddc_loss.mean(),
         subscore=sub.mean(),
     )
+
+
+def gtrs_planning_losses(pred, labels, ego_status, imi_sigma=0.5):
+    """Generator losses unchanged; GTRS-style decoupled scorer losses on detached mixed candidates.
+
+    - Generator: winner-takes-all reg + Hungarian pseudo distill + differentiable coll/road/ddc (as before).
+    - Scorer sub: same smoothed 6-dim BCE, over 64 detached proposals + static/perturbed negatives.
+    - Scorer imitation: GTRS soft target softmax(-sum_t ||xy - gt||^2 / sigma) with soft cross-entropy.
+    """
+    gt = labels['target']
+    valid = prefix_valid(labels['fut_valid'])
+    has_any = valid.any(-1)
+    gt_xy = gt[..., :2]
+    gt_disp = torch.diff(gt_xy, dim=1, prepend=torch.zeros_like(gt_xy[:, :1]))
+    gt_heading = torch.stack((gt[..., 2].sin(), gt[..., 2].cos()), -1)
+    v_f = valid.to(gt_xy)
+    v_denom = v_f.sum(-1).clamp_min(1.0)
+    b = gt.size(0)
+    rows = torch.arange(b, device=gt.device)
+    final = pred['layers'][-1]['traj']
+
+    reg = gt.new_zeros(b)
+    winners = []
+    for weight, layer in zip((0.25, 0.5, 1.0), pred['layers']):
+        winner = (((layer['traj'].detach() - gt_xy[:, None]).norm(dim=-1) * v_f[:, None]).sum(-1) / v_denom[:, None]).argmin(-1)
+        winners.append(winner)
+        d_loss = ((layer['disp'][rows, winner] - gt_disp).abs().mean(-1) * v_f).sum(-1) / v_denom
+        t_loss = ((layer['traj'][rows, winner] - gt_xy).abs().mean(-1) * v_f).sum(-1) / v_denom
+        h_loss = (
+            F.smooth_l1_loss(layer['heading'][rows, winner], gt_heading, reduction='none').mean(-1) * v_f
+        ).sum(-1) / v_denom
+        reg = reg + weight * (d_loss + 0.5 * t_loss + 0.5 * h_loss) * has_any.to(gt_xy)
+    distill = _batched_distill(pred['layers'], torch.stack(winners, 0), labels['pseudo'], labels['pseudo_valid'], valid.all(-1))
+
+    vec = pred['layers'][-1]['heading']
+    path_heading = torch.atan2(vec[..., 0], vec[..., 1])
+    geo = _geometry(final, valid, labels, path_heading)
+    include_ddc = pred['cand_z_safe'].shape[-1] >= 6
+    if include_ddc and 'lane_dir' not in labels:
+        raise KeyError('6-dim z_safe requires lane_dir in nuScenes cache')
+    ddc_out = None
+    ddc_loss = gt.new_zeros(b)
+    if include_ddc:
+        ddc_out = lane_direction_compliance(final, valid, labels['lane_dir'], labels['has_valid_map'])
+        ddc_loss = ddc_out['ddc_loss']
+
+    k = int(pred['num_gen'])
+    cand = pred['cand_traj']
+    cand_yaw = pred['cand_yaw']
+    with torch.no_grad():
+        t_gen, m_gen = quality_targets(
+            final.detach(), gt_xy, valid, labels, ego_status, path_heading.detach(),
+            include_ddc=include_ddc, geo=geo, ddc_out=ddc_out,
+        )
+        if cand.size(1) > k:
+            aug_ddc = None
+            if include_ddc:
+                aug_ddc = lane_direction_compliance(cand[:, k:], valid, labels['lane_dir'], labels['has_valid_map'], path_heading=cand_yaw[:, k:])
+            t_aug, m_aug = quality_targets(
+                cand[:, k:], gt_xy, valid, labels, ego_status, cand_yaw[:, k:],
+                include_ddc=include_ddc, ddc_out=aug_ddc,
+            )
+            targets = torch.cat((t_gen, t_aug), 1)
+            mask = torch.cat((m_gen, m_aug), 1)
+        else:
+            targets, mask = t_gen, m_gen
+        smooth = targets.clone()
+        for d in range(smooth.shape[-1]):
+            if d != 3:
+                smooth[..., d] = smooth[..., d] * 0.96 + 0.02
+        # Negative = any binary hard constraint violated (NC, DAC, TTC, Comfort, DDC) where supervised.
+        binary = [d for d in range(targets.shape[-1]) if d != 3]
+        viol = ((targets[..., binary] < 0.5) & (mask[..., binary] > 0)).any(-1).to(gt_xy)
+
+        d2 = ((cand - gt_xy[:, None]).square().sum(-1) * v_f[:, None]).sum(-1)
+        imi_target = (-d2 / float(imi_sigma)).softmax(-1)
+
+    bce = F.binary_cross_entropy_with_logits(pred['cand_z_safe'], smooth, reduction='none') * mask
+    sub = bce.sum((1, 2)) / mask.sum((1, 2)).clamp_min(1.0)
+    sub_gen = bce[:, :k].sum((1, 2)) / mask[:, :k].sum((1, 2)).clamp_min(1.0)
+    sub_aug = bce[:, k:].sum((1, 2)) / mask[:, k:].sum((1, 2)).clamp_min(1.0)
+    cls = -(imi_target * pred['cand_z_im'].log_softmax(-1)).sum(-1) * has_any.to(gt_xy)
+
+    per_sample = 5.0 * reg + cls + 1.5 * distill + 2.0 * geo['coll'] + geo['road'] + 0.5 * ddc_loss + 1.5 * sub
+    total = (per_sample * labels['sample_weight']).mean()
+    return dict(
+        total=total,
+        plan=total,
+        im_reg=reg.mean(),
+        im_cls=cls.mean(),
+        distill=distill.mean(),
+        coll=geo['coll'].mean(),
+        road=geo['road'].mean(),
+        ddc=ddc_loss.mean(),
+        subscore=sub.mean(),
+        sub_gen=sub_gen.mean(),
+        sub_aug=sub_aug.mean(),
+        neg_gen=viol[:, :k].mean(),
+        neg_aug=viol[:, k:].mean() if cand.size(1) > k else viol.new_zeros(()),
+    )

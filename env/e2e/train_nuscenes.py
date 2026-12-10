@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader, DistributedSampler
 from torch.utils.tensorboard import SummaryWriter
 
 from mmdet3d.models.fbbev.planner_head.mmp_geometry import lane_direction_compliance, safety_geometry
-from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import planning_losses
+from mmdet3d.models.fbbev.planner_head.nuscenes_e2e_losses import gtrs_planning_losses, planning_losses
 from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
 from env.e2e.nuscenes_data import NuScenesE2EDataset
 
@@ -282,6 +282,7 @@ def main():
             val_samples=len(val_ds),
             filter_incomplete_train=filter_incomplete_train,
             loss_depth_weight=float(cfg['model']['depth_net'].get('loss_depth_weight', 0.0)),
+            scorer=cfg.get('scorer'),
             updates_per_epoch=updates_per_epoch,
             total_updates=total_updates,
             initialization=init_info,
@@ -289,6 +290,15 @@ def main():
         )
 
     loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore', 'depth')
+    scorer_cfg = cfg.get('scorer')
+    if scorer_cfg is not None:
+        loss_keys = loss_keys + ('sub_gen', 'sub_aug', 'neg_gen', 'neg_aug')
+        imi_sigma = float(scorer_cfg.get('imi_sigma', 0.5))
+
+        def compute_losses(out, y, ego):
+            return gtrs_planning_losses(out, y, ego, imi_sigma=imi_sigma)
+    else:
+        compute_losses = planning_losses
     eff_ema_decay = _effective_ema_decay(cfg['ema_decay'], ema_updates)
     stop_now = False
     for epoch in range(start_epoch, epochs):
@@ -312,7 +322,7 @@ def main():
             ctx = contextlib.nullcontext() if (world == 1 or sync_step) else net.no_sync()
             with ctx:
                 out = net(x, return_details=True)
-                parts = planning_losses(out, y, x['ego_status'])
+                parts = compute_losses(out, y, x['ego_status'])
                 if use_depth:
                     d_loss = model.compute_depth_loss(y['gt_depth'], out['depth'])
                     parts['depth'] = d_loss
@@ -385,7 +395,9 @@ def main():
                     print(
                         f'[ep {epoch+1:02d} step {step:05d}] loss={avg_l[0]:.3f} reg={avg_l[1]:.3f} '
                         f'cls={avg_l[2]:.3f} coll={avg_l[4]:.3f} road={avg_l[5]:.3f} ddc={avg_l[6]:.3f} '
-                        f'sub={avg_l[7]:.3f} dep={avg_l[8]:.3f} prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
+                        f'sub={avg_l[7]:.3f} dep={avg_l[8]:.3f} prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s'
+                        + (f' subG={avg_l[9]:.3f} subA={avg_l[10]:.3f} negG={avg_l[11]:.3f} negA={avg_l[12]:.3f}'
+                           if len(avg_l) > 9 else ''),
                         flush=True,
                     )
 

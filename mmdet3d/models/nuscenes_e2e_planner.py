@@ -7,6 +7,7 @@ from mmcv import Config
 
 from mmdet3d.models import build_backbone, build_head, build_neck
 from .fbbev.planner_head.navsim_mmp_head import NavsimMMPHeadV2A
+from .fbbev.planner_head.gtrs_scorer_head import NuScenesGTRSHead
 from .fbbev.view_transformation.fb_mmp_projection import DepthAwareBackwardProjection
 from .fbbev.view_transformation.navsim_projection import NativeLSS, align_history
 
@@ -39,12 +40,23 @@ class NuScenesE2EPlanner(nn.Module):
         self.img_bev_encoder_backbone = build_backbone(spec.img_bev_encoder_backbone)
         self.img_bev_encoder_neck = build_neck(spec.img_bev_encoder_neck)
         self.position = nn.Sequential(_conv(258, 256), nn.Conv2d(256, 256, 1))
-        self.planner_head = NavsimMMPHeadV2A(
-            anchors_64_disp,
-            scoring_mode=mode,
-            command_dim=int(cfg.num_commands),
-            num_quality=int(cfg.get('num_quality', 6)),
-        )
+        scorer_cfg = cfg.get('scorer', None)
+        if scorer_cfg is not None:
+            # Decoupled GTRS-style scorer; the base config (no 'scorer' key) keeps the original head.
+            self.planner_head = NuScenesGTRSHead(
+                anchors_64_disp,
+                scoring_mode=mode,
+                command_dim=int(cfg.num_commands),
+                num_quality=int(cfg.get('num_quality', 6)),
+                scorer_cfg=dict(scorer_cfg),
+            )
+        else:
+            self.planner_head = NavsimMMPHeadV2A(
+                anchors_64_disp,
+                scoring_mode=mode,
+                command_dim=int(cfg.num_commands),
+                num_quality=int(cfg.get('num_quality', 6)),
+            )
         self.register_buffer('image_mean', torch.tensor(cfg.normalize_cfg.mean).reshape(1, 3, 1, 1))
         self.register_buffer('image_std', torch.tensor(cfg.normalize_cfg.std).reshape(1, 3, 1, 1))
 
