@@ -27,12 +27,44 @@ def _move(batch, device):
     return [{k: v.to(device, non_blocking=True) for k, v in group.items()} for group in batch]
 
 
-def _update_ema(ema, model, decay):
+def _effective_ema_decay(decay, ema_updates):
+    # Warmup EMA decay so early epochs rapidly shed random initialization.
+    return min(float(decay), float(1 + ema_updates) / float(10 + ema_updates))
+
+
+def _update_ema(ema, model, decay, ema_updates):
+    eff = _effective_ema_decay(decay, ema_updates)
     with torch.no_grad():
         for e, m in zip(ema.parameters(), model.parameters()):
-            e.mul_(decay).add_(m, alpha=1.0 - decay)
+            e.mul_(eff).add_(m, alpha=1.0 - eff)
         for e, m in zip(ema.buffers(), model.buffers()):
             e.copy_(m)
+    return eff
+
+
+@torch.no_grad()
+def _recalibrate_ema_bn(ema, loader, device, world, num_batches=32):
+    """Recompute non-backbone BN running stats on EMA weights with dropout disabled."""
+    ema.eval()
+    bn_mods = []
+    for name, mod in ema.named_modules():
+        if isinstance(mod, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)) and not name.startswith('img_backbone.'):
+            bn_mods.append((mod, mod.momentum))
+            mod.reset_running_stats()
+            mod.momentum = None
+            mod.train()
+    for step_i, item in enumerate(loader):
+        if step_i >= num_batches:
+            break
+        x, _ = _move(item, device)
+        ema(x)
+    for mod, orig_mom in bn_mods:
+        mod.momentum = orig_mom
+        mod.eval()
+    ema.eval()
+    if world > 1:
+        for buf in ema.buffers():
+            dist.broadcast(buf, 0)
 
 
 def _traj_dist(xy, valid=None):
@@ -186,7 +218,8 @@ def main():
     )
     if int(cfg['workers']) > 0:
         loader_kw['prefetch_factor'] = int(cfg.get('prefetch_factor', 2))
-    train_loader = DataLoader(train_ds, sampler=sampler, shuffle=(sampler is None), drop_last=False, **loader_kw)
+    drop_last = len(train_ds) >= per_dev * world
+    train_loader = DataLoader(train_ds, sampler=sampler, shuffle=(sampler is None), drop_last=drop_last, **loader_kw)
     val_loader = DataLoader(val_ds, sampler=range(rank, len(val_ds), world), **loader_kw)
 
     anchors = torch.from_numpy(np.load(args.cache / 'anchors_64_disp.npy'))
@@ -236,6 +269,7 @@ def main():
         )
 
     loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore')
+    eff_ema_decay = _effective_ema_decay(cfg['ema_decay'], ema_updates)
     stop_now = False
     for epoch in range(start_epoch, epochs):
         if stop_now:
@@ -292,9 +326,9 @@ def main():
 
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
-                _update_ema(ema, model, float(cfg['ema_decay']))
-                step += 1
                 ema_updates += 1
+                eff_ema_decay = _update_ema(ema, model, float(cfg['ema_decay']), ema_updates)
+                step += 1
 
                 if world > 1:
                     dist.all_reduce(acc_losses)
@@ -338,13 +372,31 @@ def main():
                     stop_now = True
                     break
 
+        bn_batches = 2 if args.max_steps > 0 else 32
+        _recalibrate_ema_bn(ema, train_loader, device, world, num_batches=bn_batches)
         val_metrics = validate(ema, val_loader, device, world, limit=args.val_limit)
+        if world > 1:
+            for buf in model.buffers():
+                dist.broadcast(buf, 0)
+        raw_val_metrics = validate(model, val_loader, device, world, limit=args.val_limit)
         if rank == 0:
-            _log_jsonl(args.out, event='epoch', epoch=epoch + 1, step=step, ema_updates=ema_updates, **val_metrics)
+            _log_jsonl(
+                args.out,
+                event='epoch',
+                epoch=epoch + 1,
+                step=step,
+                ema_updates=ema_updates,
+                eff_ema_decay=eff_ema_decay,
+                raw_val=raw_val_metrics,
+                **val_metrics,
+            )
             if writer is not None:
                 for k, v in val_metrics.items():
                     if isinstance(v, (int, float)):
                         writer.add_scalar(f'val/{k}', v, step)
+                for k, v in raw_val_metrics.items():
+                    if isinstance(v, (int, float)):
+                        writer.add_scalar(f'val_raw/{k}', v, step)
             ckpt = dict(
                 model=model.state_dict(),
                 ema=ema.state_dict(),
@@ -354,14 +406,23 @@ def main():
                 ema_updates=ema_updates,
                 config=cfg,
                 val_metrics=val_metrics,
+                raw_val_metrics=raw_val_metrics,
             )
             torch.save(ckpt, args.out / f'epoch_{epoch + 1}.pth')
             print(
-                f'[VAL ep {epoch+1:02d}] avgL2={val_metrics["avg_l2"]:.4f} '
+                f'[VAL ep {epoch+1:02d} EMA] avgL2={val_metrics["avg_l2"]:.4f} '
                 f'(1s={val_metrics["l2_1s"]:.3f} 2s={val_metrics["l2_2s"]:.3f} 3s={val_metrics["l2_3s"]:.3f}) '
                 f'minADE={val_metrics["minade_3s"]:.4f} CR={val_metrics["collision_rate"]*100:.2f}% '
                 f'DAC={val_metrics["dac_rate"]*100:.2f}% DDC={val_metrics["ddc_rate"]*100:.2f}% '
                 f'prog={val_metrics["progress_ratio"]:.3f}',
+                flush=True,
+            )
+            print(
+                f'[VAL ep {epoch+1:02d} RAW] avgL2={raw_val_metrics["avg_l2"]:.4f} '
+                f'(1s={raw_val_metrics["l2_1s"]:.3f} 2s={raw_val_metrics["l2_2s"]:.3f} 3s={raw_val_metrics["l2_3s"]:.3f}) '
+                f'minADE={raw_val_metrics["minade_3s"]:.4f} CR={raw_val_metrics["collision_rate"]*100:.2f}% '
+                f'DAC={raw_val_metrics["dac_rate"]*100:.2f}% DDC={raw_val_metrics["ddc_rate"]*100:.2f}% '
+                f'prog={raw_val_metrics["progress_ratio"]:.3f}',
                 flush=True,
             )
 
