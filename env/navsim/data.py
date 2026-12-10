@@ -2,6 +2,7 @@
 import argparse
 import contextlib
 import functools
+import io
 import os
 import pickle
 import sqlite3
@@ -144,17 +145,53 @@ class NavtrainDataset(torch.utils.data.Dataset):
     def __len__(self):
         return len(self.ids)
 
-    def __getitem__(self, idx):
+    def record(self, idx):
         if self.db is None:
             cv2.setNumThreads(1)
             self.db = sqlite3.connect(self.uri, uri=True)
         token, data = self.db.execute('SELECT token,data FROM scenes WHERE rowid=?', (self.ids[idx],)).fetchone()
         history, target = pickle.loads(zlib.decompress(data))
+        return token, history, target
+
+    def sample(self, token, history, target):
         try:
             agent_input = AgentInput.from_scene_dict_list(history, self.blobs, HISTORY, sensor_config())
             return features(agent_input), torch.from_numpy(target)
         except Exception as exc:
             raise RuntimeError(f'NAVSIM sample {token} failed') from exc
+
+    def __getitem__(self, idx):
+        return self.sample(*self.record(idx))
+
+
+def lidar_depth_blocks(lidar_file, intrinsics, camera_to_ego, downsample=16, depth_range=(1.0, 60.0)):
+    """Project the current merged LiDAR sweep into the rectified cameras and min-pool per 16x16 block.
+
+    NAVSIM lidar-to-rear-axle is identity (checked when indexing), so camera_to_ego = sensor2lidar.
+    Returns float32 (cameras, H/16, W/16) metric depth; 0 means no LiDAR return in the block.
+    """
+    from nuplan.database.utils.pointclouds.lidar import LidarPointCloud
+    with open(lidar_file, 'rb') as stream:
+        pts = LidarPointCloud.from_buffer(io.BytesIO(stream.read()), 'pcd').points[:3].T.astype(np.float64)
+    h_blk, w_blk = HEIGHT // downsample, WIDTH // downsample
+    gt_depth = np.zeros((len(intrinsics), h_blk, w_blk), dtype=np.float32)
+    for c in range(len(intrinsics)):
+        e2c = np.linalg.inv(camera_to_ego[c].astype(np.float64))
+        pts_cam = pts @ e2c[:3, :3].T + e2c[:3, 3]
+        z = pts_cam[:, 2]
+        m = (z >= depth_range[0]) & (z < depth_range[1])
+        if not m.any():
+            continue
+        uv = pts_cam[m] @ intrinsics[c].astype(np.float64).T
+        u, v, zc = uv[:, 0] / uv[:, 2], uv[:, 1] / uv[:, 2], z[m]
+        inside = (u >= 0.0) & (u < float(WIDTH)) & (v >= 0.0) & (v < float(HEIGHT))
+        if not inside.any():
+            continue
+        grid = np.full((h_blk, w_blk), np.inf, dtype=np.float64)
+        np.minimum.at(grid, ((v[inside] // downsample).astype(np.int32), (u[inside] // downsample).astype(np.int32)), zc[inside])
+        valid = np.isfinite(grid)
+        gt_depth[c, valid] = grid[valid].astype(np.float32)
+    return gt_depth
 
 
 if __name__ == '__main__':

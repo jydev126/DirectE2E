@@ -30,13 +30,15 @@ def move(item,device):
     return [{k:v.to(device,non_blocking=True) for k,v in group.items()} for group in item]
 
 
-def losses(output,labels,features):
+def losses(output,labels,features,model=None):
     result=planning_losses(output,labels['target'],labels,features['ego_status'])
     if 'aux' in output:
         result.update(NavsimAuxHeads.losses(output['aux'],labels))
     else:
         zero=result['plan']*0.0
         result.update(det=zero,seg=zero)
+    # Weighted (loss_depth_weight) current-frame LiDAR depth BCE; zero when disabled.
+    result['depth']=model.compute_depth_loss(labels['gt_depth'],output['depth']) if 'gt_depth' in labels else result['plan']*0.0
     return result
 
 
@@ -175,7 +177,9 @@ def main():
     accumulation=max(1,global_bs//(per_dev*world))
     if world==4 and per_dev*world*accumulation!=global_bs:
         raise ValueError(f'per_dev({per_dev})*world({world})*accum({accumulation}) != global_bs({global_bs})')
-    train,val=[NavtrainV2ADataset(a.index,os.environ['OPENSCENE_DATA_ROOT'],s,a.cache,include_aux=use_aux) for s in ('train','val')]
+    use_depth=float(cfg['model']['depth_net'].get('loss_depth_weight',0.))>0.
+    train,val=[NavtrainV2ADataset(a.index,os.environ['OPENSCENE_DATA_ROOT'],s,a.cache,include_aux=use_aux,
+                                  load_depth=use_depth and s=='train') for s in ('train','val')]
     sampler=DistributedSampler(train,num_replicas=world,rank=rank,seed=0)
     options=dict(batch_size=per_dev,num_workers=cfg['workers'],pin_memory=True,persistent_workers=True,prefetch_factor=2)
     loader=DataLoader(train,sampler=sampler,**options)
@@ -205,7 +209,8 @@ def main():
     if world==4 and updates_per_epoch!=2660: raise ValueError('Expected 2660 updates per epoch')
     if rank==0: log(a.out,event='start',config=cfg,initialization=initialization,world=world,limit=limit,
                     physical_device_mask=os.getenv('CUDA_VISIBLE_DEVICES'),device_proof=device_proof,visual_config_sha256=sha,
-                    train=len(train),val=len(val),updates_per_epoch=updates_per_epoch,identity=identity)
+                    train=len(train),val=len(val),updates_per_epoch=updates_per_epoch,identity=identity,
+                    loss_depth_weight=float(cfg['model']['depth_net'].get('loss_depth_weight',0.)))
     profiler=None
     if a.gate=='benchmark':
         profiler=torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU,torch.profiler.ProfilerActivity.CUDA],
@@ -220,14 +225,14 @@ def main():
             data_time+=time.perf_counter()-data_start; x,y=move(item,device)
             sync=(i+1)%accumulation==0 or i+1==len(loader)
             with net.no_sync() if world>1 and not sync else contextlib.nullcontext():
-                output=net(x,return_details=True); parts=losses(output,y,x)
+                output=net(x,return_details=True); parts=losses(output,y,x,model)
                 # One measurement over all four microbatches and all four ranks.
                 if a.gate=='benchmark' and step==99 and use_aux:
                     calibration_state=calibration_microbatch(parts,output,model,accumulation,calibration_state)
                     if sync:
                         norms=calibration_norms(calibration_state,world); calibration=calibrate(norms,cfg)
                         calibration_state=None
-                loss=parts['plan']+(cfg.get('w_det',0.)*parts['det']+cfg.get('w_seg',0.)*parts['seg'] if use_aux else 0.)
+                loss=parts['plan']+parts['depth']+(cfg.get('w_det',0.)*parts['det']+cfg.get('w_seg',0.)*parts['seg'] if use_aux else 0.)
                 monitor.check_finite(loss,step+1,epoch+1)
                 update_losses+=torch.stack([loss.detach(),*[parts[name].detach() for name in TRAIN_PARTS]])*len(y['target'])
                 (loss*len(y['target'])).backward()

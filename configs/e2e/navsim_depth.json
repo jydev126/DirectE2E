@@ -1,0 +1,95 @@
+{
+  "arch_version": "v2a",
+  "visual_config": "configs/e2e/navsim_depth.json",
+  "use_aux_heads": false,
+  "num_quality": 6,
+  "scoring_mode": "expected_pdms",
+  "epochs": 8,
+  "global_batch_size": 32,
+  "per_device_batch_size": 4,
+  "detach_history": true,
+  "workers": 6,
+  "prefetch_factor": 2,
+  "tf32_matmul": true,
+  "tf32_cudnn": true,
+  "lr": 0.0001,
+  "backbone_lr": 2e-05,
+  "weight_decay": 0.01,
+  "grad_clip": 35,
+  "warmup_steps": 1000,
+  "minimum_lr_ratio": 0.001,
+  "ema_decay": 0.999,
+  "seed": 0,
+  "align_prev_bev": true,
+  "enable_momentum": false,
+  "normalize_cfg": {
+    "mean": [123.675, 116.28, 103.53],
+    "std": [58.395, 57.12, 57.375]
+  },
+  "grid_config": {
+    "x": [-16, 48, 0.5],
+    "y": [-32, 32, 0.5],
+    "z": [-5, 3, 8],
+    "depth": [1, 60, 0.5]
+  },
+  "model": {
+    "img_backbone": {
+      "type": "ResNet",
+      "depth": 50,
+      "num_stages": 4,
+      "out_indices": [2, 3],
+      "frozen_stages": -1,
+      "norm_cfg": {"type": "BN2d", "requires_grad": false},
+      "norm_eval": true,
+      "with_cp": false,
+      "style": "pytorch"
+    },
+    "img_neck": {
+      "type": "CustomFPN",
+      "in_channels": [1024, 2048],
+      "out_channels": 256,
+      "num_outs": 1,
+      "start_level": 0,
+      "with_cp": false,
+      "out_ids": [0]
+    },
+    "depth_net": {
+      "type": "CM_DepthNet",
+      "in_channels": 256,
+      "context_channels": 80,
+      "downsample": 16,
+      "grid_config": {
+        "x": [-16, 48, 0.5],
+        "y": [-32, 32, 0.5],
+        "z": [-5, 3, 8],
+        "depth": [1, 60, 0.5]
+      },
+      "depth_channels": 118,
+      "with_cp": false,
+      "loss_depth_weight": 0.5,
+      "aspp_mid_channels": 96,
+      "use_dcn": false
+    },
+    "forward_projection": {
+      "type": "NativeLSS",
+      "input_size": [256, 704],
+      "downsample": 16,
+      "grid_config": {
+        "x": [-16, 48, 0.5],
+        "y": [-32, 32, 0.5],
+        "z": [-5, 3, 8],
+        "depth": [1, 60, 0.5]
+      }
+    },
+    "img_bev_encoder_backbone": {
+      "type": "CustomResNet",
+      "numC_input": 80,
+      "num_channels": [160, 320, 640]
+    },
+    "img_bev_encoder_neck": {
+      "type": "FPN_LSS",
+      "in_channels": 800,
+      "out_channels": 256
+    }
+  }
+}

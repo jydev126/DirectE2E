@@ -6,7 +6,7 @@ import time
 import torch
 import torch.distributed as dist
 
-TRAIN_PARTS = ('im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore', 'det', 'seg')
+TRAIN_PARTS = ('im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore', 'det', 'seg', 'depth')
 VAL_PARTS = ('ade', 'fde', 'minade', 'progress_ratio', 'vehicle_iou', 'drivable_iou',
              'vehicle_center_recall', 'vehicle_speed_error')
 
