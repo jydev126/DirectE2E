@@ -431,14 +431,14 @@ python -m env.evaluation.plot_mmp_results --run work_dirs/fb_mmp/step5_fixed \
 权重下拉默认显示最后一步的 EMA 和 raw，勾选“显示历史权重”可选择其他已保存步数。
 每次提交创建独立任务，按完整场景分卡执行正常输入的验证推理。每帧从同一次规划前向取得轨迹与两轴归因，
 视觉主干关闭梯度，规划头对六个路点的 x、y 分别求 BEV 梯度。轨迹和归因均保存后，场景即可选择回放。
-FB-MMP 显示 32 条候选及选轨，两份单轨迹配置显示其 command 对应的路径。地图、全类目标、
+FB-MMP 显示 32 条候选及选轨，`configs/e2e/nuscenes_base.json` 显示 64 条候选、选轨（含 `epoch_*.pth#ema/#raw` 权重拆项与 6 维选中质量概率），两份单轨迹配置显示其 command 对应的路径。地图、全类目标、
 速度、伪 GT 在查看场景时读取或派生。服务侧留存选定模型、权重 SHA256、各场景预测和日志。
 完成状态要求核对 150 场景与 6,019 个唯一验证索引、token。NAVSIM 暂未接入此页面。
 
 “轨迹与标注”中可独立开关自车、目标框、速度箭头和轨迹。“归因 x · 纵向”和“归因 y · 横向”
 来自当前选轨六个未来路点各自的 BEV Input × Gradient 通道 L2 范数，再沿时间取均值。
 双选逐格取两轴原始幅值的最大值。浅色 BEV 用靛蓝透明度表示幅值，零值全透明。每个配置跨轴、跨帧使用固定线性色标，
-FB-MMP 上限为 0.002227816，两个单轨迹配置为 0.001。打开场景时页面预读该任务的 `attribution/scene-*.json.gz`，
+FB-MMP 上限为 0.002227816，`configs/e2e/nuscenes_base.json` 上限为 0.0005715（按 `scene-0003` 实测 `p99`），两个单轨迹配置为 0.001。打开场景时页面预读该任务的 `attribution/scene-*.json.gz`，
 勾选只控制已保存图层的显示。任务完成前核对归因的权重身份、网格尺寸和全部帧与轨迹的对应关系。生成独立 HTML 时可给
 `python -m env.evaluation.mmp_scene_replay` 传入 `--attribution <场景缓存路径>` 嵌入对应数据。
 
@@ -446,14 +446,15 @@ FB-MMP 上限为 0.002227816，两个单轨迹配置为 0.001。打开场景时�
 其中保留验证索引、sample token、权重 SHA256、六相机文件引用、视窗范围和坐标变换。地图与目标保留画布裁剪前的几何，
 归因数组按 `[y, x]` 行优先展开，保留显示饱和前的原始值。双选包含 `x`、`y`、`max` 三个数组。
 
-服务器在项目根目录启动服务，用 `--model CONFIG WEIGHT_DIR` 注册每个兼容的配置和权重目录。
-下面是当前三个注册项，`--devices` 指定用于新任务的可用 PPU。
+服务器在项目根目录启动服务，用 `--model CONFIG WEIGHT_DIR` 注册每个兼容的配置和权重目录（`--devices` 仅允许物理 PPU 4–7 且自动预加载节点保护）：
 
 ```bash
 source env/ppu-env.sh
 umask 077
-python -m env.evaluation.val_replay_server --devices 4,5 \
+python -m env.evaluation.val_replay_server --devices 6,7 \
   --socket work_dirs/val_replay/runtime/http.sock --out eval_results/val_replay \
+  --e2e-cache work_dirs/e2e/nuscenes_cache \
+  --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v2 \
   --model configs/bev_next/bev_planner_fb_mmp.py work_dirs/fb_mmp/step5_fixed/train \
   --model configs/bev_next/bev_planner.py work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908 \
   --model configs/bev_next/bev_planner_ego_query.py work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118

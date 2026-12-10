@@ -24,6 +24,33 @@ from env.runtime import ROOT, atomic_json
 HERE = Path(__file__).resolve().parent
 SCENE = r'scene-\d{4}'
 JOB = r'[0-9a-f]{32}'
+ALLOWED_DEVICES = {'4', '5', '6', '7'}
+
+
+def is_e2e_config(path: Path) -> bool:
+    if path.suffix != '.json':
+        return False
+    try:
+        return json.loads(path.read_text()).get('arch_version') == 'e2e_nuscenes_direct'
+    except Exception:
+        return False
+
+
+def _validate_devices(devices):
+    bad = [d for d in devices if d not in ALLOWED_DEVICES]
+    if not devices or bad:
+        raise ValueError(f'仅允许物理 PPU 4–7，收到非法设备: {devices}')
+    return devices
+
+
+def _guarded_env(device: str):
+    env = {**os.environ, 'CUDA_VISIBLE_DEVICES': device, 'DIRECTE2E_PHYSICAL_PPU_GUARD': '4,5,6,7'}
+    guard = Path(os.environ.get('DIRECTE2E_PPU_RUNTIME', str(ROOT / 'work_dirs/ppu_runtime'))) / 'navsim_device_guard.so'
+    if guard.is_file():
+        prev = env.get('LD_PRELOAD', '')
+        if str(guard) not in prev.split(':'):
+            env['LD_PRELOAD'] = f'{guard}:{prev}' if prev else str(guard)
+    return env
 
 
 def read(path):
@@ -56,15 +83,18 @@ def verify_predictions(job, identity):
 
 
 def supervise(job, devices):
+    _validate_devices(devices)
     meta = read(job/'job.json')
     children = []
     try:
         for rank, device in enumerate(devices):
             cmd = [sys.executable, '-m', 'env.evaluation.replay_inference', '--config', meta['config'],
                    '--checkpoint', meta['checkpoint'], '--out', str(job), '--rank', str(rank),
-                   '--shards', str(len(devices))]
+                   '--shards', str(len(devices)), '--weight-key', meta.get('weight_key', 'state_dict')]
+            if meta.get('e2e_cache'):
+                cmd.extend(['--e2e-cache', meta['e2e_cache']])
             with (job/f'rank-{rank}.log').open('xb') as log:
-                children.append(subprocess.Popen(cmd, env={**os.environ, 'CUDA_VISIBLE_DEVICES':device},
+                children.append(subprocess.Popen(cmd, env=_guarded_env(device),
                                                  stdout=log, stderr=subprocess.STDOUT))
         while True:
             codes = [p.poll() for p in children]
@@ -95,18 +125,30 @@ class App:
     def __init__(self, args):
         self.root = args.out.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
-        self.devices = args.devices.split(',')
+        self.devices = _validate_devices([d.strip() for d in args.devices.split(',') if d.strip()])
+        self.e2e_cache = args.e2e_cache
         self.catalog = {}
         for config, folder in args.model:
             cfg, directory = Path(config), Path(folder)
             if not cfg.is_file() or not directory.is_dir():
                 raise FileNotFoundError(f'{cfg} or {directory}')
-            weights = {p.name:p for p in directory.glob('iter_*.pth')
-                       if re.fullmatch(r'iter_\d+(_ema)?\.pth', p.name)}
-            ordered = sorted(weights, key=lambda w:(int(w.split('_')[1].split('.')[0]),'_ema' in w), reverse=True)
-            if not ordered or cfg.name in self.catalog:
-                raise ValueError(f'Invalid model registration: {cfg}')
-            self.catalog[cfg.name] = cfg, {w:weights[w] for w in ordered}
+            if is_e2e_config(cfg):
+                epoch_files = [p for p in directory.glob('epoch_*.pth') if re.fullmatch(r'epoch_\d+\.pth', p.name)]
+                epoch_files.sort(key=lambda p: int(p.stem.split('_')[1]), reverse=True)
+                entries = {}
+                for p in epoch_files:
+                    entries[f'{p.name}#ema'] = (p, 'ema')
+                    entries[f'{p.name}#raw'] = (p, 'model')
+                if not entries or cfg.name in self.catalog:
+                    raise ValueError(f'Invalid DirectE2E model registration: {cfg}')
+                self.catalog[cfg.name] = cfg, entries
+            else:
+                weights = {p.name: p for p in directory.glob('iter_*.pth')
+                           if re.fullmatch(r'iter_\d+(_ema)?\.pth', p.name)}
+                ordered = sorted(weights, key=lambda w: (int(w.split('_')[1].split('.')[0]), '_ema' in w), reverse=True)
+                if not ordered or cfg.name in self.catalog:
+                    raise ValueError(f'Invalid model registration: {cfg}')
+                self.catalog[cfg.name] = cfg, {w: (weights[w], 'state_dict') for w in ordered}
         self.lock = threading.Lock()
         self.renderer = ThreadPoolExecutor(max_workers=1)
         self.views = {}
@@ -120,7 +162,8 @@ class App:
         if body.get('dataset') != 'nuScenes':
             raise ValueError('当前仅支持 nuScenes')
         cfg, weights = self.catalog[body['config']]
-        weight = weights[body['weight']]
+        weight_label = body['weight']
+        weight_path, weight_key = weights[weight_label]
         with self.lock:
             if any(j['state']=='running' and self.running(self.root/j['id']) for j in self.jobs()):
                 raise ValueError('已有推理运行中，请查看该任务。')
@@ -128,7 +171,9 @@ class App:
             job = self.root/key
             job.mkdir()
             meta = dict(id=key, state='running', created=time.time(), dataset='nuScenes',
-                        config=str(cfg), checkpoint=str(weight), model=cfg.name, weight=weight.name)
+                        config=str(cfg), checkpoint=str(weight_path), model=cfg.name,
+                        weight=weight_label, weight_key=weight_key,
+                        e2e_cache=str(self.e2e_cache) if is_e2e_config(cfg) else None)
             atomic_json(job/'job.json', meta)
             try:
                 with (job/'supervisor.log').open('xb') as log:
@@ -308,7 +353,8 @@ def main():
     p.add_argument('--model',nargs=2,action='append',metavar=('CONFIG','WEIGHT_DIR'))
     p.add_argument('--out',type=Path)
     p.add_argument('--socket',type=Path)
-    p.add_argument('--devices',default='0')
+    p.add_argument('--devices',default='4,5')
+    p.add_argument('--e2e-cache',type=Path,default=Path('work_dirs/e2e/nuscenes_cache'))
     p.add_argument('--supervise',type=Path)
     a=p.parse_args()
     os.chdir(ROOT)

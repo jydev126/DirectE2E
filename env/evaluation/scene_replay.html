@@ -125,7 +125,7 @@ function debugPayload(){
  if(on.velocity)layers.velocity=f.actors.map(a=>({token:a.token,instance:a.instance,category:a.category,xy:a.xy,velocity_mps:a.vel}));
  if(on.ego)layers.ego={origin:[0,0],center:[1.485793,0],length:4.084,width:1.85,yaw:0};
  if(on.expert)layers.expert=f.gt;
- if(on.selected)layers.selected={path:f.selected,proposal_index_zero_based:f.selectedIndex};
+ if(on.selected)layers.selected={path:f.selected,proposal_index_zero_based:f.selectedIndex,...(f.qualityProbs?{quality_probs_nc_dac_ttc_ep_comf_ddc:f.qualityProbs}:{})};
  if(on.candidate&&f.proposals.length)layers.candidates=f.proposals;
  if(on.pseudo)layers.pseudo=f.pseudo;
  if(mode){

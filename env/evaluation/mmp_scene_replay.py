@@ -155,7 +155,15 @@ def scene_data(rows, context, data_root, *, linked=False):
         np.testing.assert_allclose(gt, np.cumsum(info['gt_ego_fut_trajs'], axis=0)[:6], atol=1e-5)
         np.testing.assert_array_equal(mask, info['gt_ego_fut_masks'][:6])
         proposals, selected = row['proposals'], row['conditions']['normal']
-        assert not proposals or (np.shape(proposals) == (32,6,2) and selected in proposals)
+        assert not proposals or np.shape(proposals) in ((32, 6, 2), (64, 6, 2))
+        sel_idx = None
+        if proposals:
+            if row.get('selected_index') is not None:
+                sel_idx = int(row['selected_index'])
+                assert 0 <= sel_idx < len(proposals) and np.allclose(proposals[sel_idx], selected, atol=1e-5)
+            else:
+                assert selected in proposals
+                sel_idx = proposals.index(selected)
         ps, valid, _ = cache.select_pseudo(info, gt, mask, obb['boxes'][i].numpy(),
                                            obb['valid_mask'][i].numpy(), sdf[i].astype(np.float32),
                                            bool(obb['has_map'][i]), vocab)
@@ -163,10 +171,13 @@ def scene_data(rows, context, data_root, *, linked=False):
         actors = get_actors(nusc, sample, pos, rot)
         cams, photos = cameras(nusc, sample, data_root, info, linked=linked)
         counts = Counter(a['category'] for a in actors if visible(*a['xy']))
-        frames.append(dict(index=i, token=token, timestamp=sample['timestamp'], cameras=cams,
-                           pos=(pos[:2]-origin).tolist(), yaw=float(np.arctan2(rot[1,0],rot[0,0])),
-                           actors=actors, counts=counts, gt=gt[mask].tolist(), pseudo=ps[valid].tolist(),
-                           proposals=proposals, selected=selected, selectedIndex=proposals.index(selected) if proposals else None))
+        frame_rec = dict(index=i, token=token, timestamp=sample['timestamp'], cameras=cams,
+                         pos=(pos[:2]-origin).tolist(), yaw=float(np.arctan2(rot[1,0],rot[0,0])),
+                         actors=actors, counts=counts, gt=gt[mask].tolist(), pseudo=ps[valid].tolist(),
+                         proposals=proposals, selected=selected, selectedIndex=sel_idx)
+        if row.get('quality_probs') is not None:
+            frame_rec['qualityProbs'] = row['quality_probs']
+        frames.append(frame_rec)
         images.append(photos)
     assert not expected
     return dict(scene=scene, location=rows[0]['location'], description=official['description'],

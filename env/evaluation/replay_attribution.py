@@ -16,6 +16,18 @@ from mmdet3d.models import build_model
 from env.runtime import digest, load_config
 from env.evaluation.bev_attribution import planning_dataset, waypoint_attributions
 
+E2E_ATTRIBUTION_VMAX = 0.0005715
+
+
+def is_e2e_config(path) -> bool:
+    p = Path(path)
+    if p.suffix != '.json':
+        return False
+    try:
+        return json.loads(p.read_text()).get('arch_version') == 'e2e_nuscenes_direct'
+    except Exception:
+        return False
+
 
 def grid_to_ego(info, mmp):
     # Canvas affine matrix: model-grid metres -> replay ego metres.
@@ -61,11 +73,39 @@ def predict_frame(model, batch, info, index, mmp):
     return path, proposals, frame
 
 
+def predict_frame_e2e(model, x, info, index):
+    """Single visual forward + differentiable planning head forward for DirectE2E nuScenes."""
+    with torch.no_grad():
+        bev = model.encode_bev(x)
+    bev = bev.detach().requires_grad_(True)
+    out = model.planner_head(bev, x['ego_status'], x['command'])
+    sel_idx = int(out['selected'][0].item())
+    selected = out['layers'][-1]['traj'][0, sel_idx]
+    proposals = out['layers'][-1]['traj'][0].detach().cpu().tolist()
+    q_probs = out['z_safe'][0, sel_idx].sigmoid().detach().cpu().tolist()
+    path = selected.detach().cpu().tolist()
+    if np.shape(path) != (6, 2) or not np.isfinite(path).all():
+        raise ValueError(f'选轨数据无效: {index}')
+    if np.shape(proposals) != (64, 6, 2) or not np.isfinite(proposals).all():
+        raise ValueError(f'候选数据无效: {index}')
+    raw = waypoint_attributions(bev, selected).mean(1).astype('<f4', copy=False)
+    if raw.shape != (2, 128, 128) or not np.isfinite(raw).all():
+        raise ValueError(f'归因数据无效: {index}')
+    frame = dict(index=index, token=info['token'], gridToEgo=[1., 0., 0., 1., 0., 0.],
+                 raw=base64.b64encode(raw.tobytes()).decode('ascii'))
+    return path, proposals, sel_idx, q_probs, frame
+
+
 def save_attribution(job, scene, frames, cfg, identity):
-    mmp = cfg.model.type == 'BEVPlannerFBMMP'
-    extent = [*cfg.grid_config.x[:2], *cfg.grid_config.y[:2]]
-    # Fixed raw-amplitude colour limits from the corresponding reports.
-    vmax = 0.0022278159880079335 if mmp else 0.001
+    if isinstance(cfg, dict) and cfg.get('arch_version') == 'e2e_nuscenes_direct':
+        gc = cfg['grid_config']
+        extent = [*gc['x'][:2], *gc['y'][:2]]
+        vmax = E2E_ATTRIBUTION_VMAX
+    else:
+        mmp = cfg.model.type == 'BEVPlannerFBMMP'
+        extent = [*cfg.grid_config.x[:2], *cfg.grid_config.y[:2]]
+        # Fixed raw-amplitude colour limits from the corresponding reports.
+        vmax = 0.0022278159880079335 if mmp else 0.001
     data = dict(frames=frames, shape=[2,128,128], extent=extent, vmax=vmax,
                 method='mean of six waypoint-wise channel L2 norms of BEV * gradient',
                 checkpoint=identity['checkpoint_sha256'], model=Path(identity['config']).name, scene=scene)

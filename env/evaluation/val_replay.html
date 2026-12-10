@@ -21,10 +21,12 @@ async function api(path,body){
 }
 function weights(){
  const all=models[$('config').value], previous=$('weight').value;
- const step=w=>Number(w.match(/^iter_(\d+)/)[1]),last=step(all[0]);
+ const step=w=>{const m=w.match(/^(?:iter|epoch)_(\d+)/);return m?Number(m[1]):0}, last=step(all[0]);
  const visible=$('allWeights').checked?all:all.filter(w=>step(w)===last);
  $('weight').replaceChildren(...visible.map(w=>{
-  const kind=w.endsWith('_ema.pth')?'EMA':'raw', label=(step(w)===last?'最终 ':'')+kind+' · '+w;
+  const isEma=w.endsWith('_ema.pth')||w.endsWith('#ema');
+  const kind=isEma?'EMA':'raw', clean=w.replace(/#(ema|raw)$/,'');
+  const label=(step(w)===last?'最终 ':'')+kind+' · '+clean;
   return new Option(label,w)
  }));
  if(visible.includes(previous))$('weight').value=previous;

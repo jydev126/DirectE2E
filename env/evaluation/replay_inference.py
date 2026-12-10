@@ -1,6 +1,7 @@
 """Fresh normal-input planning inference, publishing each complete val scene."""
 import argparse
 from functools import partial
+import json
 import os
 from pathlib import Path
 
@@ -12,8 +13,85 @@ from mmdet3d.datasets import build_dataset
 from mmdet3d.models import build_model
 
 from env.evaluation.bev_attribution import planning_dataset
-from env.evaluation.replay_attribution import predict_frame, save_attribution
+from env.evaluation.replay_attribution import (
+    is_e2e_config,
+    predict_frame,
+    predict_frame_e2e,
+    save_attribution,
+)
 from env.runtime import ROOT, atomic_json, load_config, digest
+
+
+def _run_e2e(args):
+    from env.e2e.nuscenes_data import NuScenesE2EDataset
+    from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
+
+    cfg = json.loads(args.config.read_text())
+    ds = NuScenesE2EDataset(
+        ROOT / 'data/nuscenes',
+        args.e2e_cache,
+        split='val',
+        history_frames=cfg['history_frames'],
+        cameras=cfg['cameras'],
+    )
+    assert len(ds) == 6019
+    starts = np.asarray(ds.infos.starts, dtype=bool)
+    scene_ids = np.cumsum(starts) - 1
+    groups = np.unique(scene_ids)
+    assert len(groups) == 150
+    shard = groups[args.rank::args.shards]
+    indices = np.flatnonzero(np.isin(scene_ids, shard[:1] if args.one_scene else shard)).tolist()
+
+    anchors = torch.from_numpy(np.load(args.e2e_cache / 'anchors_64_disp.npy'))
+    model = NuScenesE2EPlanner(args.config, anchors)
+    ckpt = torch.load(args.checkpoint, map_location='cpu', weights_only=True)
+    key = 'ema' if args.weight_key in ('state_dict', 'ema') else args.weight_key
+    model.load_state_dict(ckpt[key], strict=True)
+    del ckpt
+    model.requires_grad_(False).cuda().eval()
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    identity = dict(
+        config=str(args.config),
+        checkpoint=str(args.checkpoint),
+        checkpoint_sha256=digest(args.checkpoint),
+        weight_key=key,
+        resolved_config=json.dumps(cfg, sort_keys=True),
+    )
+    atomic_json(args.out / f'identity-{args.rank}.json', identity)
+
+    loader = DataLoader(Subset(ds, indices), batch_size=1, num_workers=2, prefetch_factor=1)
+    batch_rows, heat_frames = [], []
+    for index, (x, _) in zip(indices, loader, strict=True):
+        x = {k: v.cuda(non_blocking=True) for k, v in x.items()}
+        info = ds.infos[index]
+        previous = batch_rows[-1]['token'] if batch_rows else ''
+        if info['prev'] != previous:
+            raise ValueError(f'场景顺序错误: {index}')
+        selected, proposals, sel_idx, q_probs, heat = predict_frame_e2e(model, x, info, index)
+        heat_frames.append(heat)
+        batch_rows.append(
+            dict(
+                index=index,
+                token=info['token'],
+                scene_token=info['scene_token'],
+                scene=info['scene_name'],
+                location=info['map_location'],
+                gt=np.cumsum(info['gt_ego_fut_trajs'], axis=0)[:6].tolist(),
+                valid_mask=np.asarray(info['gt_ego_fut_masks'][:6], bool).tolist(),
+                proposals=proposals,
+                selected_index=sel_idx,
+                quality_probs=q_probs,
+                conditions=dict(normal=selected),
+            )
+        )
+        if not info['next']:
+            scene = info['scene_name']
+            save_attribution(args.out, scene, heat_frames, cfg, identity)
+            atomic_json(args.out / 'predictions' / (scene + '.json'), batch_rows)
+            batch_rows, heat_frames = [], []
+    if batch_rows or heat_frames:
+        raise ValueError('分片未覆盖完整场景')
 
 
 def main():
@@ -22,6 +100,8 @@ def main():
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--rank', type=int, default=0)
     parser.add_argument('--shards', type=int, default=1)
+    parser.add_argument('--weight-key', default='state_dict')
+    parser.add_argument('--e2e-cache', type=Path, default=Path('work_dirs/e2e/nuscenes_cache'))
     parser.add_argument('--one-scene', action='store_true', help='First full scene of this shard for parity checks')
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -30,6 +110,8 @@ def main():
     np.random.seed(0)
     torch.cuda.set_device(0)
     torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
+    if is_e2e_config(args.config):
+        return _run_e2e(args)
     cfg = load_config(args.config)
     mmp = cfg.model.type == 'BEVPlannerFBMMP'
     if mmp:
