@@ -18,6 +18,7 @@
   "global_batch_size": 32,
   "per_device_batch_size": 8,
   "detach_history": true,
+  "filter_incomplete_train": true,
   "workers": 6,
   "prefetch_factor": 2,
   "tf32_matmul": true,
@@ -75,7 +76,7 @@
       },
       "depth_channels": 118,
       "with_cp": false,
-      "loss_depth_weight": 0,
+      "loss_depth_weight": 0.5,
       "aspp_mid_channels": 96,
       "use_dcn": false
     },

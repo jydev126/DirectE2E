@@ -50,12 +50,23 @@ def _resize_crop_image(bgr_img, intrinsic):
 class NuScenesE2EDataset(Dataset):
     """Memory-safe nuScenes dataset (mmap records + mmap offline supervision cache)."""
 
-    def __init__(self, data_root, cache_dir, split='train', history_frames=4, cameras=CAMERAS):
+    def __init__(
+        self,
+        data_root,
+        cache_dir,
+        split='train',
+        history_frames=4,
+        cameras=CAMERAS,
+        filter_incomplete_future=False,
+        load_depth=False,
+    ):
         self.data_root = Path(data_root)
         self.cache_dir = Path(cache_dir) / split
         self.split = split
         self.history_frames = int(history_frames)
         self.cameras = tuple(cameras)
+        self.filter_incomplete_future = bool(filter_incomplete_future)
+        self.load_depth = bool(load_depth)
 
         self.infos = IndexedSerializedInfos(str(self.data_root / f'bev-next-nuscenes_infos_{split}.pkl'))
         self.tokens = json.loads((self.cache_dir / 'tokens.json').read_text())
@@ -85,6 +96,13 @@ class NuScenesE2EDataset(Dataset):
             self.history_indices.append(hist)
             self.future_indices.append(fut)
 
+        if self.filter_incomplete_future:
+            self.active_indices = [
+                idx for idx in range(self.length) if self.future_indices[idx][-1] >= 0
+            ]
+        else:
+            self.active_indices = list(range(self.length))
+
         self.arrays = {
             name: np.load(self.cache_dir / f'{name}.npy', mmap_mode='r')
             for name in (
@@ -101,9 +119,9 @@ class NuScenesE2EDataset(Dataset):
         }
 
     def __len__(self):
-        return self.length
+        return len(self.active_indices)
 
-    def _resolve_cam_path(self, raw_path):
+    def _resolve_sensor_path(self, raw_path, kind='Camera image'):
         p = Path(raw_path)
         if p.is_file():
             return p
@@ -113,10 +131,50 @@ class NuScenesE2EDataset(Dataset):
             cand = self.data_root / s[s.index(marker) :]
             if cand.is_file():
                 return cand
-        raise FileNotFoundError(f'Camera image not found: {raw_path}')
+        raise FileNotFoundError(f'{kind} not found: {raw_path}')
 
-    def __getitem__(self, idx):
+    def _resolve_cam_path(self, raw_path):
+        return self._resolve_sensor_path(raw_path, kind='Camera image')
+
+    def _project_lidar_depth_blocks(self, curr, intrinsics_curr, cam2ego_curr):
+        """Project current-frame LiDAR to 6 cameras and min-pool to (6, 16, 44) blocks (16x downsample)."""
+        lidar_path = self._resolve_sensor_path(curr['lidar_path'], kind='LiDAR file')
+        pts = np.fromfile(str(lidar_path), dtype=np.float32).reshape(-1, 5)[:, :3]
+        l2e_r = Quaternion(curr['lidar2ego_rotation']).rotation_matrix
+        l2e_t = np.asarray(curr['lidar2ego_translation'], dtype=np.float64)
+        pts_ego = pts.astype(np.float64) @ l2e_r.T + l2e_t
+
+        h_blk, w_blk = HEIGHT // 16, WIDTH // 16
+        gt_depth = np.zeros((len(self.cameras), h_blk, w_blk), dtype=np.float32)
+        intr = intrinsics_curr.astype(np.float64)
+        c2e = cam2ego_curr.astype(np.float64)
+        for c in range(len(self.cameras)):
+            e2c = np.linalg.inv(c2e[c])
+            pts_cam = pts_ego @ e2c[:3, :3].T + e2c[:3, 3]
+            z = pts_cam[:, 2]
+            m = (z >= 1.0) & (z < 60.0)
+            if not m.any():
+                continue
+            uv = pts_cam[m] @ intr[c].T
+            u = uv[:, 0] / uv[:, 2]
+            v = uv[:, 1] / uv[:, 2]
+            zc = z[m]
+            in_img = (u >= 0.0) & (u < float(WIDTH)) & (v >= 0.0) & (v < float(HEIGHT))
+            if not in_img.any():
+                continue
+            bx = (u[in_img] // 16.0).astype(np.int32)
+            by = (v[in_img] // 16.0).astype(np.int32)
+            zb = zc[in_img]
+            grid = np.full((h_blk, w_blk), np.inf, dtype=np.float64)
+            np.minimum.at(grid, (by, bx), zb)
+            valid = np.isfinite(grid)
+            if valid.any():
+                gt_depth[c, valid] = grid[valid].astype(np.float32)
+        return gt_depth
+
+    def __getitem__(self, item_idx):
         cv2.setNumThreads(1)
+        idx = self.active_indices[item_idx]
         hist_ids = self.history_indices[idx]
         curr = self.infos[idx]
         curr_e2g = _pose_matrix(curr['ego2global_translation'], curr['ego2global_rotation'])
@@ -177,4 +235,8 @@ class NuScenesE2EDataset(Dataset):
             fut_valid=torch.from_numpy(fut_valid),
             **{k: torch.from_numpy(np.array(v[idx])) for k, v in self.arrays.items()},
         )
+        if self.load_depth:
+            labels['gt_depth'] = torch.from_numpy(
+                self._project_lidar_depth_blocks(curr, intrinsics[-1], cam2ego[-1])
+            )
         return features, labels

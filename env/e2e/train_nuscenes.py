@@ -201,8 +201,26 @@ def main():
     if world > 1:
         dist.barrier()
 
-    train_ds = NuScenesE2EDataset(args.data_root, args.cache, split='train', history_frames=cfg['history_frames'], cameras=cfg['cameras'])
-    val_ds = NuScenesE2EDataset(args.data_root, args.cache, split='val', history_frames=cfg['history_frames'], cameras=cfg['cameras'])
+    use_depth = float(cfg['model']['depth_net'].get('loss_depth_weight', 0.0)) > 0.0
+    filter_incomplete_train = bool(cfg.get('filter_incomplete_train', False))
+    train_ds = NuScenesE2EDataset(
+        args.data_root,
+        args.cache,
+        split='train',
+        history_frames=cfg['history_frames'],
+        cameras=cfg['cameras'],
+        filter_incomplete_future=filter_incomplete_train,
+        load_depth=use_depth,
+    )
+    val_ds = NuScenesE2EDataset(
+        args.data_root,
+        args.cache,
+        split='val',
+        history_frames=cfg['history_frames'],
+        cameras=cfg['cameras'],
+        filter_incomplete_future=False,
+        load_depth=False,
+    )
     per_dev = int(cfg['per_device_batch_size'])
     global_bs = int(cfg['global_batch_size'])
     accum = max(1, global_bs // (per_dev * world))
@@ -262,13 +280,15 @@ def main():
             accum=accum,
             train_samples=len(train_ds),
             val_samples=len(val_ds),
+            filter_incomplete_train=filter_incomplete_train,
+            loss_depth_weight=float(cfg['model']['depth_net'].get('loss_depth_weight', 0.0)),
             updates_per_epoch=updates_per_epoch,
             total_updates=total_updates,
             initialization=init_info,
             device_proof=device_proof,
         )
 
-    loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore')
+    loss_keys = ('total', 'im_reg', 'im_cls', 'distill', 'coll', 'road', 'ddc', 'subscore', 'depth')
     eff_ema_decay = _effective_ema_decay(cfg['ema_decay'], ema_updates)
     stop_now = False
     for epoch in range(start_epoch, epochs):
@@ -293,6 +313,12 @@ def main():
             with ctx:
                 out = net(x, return_details=True)
                 parts = planning_losses(out, y, x['ego_status'])
+                if use_depth:
+                    d_loss = model.compute_depth_loss(y['gt_depth'], out['depth'])
+                    parts['depth'] = d_loss
+                    parts['total'] = parts['total'] + d_loss
+                else:
+                    parts['depth'] = parts['total'].new_zeros(())
                 loss = parts['total'] / float(accum if not is_last_batch else (micro + 1))
 
                 finite = torch.tensor(1 if torch.isfinite(loss) else 0, device=device, dtype=torch.int32)
@@ -359,7 +385,7 @@ def main():
                     print(
                         f'[ep {epoch+1:02d} step {step:05d}] loss={avg_l[0]:.3f} reg={avg_l[1]:.3f} '
                         f'cls={avg_l[2]:.3f} coll={avg_l[4]:.3f} road={avg_l[5]:.3f} ddc={avg_l[6]:.3f} '
-                        f'sub={avg_l[7]:.3f} prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
+                        f'sub={avg_l[7]:.3f} dep={avg_l[8]:.3f} prog={prog_ratio:.3f} gnorm={grad_norm:.1f} dt={dt:.2f}s',
                         flush=True,
                     )
 
