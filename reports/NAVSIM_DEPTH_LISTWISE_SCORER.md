@@ -2,7 +2,7 @@
 
 ## 问题、授权与控制变量
 
-研究问题是：冻结`configs/e2e/navsim_depth.json`与epoch8 EMA的视觉/时序/64候选，仅用官方闭环标签和候选交互训练Scorer，能回收多少原有约10.3分的Oracle选轨断层。Stage 1全量已完成，现停在阶段交付门控；Stage 2实现/100步门禁和Stage 3训练/终评均未授权。Stage 0已完成，既有快照`cebff14`，审计记忆`15e3603`。
+研究问题是：冻结`configs/e2e/navsim_depth.json`与epoch8 EMA的视觉/时序/64候选，仅用官方闭环标签和候选交互训练Scorer，能回收多少原有约10.3分的Oracle选轨断层。Stage 1全量已完成并通过验收；Stage 2已授权实施。用户追加Stage 2→3自动放行：全部单测、4卡global32的100步稳定性、第50–100步rank/sub梯度比[0.1,10]与三loss正常下降/收敛同时通过才启动8epoch、完整val EMA选优及单次navtest终评；任一失败暂停。Stage 0既有快照`cebff14`，审计记忆`15e3603`。
 
 固定checkpoint SHA256 `1bd1c6420dda9a36cf94c813dfe6f05b4c8fd76569ff06272164ebc87186938c`，加载`ema`，epoch8/step21280，完整`eval()`、参数禁止梯度、forward为`no_grad()`；输入仍为4帧8相机、256×704，沿原预处理。seed0，FP32、matmul/cudnn TF32开启，确定性算法开启、cudnn benchmark关闭，默认导出batch2，无增广。物理设备仅4–7，经现有预加载节点保护启动并保存实际设备节点；原厂Torch/SDK不变。实现快照`9e60aae`、确定性/身份校验修正`67df2c3`、用户新规则复核`a8933ae`。
 
@@ -53,11 +53,11 @@ yaw尾点token=`b755e6de023a50d0`、候选38、第8步（4.0s，间隔0.5s）；
 
 64帧smoke的Oracle为0.983013243、原生top-1为0.883331530，仅为门控子集，不是train/val全量成绩。新放行证据`smoke_release_gate.json` SHA256=`80bba0152ba2a2e2cf64b04f5ad5f19a4e904f412bca18e917164cde4a53f311`；原失败`smoke_tf32_deterministic_gate.json`及普通TF32/纯FP32对照均保留为数值归因。
 
-16-token官方metric probe全部成功，52.7015s/8workers，7,975,528字节；新16条与旧1069条metric SHA均核查通过。全量Stage 1于2026-12-11 17:42 CST自动放行启动，驱动PID1670782：32-worker官方metric cache与4rank、batch2冻结导出并行，之后24-worker官方all64评分和覆盖审计。来源/命令见`full_run.json`、`run_stage1_full.sh`；日志在新工作根`logs/`。Stage 2未启动。
+16-token官方metric probe全部成功，52.7015s/8workers，7,975,528字节；新16条与旧1069条metric SHA均核查通过。全量Stage 1于2026-12-11 17:42 CST自动放行启动，驱动PID1670782：32-worker官方metric cache与4rank、batch2冻结导出并行，之后24-worker官方all64评分和覆盖审计。来源/命令见`full_run.json`、`run_stage1_full.sh`；日志在新工作根`logs/`。
 
 ## Stage 1 全量结果
 
-已核验服务器退出码0与完成标记。2026-12-11 17:42:18开始，21:43:08结束（CST），总墙钟约**4小时00分50秒**。Stage 2未启动。
+已核验服务器退出码0与完成标记。2026-12-11 17:42:18开始，21:43:08结束（CST），总墙钟约**4小时00分50秒**。
 
 | split | 有效帧/目标帧 | logs | 64-Oracle PDMS | 原生top-1 PDMS | 选轨差距（百分点） |
 |---|---:|---:|---:|---:|---:|
@@ -104,7 +104,7 @@ yaw尾点token=`b755e6de023a50d0`、候选38、第8步（4.0s，间隔0.5s）；
 ADE分布仅作缓存审计：默认sigma=0.5m保持锁定，未据val统计自动调参，也不据此宣称该核宽最优。
 
 证据：[train审计](../eval_results/e2e/navsim_depth_listwise_scorer/train_audit.json)、[val审计](../eval_results/e2e/navsim_depth_listwise_scorer/val_audit.json)。全量两split使用同一identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`。
-全量缓存阶段已完成；停在Stage 1门控，等待用户明确批准后方可进入Stage 2。
+全量缓存阶段已完成并获用户验收；Stage 2按最新授权开始实施。
 
 ## 全量资源与交付资产
 
@@ -124,8 +124,47 @@ metric载荷总计33.7508GiB，其中新102219条为33.5171GiB、只读旧1069�
 
 [最终交付清单](../eval_results/e2e/navsim_depth_listwise_scorer/stage1_delivery.json)绑定全部审计、manifest、运行记录、分片和标准索引来源；[官方索引登记](../work_dirs/navsim/metric_cache_navtrain/registration.json)记录Loader验证。候选/标签/metric大文件保留服务器；本地已取回完整train/val审计、输入manifest、门控、身份与登记记录。
 
-## 锁定的Stage 2提案（未实施）
+## Stage 2实现与门控（已通过）
 
 冻结底座，独立约3.666M参数Scorer；8步车身9点局部BEV采样、16×16全局cross-attn、两层候选self-attn，安全子头command-agnostic，仅模仿头允许command及0.4 dropout。5子头统一`[NC,DAC,EP,TTC,Comfort]`；DDC计分权重0、不加残差logit。训练与推理共享同一S（官方NC×DAC×(5EP+5TTC+2C)/12的对数结构，加0.01 log_softmax(z_im)）。
 
-L_sub使用无平滑BCEWithLogits（保留连续EP/NC中间值）；L_rank固定`KL(softmax(PDMS_gt/0.1) || softmax(S/0.1))`；L_im使用`softmax(-ADE²/(2*(0.5m)²))`软目标。sigma可在Stage 1完整ADE审计后复核；此次不训练或选参。秒级仅指已有选轨索引后的查表聚合，不包括完整视觉前向。base来自另一生成器，只可同token/log配对，不能声称与depth严格同候选集。
+L_sub使用无平滑BCEWithLogits（保留连续EP/NC中间值）；L_rank固定`KL(softmax(PDMS_gt/0.1) || softmax(S/0.1))`；L_im使用`softmax(-ADE²/(2*(0.5m)²))`软目标。三项权重保持1:1:1。秒级仅指已有选轨索引后的查表聚合，不包括完整视觉前向。base来自另一生成器，只可同token/log配对，不能声称与depth严格同候选集。
+
+实际实例化参数量3,665,958，逐模块与设计一致。11项CPU单测通过（含原3项缓存测试）；真实固定8-token冻结/对齐和4卡100-iter均通过。第一次真实入口在载入阶段发现新读取器漏用原评分分片的raw_sha256绑定，已修复并新增回归测试；原Stage 1资产未改动。
+
+训练只计算冻结BEV并使用canonical候选与官方标签；梯度诊断用同步权重的独立Scorer副本，避免autograd.grad干扰DDP reducer。三项梯度先跨rank取全局batch均值向量，再求范数，不能用各rank范数平均代替。100步记录每步三loss、三梯度范数、总范数和诊断额外耗时；耗时报告剥离诊断前后两种口径。
+
+### 冻结、数值与100步实测
+
+固定8个smoke token，真实Scorer三loss反向和AdamW更新前后，冻结底座754项state（含267个BN buffer）最大绝对差0，所有冻结参数grad=None、模块eval；候选xy/yaw bit-exact，最大差0。新Scorer全部94个参数张量梯度有限且范数非零，优化器仅含Scorer参数。在线batch8相对Stage 1 batch2 canonical的xy max/p99=0.001436234/0.000583649m，yaw mean/p99/max=0.0000309853/0.000214720/0.000510275rad，全部通过本阶段门槛。
+
+物理4–7、global32（4×8）、确定性TF32、无AMP，100步正常结束。四rank冻结state SHA更新前后一致（501979ef…），无OOM、NaN/Inf及设备越界。峰值allocated=3.2101GiB/卡，reserved=4.7754GiB/卡。warmup保持500步，门控结束lr=2e-5，不为门控缩短warmup。
+
+| loss | 首20步均值 | 末20步均值 | 第50–100步梯度范数均值 |
+|---|---:|---:|---:|
+| L_sub | 0.659275 | 0.384542 | 0.952180 |
+| L_rank | 0.442289 | 0.288321 | 1.603015 |
+| L_im | 4.158835 | 4.091228 | 0.750351 |
+
+三项均下降，无需依赖“收敛容忍”判据放行；第50–100步总梯度范数（clip前）均值1.963701。rank/sub范数均值比=**1.683521**，逐步比值均值=1.709261、范围[1.048791,3.192746]；权重继续1:1:1，未调参。
+
+首10步不计稳态：跨rank最大step耗时mean/P50/P95=1.327664/1.378883/2.000983s；扣除逐loss梯度诊断的对应均值=1.275395s，即25.0903帧/s。train每epoch 2659次update、暂估3391.28s（56.52min），保留诊断则3530.26s。训练按seed0每epoch重排，drop最后不完整global batch（每epoch使用85088/85109帧）；val不填充、不漏尾、不重复。
+
+完整val双基线与计时均完成，18,179帧/214 logs，无重复/遗漏。100步EMA的val PDMS=0.642766491仅为warmup诊断（尚未完成500步warmup），不作为8epoch性能结论。门控图如下，原始逐步记录与门控JSON均在stage2_gate目录。
+
+![Stage 2 loss与梯度诊断](../figure/e2e/navsim_depth_listwise_scorer/stage2_gate.png)
+
+### 完整val双基线及自动放行
+
+| 选轨 | PDMS | NC | DAC | EP | TTC | Comfort |
+|---|---:|---:|---:|---:|---:|---:|
+| native 原公式 | 0.869410195 | 0.986935475 | 0.955938170 | 0.794728268 | 0.954948017 | 0.999834974 |
+| native DDC=0, IMI=.03 | 0.870544202 | 0.987513065 | 0.956323230 | 0.794680886 | 0.957643435 | 0.999889983 |
+
+原公式基线严格使用Stage 1 canonical selected；第二基线补算冻结旧头logits（确定性TF32、batch8），保留旧公式epsilon=1e-6和corridor=.2，再对原canonical轨迹查表。其闭环分数对应实际所选原张量。补算原公式有34帧索引变化，PDMS均值0.869489766，对canonical原生均值差+0.000079571；保留作数值诊断，不替换参照线。完整logits/索引在val_baselines.npz。
+
+实测整轮val（含额外原生头）墙钟607.58s，纯查表每rank累计仅0.086–0.099s；扣除补算旧头的串行段后，Scorer正常val估计592.03s（9.87min，含加载/前向/查表，预取重叠可能影响外推）。8epoch训练+逐epoch验证估计31,866.43s（8.85h），另计启动、checkpoint I/O和最终navtest，运行预算约9–10h。
+
+最终release.json所有15项检查通过，SHA256=9442e7a8ed02fde20cc8eecb46c5f14c499a2c579db031f7f66f0d0293a208f5。按用户自动授权，2026-12-12 00:22:27 CST启动Stage 3，driver PID1869587。正式训练从seed0新Scorer重新开始8epoch，不接着100步门控权重训练。
+
+Stage 3工作目录：work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/；TB为其tb/子目录。每epoch以完整val EMA PDMS选优（精确并列取较早epoch），raw仅保存诊断。训练完成后自动锁定best EMA，执行一次全量12,146帧navtest、官方top-1独立复算（误差<1e-6）并生成配对log bootstrap与完整对比报告；当前尚未产生正式训练/终评结论。

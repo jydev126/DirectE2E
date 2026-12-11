@@ -1,10 +1,18 @@
 # DirectE2E 当前状态
 
-最后更新：2026-12-11。两项工程的既有测试使用项目服务器及原厂 PPU。
+最后更新：2026-12-12。两项工程的既有测试使用项目服务器及原厂 PPU。
 
 ## NAVSIM depth Listwise Scorer 当前门控
 
-Stage 1全量已完成、退出码0；train/val均100%覆盖并通过输入/输出SHA审计。Stage 2未启动，等待用户批准。
+Stage 1全量已完成并获用户验收；Stage 2全部通过，已按用户追加授权自动启动Stage 3。
+CPU 11项单测、真实8-token冻结/缓存对齐及4卡100-iter已通过；参数3,665,958。
+50–100步sub/rank/im梯度范数均值0.952180/1.603015/0.750351，rank/sub=1.683521；三loss均下降。
+底座754项state含267个BN buffer最大差0、grad None，候选同进程bit-exact；canonical对齐xy max/p99=1.436/0.584mm、yaw max=.000510rad。
+全量val双基线PDMS：原生0.869410195、DDC=0/IMI=.03为0.870544202，18179帧无重复/遗漏。
+扣除逐loss梯度诊断后吞吐25.09帧/s，train单epoch暂估56.52min，完整val约9.87min，8epoch train+val约8.85h（另计启动/I/O/终评）。
+Stage 3 driver PID1869587，2026-12-12 00:22:27 CST启动；目录`work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/`，TB为`tb/`。
+从seed0重新训练8epoch；每epoch完整val EMA选优，之后自动单次navtest12146、官方top-1复算与报告。实时状态`pipeline_status.json`；目前无正式训练/终评结论。
+用户追加自动放行：全部单测和物理4–7、global32的100步稳定门控通过，50–100步rank/sub梯度范数比在[0.1,10]且三loss正常下降/收敛，直接8epoch训练、完整val EMA选优和单次navtest终评；否则立即暂停。
 实现快照`a8933ae`，manifest identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`；最终统计见`reports/NAVSIM_DEPTH_LISTWISE_SCORER.md`。
 smoke采用用户明确批准的近tie/孤立yaw尾点规则；参数、BN、候选同进程零漂移，完整门控见`smoke_release_gate.json`。
 新metric cache位于模型无关`work_dirs/navsim/metric_cache_navtrain/`，102219条新缓存+1069条旧只读引用；完整val候选与评分统一重生成。
@@ -12,7 +20,7 @@ smoke采用用户明确批准的近tie/孤立yaw尾点规则；参数、BN、候
 全量墙钟4h00m50s；33.7508GiB metric载荷，raw/all64各0.6750/0.8723GiB；810份分片SHA与全部清单内metric身份核验通过。
 train: 85109帧/978logs，64-Oracle PDMS=0.991108695，native top-1=0.914634329。
 val: 18179帧/214logs，64-Oracle PDMS=0.977780887，native top-1=0.869410195。
-Stage 2仍锁定tau_gt=tau_s=0.1、子头顺序[NC,DAC,EP,TTC,Comfort]、sigma=0.5m；未训练或自动修改这些设置。
+Stage 2锁定tau_gt=tau_s=0.1、子头顺序[NC,DAC,EP,TTC,Comfort]、sigma=0.5m、loss权重1:1:1；不自动调整。
 
 ## BEV-Planner
 

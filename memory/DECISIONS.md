@@ -1,6 +1,11 @@
 # 当前有效决策
 
-- 2026-12-11 NAVSIM depth Listwise Scorer：用户明确按Stage 0→1→2→3逐阶段批准，Stage 1已获授权并完成（smoke通过后全量，完成后停门），Stage 2未授权。
+- 2026-12-12 NAVSIM depth Listwise Scorer：Stage 1全部验收通过，用户批准Stage 2实现/全单测/4卡100-iter。
+  最新补充授权取代Stage 2停等：单测全过、物理4–7 global32(4×8)100步无OOM/非有限/护栏异常，
+  第50–100步rank/sub梯度范数均值比在[0.1,10]且三loss正常下降/收敛，自动启动Stage 3全量8epoch。
+  按完整val18179的EMA PDMS选最优；冻结后单次全量navtest12146与官方top-1交叉复算，最终统一报告。
+  任一门控不满足立即暂停，不改loss权重1:1:1、不自动搜索。训练启动须汇报TB路径及耗时估计。
+  Stage 2补完整val双基线：native原公式和DDC=0/IMI=.03（保留旧corridor .2）；前者取canonical缓存selected，后者补冻结logits后选canonical轨迹查表。
   新metric cache固定`work_dirs/navsim/metric_cache_navtrain/`，旧1069条只读索引引用；val18179帧统一重新导出/评分，旧NPZ仅交叉基准。
   Stage 2锁定tau_gt=tau_s=0.1、列顺序[NC,DAC,EP,TTC,Comfort]、ADE高斯sigma=0.5m（可据Stage 1全量ADE复核）。
   冻结完整`navsim_depth` EMA底座与64候选，新产物独立；train仅85109、选参仅完整val18179、navtest仅终评。
@@ -10,7 +15,7 @@
   用户在实测归因后明确修订自动放行：确认无预处理/配置/权重差异、冻结零漂移，固定旧selected索引top-1与64-Oracle
   PDMS均值差绝对值均<1e-4；原生top-1翻转仅限分数差<1e-4的近tie。yaw采用p99<0.002rad、max<0.01rad，且最大值为孤立尾点、无系统偏移。
   全部满足直接启动Stage 1全量，不再等待确认；任一不满足暂停。原生top-1均值差和旧yaw<0.005结果继续记录为归因，不冒充旧门槛已通过。
-  本次近tie/尾点放行针对Stage 1历史重放；不据此自动放宽Stage 2与Stage 1缓存的对齐门槛或授权Stage 2训练。
+  本次近tie/尾点放行仅针对Stage 1历史重放，不据此自动放宽Stage 2与Stage 1 canonical缓存对齐门槛。
   旧val_manifest仅1069帧，须在新目录生成全量清单并验证旧清单严格子集，不覆盖旧文件。
   “秒级查表”只指给定选轨索引后的指标聚合，不包括全量视觉前向。base与depth只能同token/log配对，
   base来自不同候选生成器，不能宣称base对照为同候选集。

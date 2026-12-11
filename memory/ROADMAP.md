@@ -79,8 +79,8 @@ TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完
 2026-12-11 用户选定后续方向为完全冻结`navsim_depth` epoch8 EMA视觉/时序/64候选，单训官方闭环监督的
 Listwise Scorer：5项计分子头、DDC权重0、ADE软模仿、全局BEV cross-attn及2层候选self-attn。
 Stage 0已通过；Stage 1按用户批准的两层数值门控完成smoke和全量官方缓存/候选/评分，完整val已统一重生成18179帧，旧1069帧仅作只读基准。
-设计位于`temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`，有效数值门槛见DECISIONS。后续仍须逐阶段批准Stage 2单测/100-iter、Stage 3正式训练与一次navtest终评。
-Stage 1全量缓存与审计已完成（train85109、val18179，100%覆盖），完整val的Oracle–原生选轨差距为10.8371个百分点；当前停在Stage 1交付门控，Stage 2 Scorer及训练未开始。
+设计位于`temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`，有效数值门槛见DECISIONS。Stage 2已获批准并开始实施；用户追加Stage 2→3自动放行，单测/100步稳定性/梯度比与loss趋势全部通过才运行8epoch及一次navtest终评。
+Stage 1全量缓存与审计已完成（train85109、val18179，100%覆盖），完整val的Oracle–原生选轨差距为10.8371个百分点；Stage 2全部门控通过（rank/sub=1.683521）。Stage 3已于2026-12-12 00:22:27 CST自动启动8epoch训练及后续单次终评流水线，尚无正式新Scorer性能结论。
 不放开底座梯度、不做BN重校准。脏地图清洗等其他方向仍未授权。
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。
