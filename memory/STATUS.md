@@ -4,29 +4,15 @@
 
 ## NAVSIM depth Listwise Scorer 当前门控
 
-用户已通过Stage 0并批准Stage 1：先64-token smoke，数值门控通过后全量缓存；完成后停门，Stage 2未授权。
-既有快照`cebff14`、Stage 0记忆`15e3603`。Stage 1实现`9e60aae`、确定性修正`67df2c3`、新放行规则`a8933ae`；服务器3项CPU缓存测试通过。
-确定性TF32固定8token冻结state_dict及候选xy/heading均bit-exact零漂移；旧新预处理和前向入口在同精度下也bit-exact。
-64token历史重放max/p99 xy=3.9787/0.6021mm；yaw mean/p99/max=0.0000340/0.0002502/0.0073898rad，32768个位姿仅1个>=0.005。
-同张量官方子分误差0；固定旧索引top-1均值差−8.2422e-7、Oracle差−6.9104e-7。单帧近tie翻转使原生top-1差+0.00028463。
-用户已授权以固定旧索引、近tie归因、yaw p99<0.002/max<0.01且孤立尾点的规则自动放行；`smoke_release_gate.json`全部通过。
-全量Stage 1已于2026-12-11 17:42 CST启动，驱动PID1670782：32-worker官方metric cache与4卡batch2导出并行，之后24-worker all64评分与全量审计。
-启动时仅新建16条train metric cache（52.70s/8workers）；旧1069条SHA逐项未改。全量结果尚未完成，不能报告全量Oracle或分布。17:51 CST早期检查：新metric8611条、候选6144帧，驱动存活；当前外推整个Stage 1约5–7h，非完成承诺。
-当前manifest为`work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/`，identity=`ceeb11fe…5bb8dfa`；运行证据`full_run.json`、`logs/`，实验报告`reports/NAVSIM_DEPTH_LISTWISE_SCORER.md`。
-四项修正已锁定：模型无关metric cache路径、完整val统一重导出/评分、Stage 2 tau_s=0.1、统一EP/TTC列序及sigma=0.5m。
-本地`temp/watch_listwise_stage1.py`仅观察现有驱动，退出0后核验/取回全量审计并原位更新报告和STATUS；不重启计算、不进入Stage 2。
-审计说明与完整设计在本地 `temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`（临时说明，不入Git）；
-原始证据在 `eval_results/e2e/navsim_depth_listwise_scorer/stage0_inventory.json`、`stage0_split_audit.json`。
-实查 `epoch_8.pth` SHA仍为`1bd1c642…7186938c`，EMA键为`ema`、754条目、epoch8/step21280；
-10个核心源码/配置两端SHA相同。SQLite全量85109train/978logs、18179val/214logs与官方split一致，
-train/val及navtest间token/log隔离成立。旧`work_dirs/e2e/navsim_depth_scorer/val_manifest.json`
-实际只有1069帧，其索引/token/log与全val一致，不能作18179帧完整清单。
-Stage 0时官方metric cache实查train 0/85109、val 1069/18179，原缺失102219帧；当前新建进度以全量日志为准。navtest的12146条depth
-all64候选/子分完整；旧1069条val候选/子分身份链一致，仅作只读交叉基准，完整val统一重导出/评分。v2a全量训练缓存为开环代理，
-不能替代官方cache。新提案3,665,958参数、局部9点采样、16×16全局cross-attn与2层候选self-attn，
-参数量是设计公式计算，未实例化。64token单rank导出27.23s，四卡理想外推3.05h；16token各不同log的冷启动metric探针不能可靠推断全量耗时，须用整log实测校正。
-新metric探针字节线性外推约47.45GiB，另需候选/标签空间。两层数值门槛采用用户最新自动放行修正；旧门控失败保留为归因证据，不作为新门控通过的替代。
-后续只在独立`navsim_depth_listwise_scorer`路径工作，完成各阶段后停门；不将设计写成完成事实。
+Stage 1全量已完成、退出码0；train/val均100%覆盖并通过输入/输出SHA审计。Stage 2未启动，等待用户批准。
+实现快照`a8933ae`，manifest identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`；最终统计见`reports/NAVSIM_DEPTH_LISTWISE_SCORER.md`。
+smoke采用用户明确批准的近tie/孤立yaw尾点规则；参数、BN、候选同进程零漂移，完整门控见`smoke_release_gate.json`。
+新metric cache位于模型无关`work_dirs/navsim/metric_cache_navtrain/`，102219条新缓存+1069条旧只读引用；完整val候选与评分统一重生成。
+已补齐标准CSV与model-independent token_index，官方Loader精确读取103288条映射并完成新train/新val/旧val样本装载。最终交付入口`stage1_delivery.json`、`stage1_status.json`。
+全量墙钟4h00m50s；33.7508GiB metric载荷，raw/all64各0.6750/0.8723GiB；810份分片SHA与全部清单内metric身份核验通过。
+train: 85109帧/978logs，64-Oracle PDMS=0.991108695，native top-1=0.914634329。
+val: 18179帧/214logs，64-Oracle PDMS=0.977780887，native top-1=0.869410195。
+Stage 2仍锁定tau_gt=tau_s=0.1、子头顺序[NC,DAC,EP,TTC,Comfort]、sigma=0.5m；未训练或自动修改这些设置。
 
 ## BEV-Planner
 

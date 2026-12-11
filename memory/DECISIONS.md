@@ -1,6 +1,6 @@
 # 当前有效决策
 
-- 2026-12-11 NAVSIM depth Listwise Scorer：用户明确按Stage 0→1→2→3逐阶段批准，当前已批准Stage 1（smoke通过后全量，完成后停门），Stage 2未授权。
+- 2026-12-11 NAVSIM depth Listwise Scorer：用户明确按Stage 0→1→2→3逐阶段批准，Stage 1已获授权并完成（smoke通过后全量，完成后停门），Stage 2未授权。
   新metric cache固定`work_dirs/navsim/metric_cache_navtrain/`，旧1069条只读索引引用；val18179帧统一重新导出/评分，旧NPZ仅交叉基准。
   Stage 2锁定tau_gt=tau_s=0.1、列顺序[NC,DAC,EP,TTC,Comfort]、ADE高斯sigma=0.5m（可据Stage 1全量ADE复核）。
   冻结完整`navsim_depth` EMA底座与64候选，新产物独立；train仅85109、选参仅完整val18179、navtest仅终评。

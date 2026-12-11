@@ -327,6 +327,25 @@ sequential worker 按顺序调用 Agent 和返回全部有效评分；若有失�
 冻结探针沿用 1×1/514 参数、Adam 1e-3、BCE、两轮全 train 的协议；NAVSIM 与旧 nuScenes 的
 0.1019% 是不同数据集上的参照，不能表述为控制变量完全一致的因果对照。
 
+### navtrain 官方 metric cache 与冻结候选资产
+
+模型无关官方缓存根为 `work_dirs/navsim/metric_cache_navtrain/`：102,219条新PKL，
+`metadata/metric_cache.csv`供官方`MetricCacheLoader`读取全部103,288帧；其中旧1,069帧仅引用
+`work_dirs/e2e/navsim_depth_scorer/metric_cache_val/`的绝对路径，不移动或覆盖。
+`token_index.json`记录split、log、path、SHA，`identity.json`绑定数据集/地图/官方源码，均不绑定模型权重。
+索引的登记及官方加载验收记录在`registration.json`。换主干可直接使用同一缓存；迁移项目路径时须重建绝对路径索引。
+
+在服务器项目环境中，`MetricCacheLoader(Path('work_dirs/navsim/metric_cache_navtrain'))`
+加载此统一索引。需要重建索引时使用`python -m env.navsim.index_metric_cache --help`，
+只接受已通过覆盖和SHA审计的产物，不触发缓存重算。
+
+depth专属候选/标签位于`work_dirs/e2e/navsim_depth_listwise_scorer/{raw,all64}/{train,val}/`，
+每256token一片；train333片、val72片。七列固定`[NC,DAC,EP,TTC,Comfort,DDC,PDMS]`，并保存ADE和原生选轨。
+原始导出使用物理4–7护栏、确定性TF32、每rank batch2；输入/输出SHA绑定见`manifests_v3/`与
+`eval_results/e2e/navsim_depth_listwise_scorer/{train,val}_audit.json`。
+`stage1_status.json`及`stage1_delivery.json`为最终交付入口；`full_run.json`是启动时来源记录。
+Stage 1完成后停门，Stage 2必须得到用户明确批准；结果见[实验报告](../reports/NAVSIM_DEPTH_LISTWISE_SCORER.md)。
+
 ## nuScenes DirectE2E（`configs/e2e/nuscenes_base.json`）
 
 独立于 `configs/bev_planner.py` 与 `configs/bev_next/` 的纯规划 nuScenes base 配置（**零目标检测、零语义分割辅助头与监督**，6 维安全质量头含显式 DDC 顺行监督，默认零拟合 `expected_pdms` 选轨），

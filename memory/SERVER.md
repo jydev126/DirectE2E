@@ -7,7 +7,8 @@
 - Stage 1模型无关官方navtrain metric cache新路径为`/ada/yjy/DirectE2E/work_dirs/navsim/metric_cache_navtrain/`，
   绑定官方源码、split、地图与raw log SHA；旧1069帧`work_dirs/e2e/navsim_depth_scorer/metric_cache_val/`只读引用。
   depth候选/标签及运行日志独立位于`work_dirs/e2e/navsim_depth_listwise_scorer/`。
-  2026-12-11 17:42 CST已启动32 CPU worker缓存构建与受护栏保护的物理4–7四卡导出；PID/退出码/来源见该目录`full_run.json`、`full.pid`、`full.exit`（仅退出后产生）。
+  共享根的`metadata/metric_cache.csv`供官方Loader读取全部103288条（含旧1069绝对路径引用），`token_index.json`提供模型无关split/log/path/SHA索引；迁移项目路径须重建索引。
+  Stage 1于2026-12-11 17:42–21:43 CST完成（32 CPU worker metric构建、物理4–7四卡导出、24 worker官方评分），退出码0；启动来源见`full_run.json`，最终状态见`full.exit`与`completed.json`，不把启动记录中的running字段当作实时状态。
 
 ## 当前连接
 
