@@ -81,6 +81,7 @@ Listwise Scorer：5项计分子头、DDC权重0、ADE软模仿、全局BEV cross
 Stage 0已通过，用户已批准Stage 1先smoke后全量，设计位于`temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`；按新路径与全val统一流水线执行，
 先64-token smoke再补齐train/val官方metric cache与all64标签，之后逐阶段批准Stage 2单测/100-iter、
 Stage 3正式训练与一次navtest终评。旧验证清单仅1069帧，必须扩为独立18179帧清单；两层数值门槛见DECISIONS。
-此路线未开始实现/训练，不放开底座梯度、不做BN重校准。脏地图清洗等其他方向仍未授权。
+Stage 1缓存工程已实现，用户修订的数值归因门控通过后全量构建已启动；Stage 2 Scorer及训练未开始。
+不放开底座梯度、不做BN重校准。脏地图清洗等其他方向仍未授权。
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

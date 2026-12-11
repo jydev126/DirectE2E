@@ -6,9 +6,12 @@
   冻结完整`navsim_depth` EMA底座与64候选，新产物独立；train仅85109、选参仅完整val18179、navtest仅终评。
   用户补充修正统一替代原`<1mm`：同进程固定8-token、同batch/精度，optimizer.step前后底座参数及全部BN
   running_mean/running_var/num_batches_tracked bit-exact、grad None；候选bit-exact（确定性非TF32可用xy<1e-5m）。
-  跨进程64-token重放max_xy<5mm、p99_xy<1mm、wrapped_yaw<0.005rad；同候选官方子分差<1e-6，
-  重放候选64-Oracle和原生top-1 PDMS均值差均<1e-4。超限先相同8-token关闭matmul/cudnn TF32归因，
-  未通过不跑全量。旧val_manifest仅1069帧，须在新目录生成全量清单并验证旧清单严格子集，不覆盖旧文件。
+  跨进程64-token重放max_xy<5mm、p99_xy<1mm；同候选官方子分差<1e-6。超限先相同8-token关闭matmul/cudnn TF32归因。
+  用户在实测归因后明确修订自动放行：确认无预处理/配置/权重差异、冻结零漂移，固定旧selected索引top-1与64-Oracle
+  PDMS均值差绝对值均<1e-4；原生top-1翻转仅限分数差<1e-4的近tie。yaw采用p99<0.002rad、max<0.01rad，且最大值为孤立尾点、无系统偏移。
+  全部满足直接启动Stage 1全量，不再等待确认；任一不满足暂停。原生top-1均值差和旧yaw<0.005结果继续记录为归因，不冒充旧门槛已通过。
+  本次近tie/尾点放行针对Stage 1历史重放；不据此自动放宽Stage 2与Stage 1缓存的对齐门槛或授权Stage 2训练。
+  旧val_manifest仅1069帧，须在新目录生成全量清单并验证旧清单严格子集，不覆盖旧文件。
   “秒级查表”只指给定选轨索引后的指标聚合，不包括全量视觉前向。base与depth只能同token/log配对，
   base来自不同候选生成器，不能宣称base对照为同候选集。
 

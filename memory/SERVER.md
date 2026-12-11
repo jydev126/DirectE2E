@@ -4,6 +4,11 @@
 
 最后更新：2026-12-11
 
+- Stage 1模型无关官方navtrain metric cache新路径为`/ada/yjy/DirectE2E/work_dirs/navsim/metric_cache_navtrain/`，
+  绑定官方源码、split、地图与raw log SHA；旧1069帧`work_dirs/e2e/navsim_depth_scorer/metric_cache_val/`只读引用。
+  depth候选/标签及运行日志独立位于`work_dirs/e2e/navsim_depth_listwise_scorer/`。
+  2026-12-11 17:42 CST已启动32 CPU worker缓存构建与受护栏保护的物理4–7四卡导出；PID/退出码/来源见该目录`full_run.json`、`full.pid`、`full.exit`（仅退出后产生）。
+
 ## 当前连接
 
 - V2-A 受保护计算预检通过：逻辑 0/1/2/3 的 UUID 与物理 4/5/6/7 的 PCI
