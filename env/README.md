@@ -427,26 +427,45 @@ python -m env.evaluation.plot_mmp_results --run work_dirs/fb_mmp/step5_fixed \
 
 ## 验证集推理与交互回放
 
-浏览器访问本机 `http://127.0.0.1:18761/`，选择 nuScenes、config 及该模型的 checkpoint。
+浏览器访问本机 `http://127.0.0.1:18761/`，依次选择 nuScenes、config、训练版本及 checkpoint。
+`nuscenes_base.json` 的训练版本可切换“无深度监督 · nuscenes_base_train_v2”与
+“深度监督 + 尾帧过滤 · nuscenes_base_train_v3_depth_filter”；各自提供 EMA/raw 及历史 epoch。
+“显示历史权重”只展开所选训练版本的各轮权重，不能代替版本切换。查看旧结果则在“推理记录”选择标有对应 run 的任务。
 权重下拉默认显示最后一步的 EMA 和 raw，勾选“显示历史权重”可选择其他已保存步数。
 每次提交创建独立任务，按完整场景分卡执行正常输入的验证推理。每帧从同一次规划前向取得轨迹与两轴归因，
 视觉主干关闭梯度，规划头对六个路点的 x、y 分别求 BEV 梯度。轨迹和归因均保存后，场景即可选择回放。
-FB-MMP 显示 32 条候选及选轨，`configs/e2e/nuscenes_base.json` 显示 64 条候选、选轨（含 `epoch_*.pth#ema/#raw` 权重拆项与 6 维选中质量概率），两份单轨迹配置显示其 command 对应的路径。地图、全类目标、
+FB-MMP 显示 32 条候选及选轨，`configs/e2e/nuscenes_base.json`（当前深度版）与
+`configs/e2e/nuscenes_gtrs_scorer.json` 均显示 64 条候选、选轨，支持 `epoch_*.pth#ema/#raw`
+权重拆项与 6 维选中质量概率；两份单轨迹配置显示其 command 对应的路径。页面显式显示训练目录，
+推理记录也标出 run，避免同名配置的历史无深度权重与当前深度版混淆。每个 DirectE2E 训练版本优先读取
+该目录原有的 `resolved_config.json`，严格匹配 checkpoint 内配置；`configs/e2e/` 中的当前文件仅作为模型入口。
+因此不会将当前深度配置套到旧无深度权重，也不为每次历史训练另建一份模型配置。地图、全类目标、
 速度、伪 GT 在查看场景时读取或派生。服务侧留存选定模型、权重 SHA256、各场景预测和日志。
-完成状态要求核对 150 场景与 6,019 个唯一验证索引、token。NAVSIM 暂未接入此页面。
+完成状态要求核对 150 场景与 6,019 个唯一验证索引、token，以及候选/选轨对应、质量概率和
+全部归因网格的有限性。验证集保留场景尾帧，不使用训练期的截断过滤。DirectE2E 严格核对 checkpoint
+内配置和 EMA 更新数；新任务绑定实际源码、配置、标注、锚点及权重内容，拒绝覆盖已有分片。
+NAVSIM 暂未接入此页面。
 
 “轨迹与标注”中可独立开关自车、目标框、速度箭头和轨迹。“归因 x · 纵向”和“归因 y · 横向”
 来自当前选轨六个未来路点各自的 BEV Input × Gradient 通道 L2 范数，再沿时间取均值。
 双选逐格取两轴原始幅值的最大值。浅色 BEV 用靛蓝透明度表示幅值，零值全透明。每个配置跨轴、跨帧使用固定线性色标，
-FB-MMP 上限为 0.002227816，`configs/e2e/nuscenes_base.json` 上限为 0.0005715（按 `scene-0003` 实测 `p99`），两个单轨迹配置为 0.001。打开场景时页面预读该任务的 `attribution/scene-*.json.gz`，
+FB-MMP 上限为 0.002227816，两份 DirectE2E 配置统一沿用 0.0005715（取自此前无深度 base 的
+`scene-0003` 实测 `p99`，本次不重新按模型/帧缩放），两个单轨迹配置为 0.001。
+GTRS 的 x/y 归因针对固定当前选轨索引后的生成轨迹坐标，不是离散 argmax 选轨决策或打分器的归因。
+打开场景时页面预读该任务的 `attribution/scene-*.json.gz`，
 勾选只控制已保存图层的显示。任务完成前核对归因的权重身份、网格尺寸和全部帧与轨迹的对应关系。生成独立 HTML 时可给
-`python -m env.evaluation.mmp_scene_replay` 传入 `--attribution <场景缓存路径>` 嵌入对应数据。
+`python -m env.evaluation.mmp_scene_replay` 的 `--predictions` 可传入回放任务目录或其 `predictions/`
+目录，自动读入模型身份、EMA/raw 和对应场景归因；仍兼容旧 `rank*.jsonl`。传入
+`--scene`、`--data-root`、`--geometry`、`--vocab`、`--out` 和 `--figure-dir` 后导出自包含六相机 HTML。
+也可用 `--attribution <场景缓存路径>` 显式选择归因，权重类型不匹配时拒绝导出。
 
 打开“调试”，点击“复制当前帧数据”会暂停回放，并把当前帧已勾选图层的绘制输入复制为 JSON。
 其中保留验证索引、sample token、权重 SHA256、六相机文件引用、视窗范围和坐标变换。地图与目标保留画布裁剪前的几何，
 归因数组按 `[y, x]` 行优先展开，保留显示饱和前的原始值。双选包含 `x`、`y`、`max` 三个数组。
 
-服务器在项目根目录启动服务，用 `--model CONFIG WEIGHT_DIR` 注册每个兼容的配置和权重目录（`--devices` 仅允许物理 PPU 4–7 且自动预加载节点保护）：
+服务器在项目根目录启动服务，用 `--model CONFIG WEIGHT_DIR` 注册每个兼容的配置和权重目录。
+同一 CONFIG 可重复注册不同目录，成为“训练版本”选项；首次注册的版本为默认。
+`--devices` 仅允许物理 PPU 4–7 且自动预加载节点保护：
 
 ```bash
 source env/ppu-env.sh
@@ -454,11 +473,21 @@ umask 077
 python -m env.evaluation.val_replay_server --devices 6,7 \
   --socket work_dirs/val_replay/runtime/http.sock --out eval_results/val_replay \
   --e2e-cache work_dirs/e2e/nuscenes_cache \
+  --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v3_depth_filter \
   --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v2 \
+  --model configs/e2e/nuscenes_gtrs_scorer.json work_dirs/e2e/nuscenes_gtrs_scorer_train \
   --model configs/bev_next/bev_planner_fb_mmp.py work_dirs/fb_mmp/step5_fixed/train \
   --model configs/bev_next/bev_planner.py work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908 \
   --model configs/bev_next/bev_planner_ego_query.py work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118
 ```
+
+独立补算单场景归因使用 `python -m env.evaluation.replay_attribution --job <任务目录> --scene <场景名>`。
+在 `source env/ppu-env.sh` 后，须显式设置单张允许卡（如 `CUDA_VISIBLE_DEVICES=6`）、
+`DIRECTE2E_PHYSICAL_PPU_GUARD=4,5,6,7`，并将 `$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so`
+加入 `LD_PRELOAD`。该入口同时支持两份 DirectE2E 配置及旧三模型，先复核配置、权重、源码与标注身份，
+再核对原选轨/候选/质量并原子保存归因。PPU 重复视觉前向存在微小数值波动，补算始终固定原保存的候选索引，
+选轨/全部候选/质量概率分别要求最大差 ≤0.005 m / 0.05 m / 0.002；超限拒绝写入。
+每帧保存实际误差及重新打分的索引，不能将补算称为逐位复现。服务启动的推理 worker 自动完成上述设备保护与实际节点核验。
 
 本机 SSH 转发断开时，可重新连接已有服务器进程：
 

@@ -75,6 +75,7 @@ TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完
 官方 `pdm_score` 全量复算达 0.8899923267（严格 5 折按 log 折外 OOF 0.888018，64 提案 Oracle 0.985953）；细项及证据边界见 STATUS。
 后续纯 DirectE2E 路线（零检测、零分割辅助头 + 6 维含 DDC 质量监督 + 默认 `expected_pdms` 选轨）已落地
 `configs/e2e/nuscenes_base.json` 与 `configs/e2e/navsim_base.json`：两者正式训练、全量评测及全部零重训诊断（统一零拟合选轨、nuScenes 尾帧前缀打分、双数据集配对 Blind Test、深度分布/LiDAR 深度审计、双数据集冻结 BEV 探针及 `val_replay` 交互调试页适配）均已完成，详见统一报告 [NAVSIM_DIRECTE2E_EXPERIMENTS.md](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md)。
-下一轮“一套算法”优化方向（纯几何 LiDAR 深度监督、放开 `detach_history: false`、静止 EP/DDC 与软模仿目标、过滤 nuScenes 截断尾帧与脏地图、统一 NAVSIM EMA/BN 校准）待用户授权后启动。
+已完成纯几何 LiDAR 深度监督重训：NAVSIM 为 `configs/e2e/navsim_depth.json`，nuScenes 深度与截断尾帧过滤对应当前 `nuscenes_base.json`。2026-12-11 按用户要求完成 NAVSIM 深度/base 配对深挖、IMI 联合选轨、安全门控与权重校准、DrivoR 预训练 scorer 重排，结果写入独立[新报告](../reports/NAVSIM_DEPTH_SCORER_EXPERIMENTS.md)。深度 MAE 大幅改善但候选 Oracle 几乎不变，三项主 scorer 实验未显示可替换默认选轨的全量收益；本轮不重训生成器或 scorer。
+放开历史梯度、直接学习官方指标的分布内 scorer、静止 EP/DDC 与软模仿目标、进一步脏地图清洗、统一 NAVSIM EMA/BN 校准仍是后续方向，尚未作为本轮完成事实。
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

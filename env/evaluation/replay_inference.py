@@ -14,11 +14,12 @@ from mmdet3d.models import build_model
 
 from env.evaluation.bev_attribution import planning_dataset
 from env.evaluation.replay_attribution import (
-    is_e2e_config,
     predict_frame,
     predict_frame_e2e,
     save_attribution,
 )
+from env.evaluation.replay_contract import is_e2e_config, replay_inputs, validate_e2e_checkpoint
+from env.navsim.device_guard import initialize_guard
 from env.runtime import ROOT, atomic_json, load_config, digest
 
 
@@ -27,6 +28,8 @@ def _run_e2e(args):
     from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
 
     cfg = json.loads(args.config.read_text())
+    torch.backends.cuda.matmul.allow_tf32 = bool(cfg.get('tf32_matmul', True))
+    torch.backends.cudnn.allow_tf32 = bool(cfg.get('tf32_cudnn', True))
     ds = NuScenesE2EDataset(
         ROOT / 'data/nuscenes',
         args.e2e_cache,
@@ -45,7 +48,7 @@ def _run_e2e(args):
     anchors = torch.from_numpy(np.load(args.e2e_cache / 'anchors_64_disp.npy'))
     model = NuScenesE2EPlanner(args.config, anchors)
     ckpt = torch.load(args.checkpoint, map_location='cpu', weights_only=True)
-    key = 'ema' if args.weight_key in ('state_dict', 'ema') else args.weight_key
+    key = validate_e2e_checkpoint(ckpt, cfg, args.weight_key)
     model.load_state_dict(ckpt[key], strict=True)
     del ckpt
     model.requires_grad_(False).cuda().eval()
@@ -53,9 +56,12 @@ def _run_e2e(args):
     args.out.mkdir(parents=True, exist_ok=True)
     identity = dict(
         config=str(args.config),
+        model=args.model_name or args.config.name,
         checkpoint=str(args.checkpoint),
         checkpoint_sha256=digest(args.checkpoint),
         weight_key=key,
+        e2e_cache=str(args.e2e_cache.resolve()),
+        input_sha256=replay_inputs(args.e2e_cache),
         resolved_config=json.dumps(cfg, sort_keys=True),
     )
     atomic_json(args.out / f'identity-{args.rank}.json', identity)
@@ -101,14 +107,22 @@ def main():
     parser.add_argument('--rank', type=int, default=0)
     parser.add_argument('--shards', type=int, default=1)
     parser.add_argument('--weight-key', default='state_dict')
+    parser.add_argument('--model-name', help='Display config name when loading a saved training config')
     parser.add_argument('--e2e-cache', type=Path, default=Path('work_dirs/e2e/nuscenes_cache'))
     parser.add_argument('--one-scene', action='store_true', help='First full scene of this shard for parity checks')
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.shards < 1 or not 0 <= args.rank < args.shards:
+        parser.error('--rank 必须在 [0, --shards) 内')
+    args.out.mkdir(parents=True, exist_ok=True)
+    if (args.out / f'identity-{args.rank}.json').exists():
+        raise FileExistsError('该分片已有推理记录，请使用新的输出目录')
     torch.set_num_threads(2)
     torch.manual_seed(0)
     np.random.seed(0)
+    proof = initialize_guard(expected_count=1)
     torch.cuda.set_device(0)
+    atomic_json(args.out / f'device-{args.rank}.json', proof)
     torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
     if is_e2e_config(args.config):
         return _run_e2e(args)
@@ -130,7 +144,7 @@ def main():
     model.requires_grad_(False).cuda().eval()
     args.out.mkdir(parents=True, exist_ok=True)
     identity = dict(config=str(args.config), checkpoint=str(args.checkpoint), checkpoint_sha256=digest(args.checkpoint),
-                    resolved_config=cfg.pretty_text)
+                    resolved_config=cfg.pretty_text, input_sha256=replay_inputs(), model=args.model_name or args.config.name)
     atomic_json(args.out/f'identity-{args.rank}.json', identity)
     loader = DataLoader(Subset(ds, indices), batch_size=1, num_workers=2,
                         collate_fn=partial(collate, samples_per_gpu=1), prefetch_factor=1)

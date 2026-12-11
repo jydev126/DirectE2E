@@ -15,6 +15,7 @@ p.add_argument('--predictions', type=Path, required=True)
 p.add_argument('--rank', type=int, required=True)
 p.add_argument('--shards', type=int, default=4)
 p.add_argument('--preflight', action='store_true')
+p.add_argument('--available-horizons', action='store_true', help='Score each available whole-second horizon, including truncated futures')
 a = p.parse_args()
 torch.set_num_threads(2)
 files = [np.load(a.predictions / f'rank{i}.npz', allow_pickle=False) for i in range(4)]
@@ -27,10 +28,14 @@ steps = {s.type:s for s in cfg.data.test.pipeline[0].transforms}
 cfg.data.test.pipeline = [steps['LoadVectorMap'], steps['LoadFutBoxInfo']]
 ds = build_dataset(dict(cfg.data.test, test_mode=True))
 metric = PlanningMetric()
-out = a.predictions / f'native_rank{a.rank}.jsonl'
+out = a.predictions / f'{"native_available" if a.available_horizons else "native"}_rank{a.rank}.jsonl'
 with out.open('x', buffering=1) as f:
     for i in range(a.rank, len(d['index']), a.shards):
-        if not d['valid'][i].all():
+        valid = d['valid'][i].astype(bool).reshape(-1)
+        n_valid = int(np.cumprod(valid).sum())
+        if not a.available_horizons and n_valid != 6:
+            continue
+        if a.available_horizons and n_valid < 2:
             continue
         assert d['token'][i] == ds.data_infos[i]['token']
         gt_check = np.cumsum(np.asarray(ds.data_infos[i]['gt_ego_fut_trajs'], dtype=np.float32), axis=0)[:6]
@@ -52,6 +57,8 @@ with out.open('x', buffering=1) as f:
         result = dict(index=i, token=str(d['token'][i]))
         for h in (1,2,3):
             n = 2*h
+            if n > n_valid:
+                continue
             result[f'L2_{h}'] = float(metric.compute_L2(pred[0,:n], gt[0,:n]))
             for key, segment in [('CR',mask('gt_fut_segmentations')), ('CCR',mask('gt_fut_segmentations_plus'))]:
                 _, collision = metric.evaluate_coll(pred[:,:n], gt[:,:n], segment, index=[i], ignore_gt=False)

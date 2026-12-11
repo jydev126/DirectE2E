@@ -2,7 +2,7 @@
 
 - 仅允许物理 PPU 4、5、6、7。用户已再次纠正本轮设备分配；禁止用环境遮罩或逻辑编号替代实际映射核验。V2-A 必须经 `env/navsim/launch_v2a.sh` 启动：项目级预加载保护拒绝打开前四卡节点，进程启动核验实际节点仅为 4–7；只处理本项目进程，不干预其他任务。
 
-最后更新：2026-12-09
+最后更新：2026-12-11
 
 ## 当前连接
 
@@ -17,6 +17,12 @@
 - 用户规定默认只可使用物理 PPU 4–7；未经明确说明，禁止对 0–3 做任何操作，不干预任何运行在前四卡的线程或任务。设备遮罩可能被启动脚本覆盖，启动前必须检查实际设备映射；禁止通过重启或清理处理前四卡任务。
 
 - SSH：`ssh -p 201 yjy@8.130.170.205`（2026-12-08 已再次验证 SSH key 登录成功）。
+- 2026-12-11：验证回放服务使用项目 `work_dirs/val_replay/runtime/http.sock`，本机现有 SSH 转发
+  `http://127.0.0.1:18761/` 实测可用。`nuscenes_base.json` 的“训练版本”同时注册
+  `nuscenes_base_train_v2`（无深度）与 `nuscenes_base_train_v3_depth_filter`（深度，默认），各自加载原训练配置；
+  `nuscenes_gtrs_scorer.json` → `nuscenes_gtrs_scorer_train`，并保留三份旧 BEV-Planner 配置与历史任务。
+  推理 worker 默认物理 6、7，每个单卡进程预加载节点保护并核验真实设备；四组功能验收实测各进程仅打开指定的物理 4/5/6/7。
+  启动与离线导出命令原位维护于 [env/README.md](../env/README.md#验证集推理与交互回放)，服务 PID 记录在服务器同目录 `service.pid`。
 - 2026-12-09：TensorBoard 监听服务器 `127.0.0.1:6006`，HTTP 200，加载 `v2a_det_seg`（`work_dirs/navsim/v2a/full_train/tb`）和 `directe2e`（`work_dirs/e2e/navsim_base_train/tb`）。本机访问可用 `ssh -F /dev/null -p 201 -L 6006:127.0.0.1:6006 yjy@8.130.170.205`。服务状态可能变化。
 
 - 2026-12-08 用户运行完项目恢复脚本。实查 `/ada` 和 `/dataset` 均为 PolarFS，

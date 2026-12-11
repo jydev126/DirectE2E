@@ -57,7 +57,7 @@ const modeTitle={x:'x 纵向',y:'y 横向',max:'逐格 max(x, y)'};
 const heatColor=[49,55,167], maxOpacity=.82;
 function acceptHeat(data){
  if(data.scene!==D.scene||data.frames.length!==frames.length||data.shape.join(',')!=='2,128,128'||!(data.vmax>0)||
-    (D.checkpoint&&data.checkpoint!==D.checkpoint)||data.frames.some((f,i)=>f.token!==frames[i].token||f.index!==frames[i].index))
+    (D.checkpoint&&data.checkpoint!==D.checkpoint)||(D.weightKey&&data.weight_key&&D.weightKey!==data.weight_key)||data.frames.some((f,i)=>f.token!==frames[i].token||f.index!==frames[i].index))
   throw Error('归因与当前回放不匹配');
  heat=data;
 }

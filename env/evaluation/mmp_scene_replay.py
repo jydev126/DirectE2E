@@ -193,26 +193,43 @@ def main():
     args = p.parse_args()
     scenes = defaultdict(list)
     hashes = set()
-    for filename in sorted(args.predictions.glob('rank*.jsonl')):
-        hashes.add(json.loads(filename.with_suffix('.meta.json').read_text())['checkpoint_sha256'])
-        for line in filename.open():
-            r = json.loads(line)
-            scenes[r['scene']].append(r)
+    model, weight, weight_key = 'bev_planner_fb_mmp.py', 'Final EMA', 'state_dict'
+    job = args.predictions if (args.predictions / 'predictions').is_dir() else args.predictions.parent
+    if list((job / 'predictions').glob('scene-*.json')):
+        identities = [json.loads(p.read_text()) for p in sorted(job.glob('identity-*.json'))]
+        if not identities or any(i != identities[0] for i in identities):
+            raise ValueError('回放推理身份缺失或分片不一致')
+        identity = identities[0]
+        hashes.add(identity['checkpoint_sha256'])
+        model = identity.get('model', Path(identity['config']).name)
+        weight_key = identity.get('weight_key', 'state_dict')
+        weight = Path(identity['checkpoint']).name + '#' + ('raw' if weight_key == 'model' else weight_key)
+        for filename in sorted((job / 'predictions').glob('scene-*.json')):
+            scenes[filename.stem] = json.loads(filename.read_text())
+    else:
+        for filename in sorted(args.predictions.glob('rank*.jsonl')):
+            hashes.add(json.loads(filename.with_suffix('.meta.json').read_text())['checkpoint_sha256'])
+            for line in filename.open():
+                r = json.loads(line)
+                scenes[r['scene']].append(r)
     assert len(hashes) == 1
     context = load_context(args.data_root, args.geometry, args.vocab)
     scene = args.scene or choose_scene(scenes, context[0], cache.NUSC)
     data, images = scene_data(scenes[scene], context, args.data_root)
-    data.update(checkpoint=hashes.pop(), model='bev_planner_fb_mmp.py', weight='Final EMA')
+    data.update(checkpoint=hashes.pop(), model=model, weight=weight, weightKey=weight_key)
     args.out.mkdir(parents=True, exist_ok=True)
     args.figure_dir.mkdir(parents=True, exist_ok=True)
     (args.out/(scene+'.json')).write_text(json.dumps(data, ensure_ascii=False, allow_nan=False))
     data['images'] = images
+    if args.attribution is None and (job / 'attribution' / (scene + '.json.gz')).is_file():
+        args.attribution = job / 'attribution' / (scene + '.json.gz')
     if args.attribution:
         with gzip.open(args.attribution, 'rt', encoding='utf-8') as stream:
             heat = json.load(stream)
         def identities(record):
             return [(f['index'], f['token']) for f in record['frames']]
-        if heat['checkpoint'] != data['checkpoint'] or heat['scene'] != scene or identities(heat) != identities(data):
+        if (heat['checkpoint'] != data['checkpoint'] or heat['scene'] != scene or identities(heat) != identities(data)
+                or heat.get('weight_key', weight_key) != weight_key):
             raise ValueError('归因的模型权重或场景帧与回放不符')
         data['attribution'] = heat
     payload = json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':')).replace('<','\\u003c')

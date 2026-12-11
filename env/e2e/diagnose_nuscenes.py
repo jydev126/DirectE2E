@@ -11,12 +11,11 @@ import torch
 import torch.distributed as dist
 from torch.utils.data import DataLoader
 
-from env.e2e.nuscenes_data import NuScenesE2EDataset
+from env.e2e.nuscenes_data import NuScenesE2EDataset, _pose_matrix
 from env.e2e.train_nuscenes import _move, _traj_dist
 from env.navsim.device_guard import initialize_guard
 from env.runtime import digest
 from mmdet3d.models.fbbev.planner_head.mmp_geometry import lane_direction_compliance, safety_geometry
-from mmdet3d.models.fbbev.view_transformation.navsim_projection import align_history
 from mmdet3d.models.nuscenes_e2e_planner import NuScenesE2EPlanner
 
 
@@ -41,6 +40,8 @@ def _encode_sweep_zero_norm(model, images, intrinsic, extrinsic):
 
 
 def _encode_bev_zero_norm(model, features):
+    from mmdet3d.models.fbbev.view_transformation.navsim_projection import align_history
+
     images = features['images']
     current = _encode_sweep_zero_norm(model, images[:, -1], features['intrinsics'][:, -1], features['camera_to_ego'][:, -1])
     hist_sweeps = [
@@ -111,7 +112,7 @@ def _depth_audit(model, ds, data_root: Path, device, stride=10):
     n_cells = 0
 
     buckets = {
-        'all': [0, 0.0, 0.0, 0.0],
+        'all': [0, 0.0, 0.0, 0.0],       # count, abs, sq, absrel
         '1_15m': [0, 0.0, 0.0, 0.0],
         '15_30m': [0, 0.0, 0.0, 0.0],
         '30_60m': [0, 0.0, 0.0, 0.0],
@@ -124,25 +125,29 @@ def _depth_audit(model, ds, data_root: Path, device, stride=10):
         x = {k: v[None].to(device) for k, v in x_cpu.items()}
         with torch.no_grad():
             probs = _current_depth_probs(model, x)[0]  # [6, 118, 16, 44]
+        # Verify probability normalization
         if count == 1:
             s_max = float((probs.sum(1) - 1.0).abs().max().item())
             assert s_max < 1e-3, f'Depth probs not normalized: max err {s_max}'
 
-        ent = -(probs * (probs.clamp_min(1e-12)).log()).sum(1)
-        pred_d = (probs * bins[None, :, None, None]).sum(1).cpu().numpy()
+        ent = -(probs * (probs.clamp_min(1e-12)).log()).sum(1)  # [6, 16, 44]
+        pred_d = (probs * bins[None, :, None, None]).sum(1).cpu().numpy()  # [6, 16, 44]
         ent_sum += float(ent.sum().item())
         eff_sum += float(ent.exp().sum().item())
         peak_sum += float(probs.max(1).values.sum().item())
         exp_d_sum += float(pred_d.sum())
         n_cells += int(ent.numel())
 
+        # Load LiDAR points -> ego -> each camera -> 16x16 nearest valid point
         info = ds.infos[idx]
         pts = np.fromfile(str(_resolve_lidar_path(data_root, info['lidar_path'])), dtype=np.float32).reshape(-1, 5)[:, :3]
         l2e_r = Quaternion(info['lidar2ego_rotation']).rotation_matrix
         l2e_t = np.asarray(info['lidar2ego_translation'], dtype=np.float64)
         pts_ego = pts.astype(np.float64) @ l2e_r.T + l2e_t
 
+        # Current-frame vehicle 3D box corners in ego frame for foreground mask
         sample = nusc.get('sample', info['token'])
+        e2g_r = Quaternion(info['ego2global_rotation']).rotation_matrix
         e2g_t = np.asarray(info['ego2global_translation'], dtype=np.float64)
         veh_corners_ego = []
         for atok in sample['anns']:
@@ -152,10 +157,10 @@ def _depth_audit(model, ds, data_root: Path, device, stride=10):
             box = nusc.get_box(atok)
             box.translate(-e2g_t)
             box.rotate(Quaternion(info['ego2global_rotation']).inverse)
-            veh_corners_ego.append(box.corners().T)
+            veh_corners_ego.append(box.corners().T)  # [8, 3]
 
-        intr = x_cpu['intrinsics'][-1].numpy().astype(np.float64)
-        c2e = x_cpu['camera_to_ego'][-1].numpy().astype(np.float64)
+        intr = x_cpu['intrinsics'][-1].numpy().astype(np.float64)     # [6, 3, 3]
+        c2e = x_cpu['camera_to_ego'][-1].numpy().astype(np.float64)   # [6, 4, 4]
         for c in range(6):
             e2c = np.linalg.inv(c2e[c])
             pts_cam = pts_ego @ e2c[:3, :3].T + e2c[:3, 3]
@@ -163,7 +168,7 @@ def _depth_audit(model, ds, data_root: Path, device, stride=10):
             m = (z >= 1.0) & (z < 60.0)
             if not m.any():
                 continue
-            uv = pts_cam[m] @ intr[c].T
+            uv = (pts_cam[m] @ intr[c].T)
             u = uv[:, 0] / uv[:, 2]
             v = uv[:, 1] / uv[:, 2]
             zc = z[m]
@@ -179,9 +184,12 @@ def _depth_audit(model, ds, data_root: Path, device, stride=10):
             if not vm.any():
                 continue
 
+            # Build vehicle foreground 16x44 mask from projected 3D box corners
             fg_mask = np.zeros((16, 44), dtype=bool)
             for corners in veh_corners_ego:
                 cc = corners @ e2c[:3, :3].T + e2c[:3, 3]
+                if (cc[:, 2] < 1.0).all():
+                    continue
                 pos = cc[cc[:, 2] >= 0.5]
                 if len(pos) < 2:
                     continue
@@ -236,6 +244,7 @@ def _depth_audit(model, ds, data_root: Path, device, stride=10):
 class PairedNuScenesDataset(torch.utils.data.Dataset):
     def __init__(self, ds: NuScenesE2EDataset):
         self.ds = ds
+        # Map each sample to its scene_token for cross-scene donor selection
         scenes = [str(ds.infos[i]['scene_token']) for i in range(len(ds))]
         by_scene = {}
         for i, sc in enumerate(scenes):
@@ -357,6 +366,7 @@ def main():
         if world > 1:
             dist.all_reduce(acc[m])
 
+    depth_summary = None
     if rank == 0:
         depth_summary = _depth_audit(model, ds, a.data_root, device, stride=a.depth_stride)
         paired_summary = {}

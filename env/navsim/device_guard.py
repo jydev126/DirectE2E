@@ -17,7 +17,7 @@ def verify_device_nodes():
     return sorted(paths)
 
 
-def initialize_guard():
+def initialize_guard(expected_count=4):
     """Use the native CUDA count when the vendor management interface is broken.
 
     The installed Torch/SDK are unchanged. This process-local fallback follows
@@ -40,8 +40,8 @@ def initialize_guard():
         torch.cuda._cached_device_count=None
         torch.cuda._directe2e_native_count=True
     native=torch._C._cuda_getDeviceCount()
-    if native!=4 or torch.cuda.device_count()!=4:
-        raise RuntimeError(f'Expected four native visible devices, got {native}')
+    if native!=expected_count or torch.cuda.device_count()!=expected_count:
+        raise RuntimeError(f'Expected {expected_count} native visible devices, got {native}')
     nodes=verify_device_nodes()
     return dict(native_device_count=native,actual_device_nodes=nodes,physical_guard=True,
                 management_count_fallback='native CUDA; management count was incorrectly zero')

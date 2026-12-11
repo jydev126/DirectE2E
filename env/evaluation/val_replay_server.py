@@ -1,5 +1,6 @@
 """Personal validation-inference server. Access its private Unix socket over SSH."""
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import functools
 import gzip
@@ -19,7 +20,10 @@ import traceback
 from urllib.parse import urlsplit
 import uuid
 
+import numpy as np
+
 from env.runtime import ROOT, atomic_json
+from env.evaluation.replay_contract import is_e2e_config
 
 HERE = Path(__file__).resolve().parent
 SCENE = r'scene-\d{4}'
@@ -27,29 +31,23 @@ JOB = r'[0-9a-f]{32}'
 ALLOWED_DEVICES = {'4', '5', '6', '7'}
 
 
-def is_e2e_config(path: Path) -> bool:
-    if path.suffix != '.json':
-        return False
-    try:
-        return json.loads(path.read_text()).get('arch_version') == 'e2e_nuscenes_direct'
-    except Exception:
-        return False
-
-
 def _validate_devices(devices):
     bad = [d for d in devices if d not in ALLOWED_DEVICES]
-    if not devices or bad:
+    if not devices or bad or len(set(devices)) != len(devices):
         raise ValueError(f'仅允许物理 PPU 4–7，收到非法设备: {devices}')
     return devices
 
 
 def _guarded_env(device: str):
+    _validate_devices([device])
     env = {**os.environ, 'CUDA_VISIBLE_DEVICES': device, 'DIRECTE2E_PHYSICAL_PPU_GUARD': '4,5,6,7'}
     guard = Path(os.environ.get('DIRECTE2E_PPU_RUNTIME', str(ROOT / 'work_dirs/ppu_runtime'))) / 'navsim_device_guard.so'
-    if guard.is_file():
-        prev = env.get('LD_PRELOAD', '')
-        if str(guard) not in prev.split(':'):
-            env['LD_PRELOAD'] = f'{guard}:{prev}' if prev else str(guard)
+    if not guard.is_file():
+        raise FileNotFoundError(f'缺少物理 PPU 节点保护: {guard}')
+    env['DIRECTE2E_PPU_RUNTIME'] = str(guard.parent)
+    prev = env.get('LD_PRELOAD', '')
+    if str(guard) not in prev.split(':'):
+        env['LD_PRELOAD'] = f'{guard}:{prev}' if prev else str(guard)
     return env
 
 
@@ -57,7 +55,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
-def verify_predictions(job, identity):
+def verify_predictions(job, identity, *, complete=True):
     expected = read(ROOT/'work_dirs/fb_mmp/val_geometry/manifest.json')['tokens']
     encoded_length = 4 * math.ceil((2 * 128 * 128 * 4) / 3)  # Base64 of both float32 grids.
     seen = {}
@@ -67,17 +65,40 @@ def verify_predictions(job, identity):
             heat = json.load(stream)
         if (heat['scene'] != path.stem or heat['shape'] != [2,128,128]
                 or heat['checkpoint'] != identity['checkpoint_sha256']
-                or heat['model'] != Path(identity['config']).name):
+                or heat.get('weight_key', identity.get('weight_key', 'state_dict')) != identity.get('weight_key', 'state_dict')
+                or heat['model'] != identity.get('model', Path(identity['config']).name)):
             raise ValueError(f'归因身份不匹配: {path.stem}')
         for row, frame in zip(read(path), heat['frames'], strict=True):
             if (frame['index'] != row['index'] or frame['token'] != row['token']
-                    or len(frame['raw']) != encoded_length):
+                    or len(frame['raw']) != encoded_length
+                    or frame.get('selectedIndex', row.get('selected_index')) != row.get('selected_index')):
                 raise ValueError(f'归因与轨迹帧不匹配: {path.stem} {row["index"]}')
+            raw = np.frombuffer(base64.b64decode(frame['raw'], validate=True), dtype='<f4')
+            if raw.size != 2 * 128 * 128 or not np.isfinite(raw).all() or (raw < 0).any():
+                raise ValueError(f'归因网格无效: {path.stem} {row["index"]}')
+            selected = np.asarray(row['conditions']['normal'])
+            proposals = np.asarray(row['proposals'])
+            if selected.shape != (6, 2) or not np.isfinite(selected).all():
+                raise ValueError('选轨数据无效')
+            if proposals.size:
+                expected_count = 64 if Path(identity['config']).suffix == '.json' else 32
+                if proposals.shape != (expected_count, 6, 2) or not np.isfinite(proposals).all():
+                    raise ValueError('候选数据无效')
+                idx = row.get('selected_index')
+                if idx is not None:
+                    if type(idx) is not int or not 0 <= idx < expected_count or not np.array_equal(proposals[idx], selected):
+                        raise ValueError('选轨不属于对应候选')
+                elif not np.any(np.all(proposals == selected, axis=(1, 2))):
+                    raise ValueError('选轨不属于候选')
+            if Path(identity['config']).suffix == '.json':
+                quality = np.asarray(row.get('quality_probs'))
+                if quality.shape != (6,) or not np.isfinite(quality).all() or not ((quality >= 0) & (quality <= 1)).all():
+                    raise ValueError('质量概率无效')
             idx = row['index']
             if not 0 <= idx < len(expected) or row['scene'] != path.stem or idx in seen or row['token'] != expected[idx]:
                 raise ValueError(f'Invalid validation row in {path.name} at {idx}')
             seen[idx] = row['token']
-    if len(paths) != 150 or len(seen) != len(expected) or len(seen) != 6019:
+    if not paths or (complete and (len(paths) != 150 or len(seen) != len(expected) or len(seen) != 6019)):
         raise ValueError(f'Incomplete validation: {len(paths)} scenes, {len(seen)} frames')
     return len(seen)
 
@@ -91,6 +112,7 @@ def supervise(job, devices):
             cmd = [sys.executable, '-m', 'env.evaluation.replay_inference', '--config', meta['config'],
                    '--checkpoint', meta['checkpoint'], '--out', str(job), '--rank', str(rank),
                    '--shards', str(len(devices)), '--weight-key', meta.get('weight_key', 'state_dict')]
+            cmd.extend(['--model-name', meta['model']])
             if meta.get('e2e_cache'):
                 cmd.extend(['--e2e-cache', meta['e2e_cache']])
             with (job/f'rank-{rank}.log').open('xb') as log:
@@ -128,27 +150,49 @@ class App:
         self.devices = _validate_devices([d.strip() for d in args.devices.split(',') if d.strip()])
         self.e2e_cache = args.e2e_cache
         self.catalog = {}
+        self.runs = {}
+        self.run_info = {}
+        self.source_configs = {}
         for config, folder in args.model:
             cfg, directory = Path(config), Path(folder)
             if not cfg.is_file() or not directory.is_dir():
                 raise FileNotFoundError(f'{cfg} or {directory}')
             if is_e2e_config(cfg):
+                effective = directory / 'resolved_config.json'
+                effective = effective if effective.is_file() else cfg
+                if not is_e2e_config(effective) or read(effective)['arch_version'] != read(cfg)['arch_version']:
+                    raise ValueError(f'训练版本与模型架构不匹配: {directory}')
+                spec = read(effective)
+                label = '深度监督' if float(spec['model']['depth_net']['loss_depth_weight']) > 0 else '无深度监督'
+                if spec.get('filter_incomplete_train', False):
+                    label += ' + 尾帧过滤'
                 epoch_files = [p for p in directory.glob('epoch_*.pth') if re.fullmatch(r'epoch_\d+\.pth', p.name)]
                 epoch_files.sort(key=lambda p: int(p.stem.split('_')[1]), reverse=True)
                 entries = {}
                 for p in epoch_files:
                     entries[f'{p.name}#ema'] = (p, 'ema')
                     entries[f'{p.name}#raw'] = (p, 'model')
-                if not entries or cfg.name in self.catalog:
+                if not entries:
                     raise ValueError(f'Invalid DirectE2E model registration: {cfg}')
-                self.catalog[cfg.name] = cfg, entries
             else:
+                effective, label = cfg, '训练权重'
                 weights = {p.name: p for p in directory.glob('iter_*.pth')
                            if re.fullmatch(r'iter_\d+(_ema)?\.pth', p.name)}
                 ordered = sorted(weights, key=lambda w: (int(w.split('_')[1].split('.')[0]), '_ema' in w), reverse=True)
-                if not ordered or cfg.name in self.catalog:
+                if not ordered:
                     raise ValueError(f'Invalid model registration: {cfg}')
-                self.catalog[cfg.name] = cfg, {w: (weights[w], 'state_dict') for w in ordered}
+                entries = {w: (weights[w], 'state_dict') for w in ordered}
+            run = directory.name
+            if (run in self.runs.get(cfg.name, {})
+                    or cfg.name in self.source_configs and self.source_configs[cfg.name].resolve() != cfg.resolve()):
+                raise ValueError(f'重复的模型/训练版本: {cfg.name} / {run}')
+            self.source_configs[cfg.name] = cfg
+            self.runs.setdefault(cfg.name, {})[run] = effective, entries
+            self.run_info.setdefault(cfg.name, []).append(dict(
+                id=run, label=f'{label} · {run}', directory=str(directory),
+                resolved_config=str(effective), weights=list(entries)))
+            # First registration is the default for existing clients without a run field.
+            self.catalog.setdefault(cfg.name, (effective, entries))
         self.lock = threading.Lock()
         self.renderer = ThreadPoolExecutor(max_workers=1)
         self.views = {}
@@ -161,7 +205,9 @@ class App:
     def start(self, body):
         if body.get('dataset') != 'nuScenes':
             raise ValueError('当前仅支持 nuScenes')
-        cfg, weights = self.catalog[body['config']]
+        model = body['config']
+        run = body.get('run') or next(iter(self.runs[model]))
+        cfg, weights = self.runs[model][run]
         weight_label = body['weight']
         weight_path, weight_key = weights[weight_label]
         with self.lock:
@@ -171,7 +217,8 @@ class App:
             job = self.root/key
             job.mkdir()
             meta = dict(id=key, state='running', created=time.time(), dataset='nuScenes',
-                        config=str(cfg), checkpoint=str(weight_path), model=cfg.name,
+                        config=str(cfg), source_config=str(self.source_configs[model]),
+                        checkpoint=str(weight_path), model=model, run=run,
                         weight=weight_label, weight_key=weight_key,
                         e2e_cache=str(self.e2e_cache) if is_e2e_config(cfg) else None)
             atomic_json(job/'job.json', meta)
@@ -209,7 +256,8 @@ class App:
                                         ROOT/'work_dirs/fb_mmp/cache/vocab_2048.npy')
         meta = read(job/'job.json')
         data, images = scene_data(read(job/'predictions'/(scene+'.json')),self.context,root,linked=True)
-        data.update(images=images, model=meta['model'], weight=meta['weight'])
+        data.update(images=images, model=meta['model'], weight=meta['weight'],
+                    weightKey=meta.get('weight_key', 'state_dict'))
         dest = job/'views'/(scene+'.json')
         atomic_json(dest, data)
 
@@ -302,7 +350,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path=='/':
             return self.send(200,(HERE/'val_replay.html').read_bytes(),'text/html; charset=utf-8')
         elif path=='/api/catalog':
-            return self.send(200,dict(models={k:list(v[1]) for k,v in self.app.catalog.items()},jobs=self.app.jobs()))
+            return self.send(200,dict(models={k:list(v[1]) for k,v in self.app.catalog.items()},
+                                      model_runs={k:str(next(iter(v[1].values()))[0].parent) for k,v in self.app.catalog.items()},
+                                      training_runs=self.app.run_info,
+                                      jobs=self.app.jobs()))
         else:
             m = re.fullmatch(f'/api/jobs/({JOB})',path)
             if m:
