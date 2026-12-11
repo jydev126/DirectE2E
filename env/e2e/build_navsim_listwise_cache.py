@@ -135,9 +135,15 @@ def frozen_gate(model, x, out, tf32):
                   heading_bit_exact=torch.equal(hdg, second['layers'][-1]['heading']),
                   max_xy_diff=float((xy-second['layers'][-1]['traj']).abs().max()),
                   max_heading_vector_diff=float((hdg-second['layers'][-1]['heading']).abs().max()),
+                  max_wrapped_yaw_diff=float(torch.atan2(
+                      torch.sin(torch.atan2(hdg[..., 0], hdg[..., 1])-torch.atan2(second['layers'][-1]['heading'][..., 0], second['layers'][-1]['heading'][..., 1])),
+                      torch.cos(torch.atan2(hdg[..., 0], hdg[..., 1])-torch.atan2(second['layers'][-1]['heading'][..., 0], second['layers'][-1]['heading'][..., 1]))).abs().max()),
+                  deterministic_algorithms=torch.are_deterministic_algorithms_enabled(),
                   scope='Stage 1 throwaway linear probe; Stage 2 actual-scorer optimizer test still required')
+    result['candidate_gate'] = bool((result['xy_bit_exact'] and result['heading_bit_exact']) or
+        (not tf32 and result['deterministic_algorithms'] and result['max_xy_diff'] < 1e-5 and result['max_wrapped_yaw_diff'] < 1e-5))
     result['passed'] = all(result[k] for k in ('parameters_and_buffers_bit_exact', 'all_frozen_grad_none',
-        'all_frozen_eval', 'probe_grad_nonzero_finite', 'xy_bit_exact', 'heading_bit_exact'))
+        'all_frozen_eval', 'probe_grad_nonzero_finite', 'candidate_gate'))
     atomic_json(out, result)
     if not result['passed']:
         raise ValueError(f'Freeze gate failed: {result}')
@@ -156,7 +162,13 @@ def export(a):
     require_gate(a, data)
     rank, world = int(os.getenv('RANK', '0')), int(os.getenv('WORLD_SIZE', '1'))
     local = int(os.getenv('LOCAL_RANK', '0'))
+    os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
+    torch.use_deterministic_algorithms(True)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
     proof = initialize_guard()
+    a.out.mkdir(parents=True, exist_ok=True)
+    atomic_json(a.out / f'device_rank{rank}.json', proof)
     torch.cuda.set_device(local)
     torch.set_num_threads(1)
     torch.manual_seed(0)

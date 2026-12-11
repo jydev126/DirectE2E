@@ -43,12 +43,12 @@ class CacheTest(unittest.TestCase):
             p=Path(tmp)/'m.json';ident={'files':{}}
             d=dict(schema=1,identity=ident,identity_sha256=identity(ident),split='train',
                    records=[dict(token='a',split='train')])
-            immutable_json(p,d);immutable_json(p,d);manifest(p)
+            immutable_json(p,d);immutable_json(p,d);manifest(p,verify_sources=False)
             with self.assertRaises(ValueError):immutable_json(p,{**d,'split':'val'})
             for bad in ({**d,'split':'navtest'}, {**d,'records':[dict(token='a',split='val')]},
                         {**d,'records':d['records']*2}):
                 atomic_json(p,bad)
-                with self.assertRaises(ValueError):manifest(p)
+                with self.assertRaises(ValueError):manifest(p,verify_sources=False)
 
 
 if __name__=='__main__':unittest.main()

@@ -69,6 +69,13 @@ def manifest(path, verify_sources=True):
         for name, sha in data['identity']['files'].items():
             if digest(name) != sha:
                 raise ValueError(f'Input/source drift: {name}')
+        dataset_path = Path(data['identity']['metric_root']) / 'identity.json'
+        dataset = read(dataset_path)
+        if identity(dataset) != data['identity']['dataset_identity']:
+            raise ValueError('Dataset identity drift')
+        for name, sha in dataset['official_files'].items():
+            if digest(name) != sha:
+                raise ValueError(f'Official source/split drift: {name}')
     return data
 
 
@@ -137,4 +144,4 @@ def load_shard(path, binding, tokens, scored=False):
 
 def binding(manifest_path, tf32=True, batch_size=2):
     return dict(manifest_sha256=digest(manifest_path), tf32=bool(tf32), batch_size=int(batch_size),
-                schema=SCHEMA, metric_names=list(METRICS))
+                deterministic_algorithms=True, schema=SCHEMA, metric_names=list(METRICS))
