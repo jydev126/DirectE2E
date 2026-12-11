@@ -1,5 +1,15 @@
 # 当前有效决策
 
+- 2026-12-11 NAVSIM depth Listwise Scorer：用户明确按Stage 0→1→2→3逐阶段批准，当前仅Stage 0。
+  冻结完整`navsim_depth` EMA底座与64候选，新产物独立；train仅85109、选参仅完整val18179、navtest仅终评。
+  用户补充修正统一替代原`<1mm`：同进程固定8-token、同batch/精度，optimizer.step前后底座参数及全部BN
+  running_mean/running_var/num_batches_tracked bit-exact、grad None；候选bit-exact（确定性非TF32可用xy<1e-5m）。
+  跨进程64-token重放max_xy<5mm、p99_xy<1mm、wrapped_yaw<0.005rad；同候选官方子分差<1e-6，
+  重放候选64-Oracle和原生top-1 PDMS均值差均<1e-4。超限先相同8-token关闭matmul/cudnn TF32归因，
+  未通过不跑全量。旧val_manifest仅1069帧，须在新目录生成全量清单并验证旧清单严格子集，不覆盖旧文件。
+  “秒级查表”只指给定选轨索引后的指标聚合，不包括全量视觉前向。base与depth只能同token/log配对，
+  base来自不同候选生成器，不能宣称base对照为同候选集。
+
 - 2026-12-11 NAVSIM 深度版 scorer 实验：保留生产默认 `expected_pdms`。独立验证集选参后的 IMI 联合选轨、安全校准组合及官方 DrivoR 零样本重排均未证明全量提升；不能因探索性权重消融的均值小幅提高而更新默认。校准数据和 navtest 按 token/log 隔离，最终结果写用户要求的新报告 `reports/NAVSIM_DEPTH_SCORER_EXPERIMENTS.md`，不改旧报告。用户明确子代理仅在实际模型推理评测已启动时跟踪并汇报；本轮三个 scorer 对应 `gpt-6.1-terra` / `high`，准备、分析、实现和报告均由主代理完成。
 
 - 2026-12-10 TOAD 推理侧结论：修复 3 个已坐实实现 bug 后，`fixed_toad_ctrl_i5` 在 136-token 平衡子集仍低于原生选轨（PDMS `0.87116` vs `0.89958`，替换率 `52.9%`）；72 个替换帧代理分平均 `+3.019`、真实 PDMS 平均 `-0.05370`，代理增益与 ΔPDMS 相关 `-0.260`。同源打分器在 64 提案流形外被 CEM Reward Hacking，属结构性失配而非实现残差；不跑 12,146 全量，TOAD 推理侧不再投入，后续聚焦训练侧提上限。已确认错误的旧全量推理目录于 2026-12-11 在本地和服务器删除，保留修复后的有效基准及错误原因证据。
