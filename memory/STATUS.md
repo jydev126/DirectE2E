@@ -4,9 +4,9 @@
 
 ## NAVSIM depth Listwise Scorer 当前门控
 
-用户本轮仅授权先整理 commit、完成 Stage 0，阶段结束须等明确批准。既有工作区已提交
-`cebff14`（28文件），19个Python文件AST通过，服务器既有CPU回放回归5/5通过。
-**Stage 0只读审计已完成，Stage 1未授权、未启动；没有新增业务代码、推理、仿真或训练。**
+用户已通过Stage 0并批准Stage 1：先64-token smoke，数值门控通过后全量缓存；完成后停门，Stage 2未授权。
+既有快照`cebff14`、Stage 0记忆`15e3603`。当前正在实现独立缓存流程，尚未执行smoke或全量。
+四项修正已锁定：模型无关metric cache路径、完整val统一重导出/评分、Stage 2 tau_s=0.1、统一EP/TTC列序及sigma=0.5m。
 审计说明与完整设计在本地 `temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`（临时说明，不入Git）；
 原始证据在 `eval_results/e2e/navsim_depth_listwise_scorer/stage0_inventory.json`、`stage0_split_audit.json`。
 实查 `epoch_8.pth` SHA仍为`1bd1c642…7186938c`，EMA键为`ema`、754条目、epoch8/step21280；
@@ -14,7 +14,7 @@
 train/val及navtest间token/log隔离成立。旧`work_dirs/e2e/navsim_depth_scorer/val_manifest.json`
 实际只有1069帧，其索引/token/log与全val一致，不能作18179帧完整清单。
 官方metric cache实查train 0/85109、val 1069/18179；缺失102219帧。navtest的12146条depth
-all64候选/子分完整；旧1069条val候选/子分身份链一致，可条件复用。v2a全量训练缓存为开环代理，
+all64候选/子分完整；旧1069条val候选/子分身份链一致，仅作只读交叉基准，完整val统一重导出/评分。v2a全量训练缓存为开环代理，
 不能替代官方cache。新提案3,665,958参数、局部9点采样、16×16全局cross-attn与2层候选self-attn，
 参数量是设计公式计算，未实例化。Stage 1按历史日志估计8-worker方案约10–16h、预留40–50GiB，
 须由64-token smoke实测修正。两层数值门槛采用用户最新修正，旧8帧记录缺p99/闭环均值，未证明新门控。

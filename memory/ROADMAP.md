@@ -78,7 +78,7 @@ TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完
 已完成纯几何 LiDAR 深度监督重训：NAVSIM 为 `configs/e2e/navsim_depth.json`，nuScenes 深度与截断尾帧过滤对应当前 `nuscenes_base.json`。2026-12-11 按用户要求完成 NAVSIM 深度/base 配对深挖、IMI 联合选轨、安全门控与权重校准、DrivoR 预训练 scorer 重排，结果写入独立[新报告](../reports/NAVSIM_DEPTH_SCORER_EXPERIMENTS.md)。深度 MAE 大幅改善但候选 Oracle 几乎不变，三项主 scorer 实验未显示可替换默认选轨的全量收益；本轮不重训生成器或 scorer。
 2026-12-11 用户选定后续方向为完全冻结`navsim_depth` epoch8 EMA视觉/时序/64候选，单训官方闭环监督的
 Listwise Scorer：5项计分子头、DDC权重0、ADE软模仿、全局BEV cross-attn及2层候选self-attn。
-当前仅完成Stage 0只读审计，设计位于`temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`；待明确批准Stage 1，
+Stage 0已通过，用户已批准Stage 1先smoke后全量，设计位于`temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`；按新路径与全val统一流水线执行，
 先64-token smoke再补齐train/val官方metric cache与all64标签，之后逐阶段批准Stage 2单测/100-iter、
 Stage 3正式训练与一次navtest终评。旧验证清单仅1069帧，必须扩为独立18179帧清单；两层数值门槛见DECISIONS。
 此路线未开始实现/训练，不放开底座梯度、不做BN重校准。脏地图清洗等其他方向仍未授权。
