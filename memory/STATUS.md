@@ -11,7 +11,7 @@
 同张量官方子分误差0；固定旧索引top-1均值差−8.2422e-7、Oracle差−6.9104e-7。单帧近tie翻转使原生top-1差+0.00028463。
 用户已授权以固定旧索引、近tie归因、yaw p99<0.002/max<0.01且孤立尾点的规则自动放行；`smoke_release_gate.json`全部通过。
 全量Stage 1已于2026-12-11 17:42 CST启动，驱动PID1670782：32-worker官方metric cache与4卡batch2导出并行，之后24-worker all64评分与全量审计。
-启动时仅新建16条train metric cache（52.70s/8workers）；旧1069条SHA逐项未改。全量结果尚未完成，不能报告全量Oracle或分布。17:46 CST早期检查：新metric2491条、候选3072帧，驱动存活；当前外推整个Stage 1约5–7h，非完成承诺。
+启动时仅新建16条train metric cache（52.70s/8workers）；旧1069条SHA逐项未改。全量结果尚未完成，不能报告全量Oracle或分布。17:51 CST早期检查：新metric8611条、候选6144帧，驱动存活；当前外推整个Stage 1约5–7h，非完成承诺。
 当前manifest为`work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/`，identity=`ceeb11fe…5bb8dfa`；运行证据`full_run.json`、`logs/`，实验报告`reports/NAVSIM_DEPTH_LISTWISE_SCORER.md`。
 四项修正已锁定：模型无关metric cache路径、完整val统一重导出/评分、Stage 2 tau_s=0.1、统一EP/TTC列序及sigma=0.5m。
 本地`temp/watch_listwise_stage1.py`仅观察现有驱动，退出0后核验/取回全量审计并原位更新报告和STATUS；不重启计算、不进入Stage 2。
