@@ -2,25 +2,34 @@
 
 最后更新：2026-12-12。两项工程的既有测试使用项目服务器及原厂 PPU。
 
-## NAVSIM depth Listwise Scorer 当前门控
+## NAVSIM depth Listwise Scorer 最终交付
 
-Stage 1全量已完成并获用户验收；Stage 2全部通过，已按用户追加授权自动启动Stage 3。
-CPU 11项单测、真实8-token冻结/缓存对齐及4卡100-iter已通过；参数3,665,958。
-50–100步sub/rank/im梯度范数均值0.952180/1.603015/0.750351，rank/sub=1.683521；三loss均下降。
-底座754项state含267个BN buffer最大差0、grad None，候选同进程bit-exact；canonical对齐xy max/p99=1.436/0.584mm、yaw max=.000510rad。
-全量val双基线PDMS：原生0.869410195、DDC=0/IMI=.03为0.870544202，18179帧无重复/遗漏。
-扣除逐loss梯度诊断后吞吐25.09帧/s，train单epoch暂估56.52min，完整val约9.87min，8epoch train+val约8.85h（另计启动/I/O/终评）。
-Stage 3 driver PID1869587，2026-12-12 00:22:27 CST启动；目录`work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/`，TB为`tb/`。
-从seed0重新训练8epoch；每epoch完整val EMA选优，之后自动单次navtest12146、官方top-1复算与报告。实时状态`pipeline_status.json`；目前无正式训练/终评结论。
-用户追加自动放行：全部单测和物理4–7、global32的100步稳定门控通过，50–100步rank/sub梯度范数比在[0.1,10]且三loss正常下降/收敛，直接8epoch训练、完整val EMA选优和单次navtest终评；否则立即暂停。
-实现快照`a8933ae`，manifest identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`；最终统计见`reports/NAVSIM_DEPTH_LISTWISE_SCORER.md`。
-smoke采用用户明确批准的近tie/孤立yaw尾点规则；参数、BN、候选同进程零漂移，完整门控见`smoke_release_gate.json`。
-新metric cache位于模型无关`work_dirs/navsim/metric_cache_navtrain/`，102219条新缓存+1069条旧只读引用；完整val候选与评分统一重生成。
-已补齐标准CSV与model-independent token_index，官方Loader精确读取103288条映射并完成新train/新val/旧val样本装载。最终交付入口`stage1_delivery.json`、`stage1_status.json`。
-全量墙钟4h00m50s；33.7508GiB metric载荷，raw/all64各0.6750/0.8723GiB；810份分片SHA与全部清单内metric身份核验通过。
-train: 85109帧/978logs，64-Oracle PDMS=0.991108695，native top-1=0.914634329。
-val: 18179帧/214logs，64-Oracle PDMS=0.977780887，native top-1=0.869410195。
-Stage 2锁定tau_gt=tau_s=0.1、子头顺序[NC,DAC,EP,TTC,Comfort]、sigma=0.5m、loss权重1:1:1；不自动调整。
+Stage 1–3均已完成，正式训练/终评实现快照`7b38d93`。8 epoch共21272次更新，完整val各18179帧；
+仅按val EMA PDMS选中Scorer epoch5/update13295，val PDMS=0.881776865。生成器仍为原depth epoch8 EMA。
+单次navtest覆盖12146帧/136logs；官方top-1 PDMS=0.887720770943，七项分数对canonical all64最大差2.98008e-8。
+原生depth=0.881682497、DDC=0/IMI=.03=0.883501027、base=0.884120183（base为另一生成器）。
+相对depth原生+0.603827个百分点，95% log-bootstrap CI=[−0.180708,+1.371654]个百分点，跨零，尚未证实稳定提升。
+Oracle−Selected断层由10.2968分降至9.6930分，仅回收5.8642%；EP改善但NC/TTC下降，选中ADE由0.8512升至2.1477m，高速段退化。
+本轮未改变生产原生默认配置，未做额外调参、追加训练或第二次navtest择优。
+
+独立交付审计通过：8轮val的token/索引/七项均值重算误差0，train/val/navtest token及log零交集；
+best EMA与epoch5 EMA逐张量相等，SHA与测试前锁定记录一致，保存S的argmax与选轨完全相同。
+四卡训练前后底座state SHA完全相同，物理节点仅4–7；最终官方评分使用的选中轨与原canonical张量bit-exact。
+最终审计与数值：`eval_results/e2e/navsim_depth_listwise_scorer/navtest/{delivery_audit,delivery}.json`；
+报告`reports/NAVSIM_DEPTH_LISTWISE_SCORER.md`；权重`work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/best_ema.pth`（加载ema键）。
+checkpoint SHA256=`e5b085e92103d10b43234b552c277952e016d2b521e5f662e5087a315770a431`。
+全流水线于2026-12-12 00:22:27–09:52:08 CST完成，约9h29m41s，pipeline_status=complete；训练+逐轮val含启动约9h19m04s。
+TensorBoard在同一stage3_train/tb/；训练每epoch85088/85109帧（固定global32丢弃最后不完整batch，逐epoch重排），val不漏尾不重复。
+
+Stage 2：3,665,958参数；CPU11项、真实8-token及4卡global32的100-iter全部通过，loss权重1:1:1未改。
+50–100步sub/rank/im梯度范数均值0.952180/1.603015/0.750351，rank/sub=1.683521，三loss下降。
+底座754项state含267个BN buffer最大差0、grad None、候选同进程零漂移；对canonical的xy max/p99=1.436/0.584mm、yaw max=.000510rad。
+Stage 2全量val双基线PDMS=0.869410195 / 0.870544202，确定性TF32、tau_gt=tau_s=.1、sigma=.5m、五子头[NC,DAC,EP,TTC,Comfort]。
+
+Stage 1：train85109/val18179缓存100%覆盖；Oracle PDMS=0.991108695/0.977780887，native=0.914634329/0.869410195。
+模型无关`work_dirs/navsim/metric_cache_navtrain/`含102219新文件+1069旧只读索引引用，标准CSV/token_index覆盖103288帧。
+metric载荷33.7508GiB，raw/all64分别0.6750/0.8723GiB；Stage 1用时4h00m50s，810分片及清单内metric身份审计通过。
+manifest identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`；旧资产保持原位。
 
 ## BEV-Planner
 

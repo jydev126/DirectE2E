@@ -2,7 +2,7 @@
 
 ## 问题、授权与控制变量
 
-研究问题是：冻结`configs/e2e/navsim_depth.json`与epoch8 EMA的视觉/时序/64候选，仅用官方闭环标签和候选交互训练Scorer，能回收多少原有约10.3分的Oracle选轨断层。Stage 1全量已完成并通过验收；Stage 2已授权实施。用户追加Stage 2→3自动放行：全部单测、4卡global32的100步稳定性、第50–100步rank/sub梯度比[0.1,10]与三loss正常下降/收敛同时通过才启动8epoch、完整val EMA选优及单次navtest终评；任一失败暂停。Stage 0既有快照`cebff14`，审计记忆`15e3603`。
+研究问题是：冻结navsim_depth epoch8 EMA视觉/时序/64候选，仅训练官方闭环监督的3.666M Listwise Scorer，能回收多少选轨断层。Stage 1–3均已完成；Stage 2全部门控通过后按用户授权自动训练8epoch，并仅按全量val EMA选出epoch 5，执行一次全量navtest。最终PDMS=0.887720770，比depth原生高0.6038个百分点，回收Oracle断层的5.86%；95% log-bootstrap差值区间为[-0.1807, +1.3717]个百分点，跨零，尚未证实稳定提升。EP改善伴随NC/TTC下降；本轮只取得有限均值收益，未解决大部分选轨断层。
 
 固定checkpoint SHA256 `1bd1c6420dda9a36cf94c813dfe6f05b4c8fd76569ff06272164ebc87186938c`，加载`ema`，epoch8/step21280，完整`eval()`、参数禁止梯度、forward为`no_grad()`；输入仍为4帧8相机、256×704，沿原预处理。seed0，FP32、matmul/cudnn TF32开启，确定性算法开启、cudnn benchmark关闭，默认导出batch2，无增广。物理设备仅4–7，经现有预加载节点保护启动并保存实际设备节点；原厂Torch/SDK不变。实现快照`9e60aae`、确定性/身份校验修正`67df2c3`、用户新规则复核`a8933ae`。
 
@@ -148,7 +148,7 @@ L_sub使用无平滑BCEWithLogits（保留连续EP/NC中间值）；L_rank固定
 
 三项均下降，无需依赖“收敛容忍”判据放行；第50–100步总梯度范数（clip前）均值1.963701。rank/sub范数均值比=**1.683521**，逐步比值均值=1.709261、范围[1.048791,3.192746]；权重继续1:1:1，未调参。
 
-首10步不计稳态：跨rank最大step耗时mean/P50/P95=1.327664/1.378883/2.000983s；扣除逐loss梯度诊断的对应均值=1.275395s，即25.0903帧/s。train每epoch 2659次update、暂估3391.28s（56.52min），保留诊断则3530.26s。训练按seed0每epoch重排，drop最后不完整global batch（每epoch使用85088/85109帧）；val不填充、不漏尾、不重复。
+首10步不计稳态：跨rank最大step耗时mean/P50/P95=1.327664/1.378883/2.000983s；扣除逐loss梯度诊断的对应均值=1.275395s，即25.0903帧/s。全量正式耗时见Stage 3实测表。训练按seed0每epoch重排，每epoch 2659次update，drop最后不完整global batch（使用85088/85109帧）；val不填充、不漏尾、不重复。
 
 完整val双基线与计时均完成，18,179帧/214 logs，无重复/遗漏。100步EMA的val PDMS=0.642766491仅为warmup诊断（尚未完成500步warmup），不作为8epoch性能结论。门控图如下，原始逐步记录与门控JSON均在stage2_gate目录。
 
@@ -163,8 +163,92 @@ L_sub使用无平滑BCEWithLogits（保留连续EP/NC中间值）；L_rank固定
 
 原公式基线严格使用Stage 1 canonical selected；第二基线补算冻结旧头logits（确定性TF32、batch8），保留旧公式epsilon=1e-6和corridor=.2，再对原canonical轨迹查表。其闭环分数对应实际所选原张量。补算原公式有34帧索引变化，PDMS均值0.869489766，对canonical原生均值差+0.000079571；保留作数值诊断，不替换参照线。完整logits/索引在val_baselines.npz。
 
-实测整轮val（含额外原生头）墙钟607.58s，纯查表每rank累计仅0.086–0.099s；扣除补算旧头的串行段后，Scorer正常val估计592.03s（9.87min，含加载/前向/查表，预取重叠可能影响外推）。8epoch训练+逐epoch验证估计31,866.43s（8.85h），另计启动、checkpoint I/O和最终navtest，运行预算约9–10h。
+Stage 2双基线整轮val墙钟607.58s，纯查表每rank累计仅0.086–0.099s；该轮含旧原生头补算，正式每epoch的Scorer验证耗时见下文实测，不把查表耗时当作整轮前向耗时。
 
 最终release.json所有15项检查通过，SHA256=9442e7a8ed02fde20cc8eecb46c5f14c499a2c579db031f7f66f0d0293a208f5。按用户自动授权，2026-12-12 00:22:27 CST启动Stage 3，driver PID1869587。正式训练从seed0新Scorer重新开始8epoch，不接着100步门控权重训练。
 
-Stage 3工作目录：work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/；TB为其tb/子目录。每epoch以完整val EMA PDMS选优（精确并列取较早epoch），raw仅保存诊断。训练完成后自动锁定best EMA，执行一次全量12,146帧navtest、官方top-1独立复算（误差<1e-6）并生成配对log bootstrap与完整对比报告；当前尚未产生正式训练/终评结论。
+Stage 3工作目录为work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/，TensorBoard为tb/子目录。正式训练及终评代码快照7b38d93；全部8epoch、单次navtest和官方top-1复算均完成。未启动额外训练、超参搜索或第二次测试选优；当前生产原生默认配置保持不变。
+
+## Stage 3正式训练与单次navtest终评
+
+8 epoch已完成，按全量18,179帧val EMA PDMS选择epoch 5（0.881776865）。仅此EMA权重执行全量12,146帧navtest一次终评；不根据navtest调整超参或回选raw权重。
+
+| 选轨方法 | PDMS | NC | DAC | EP | TTC | Comfort | DDC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| base_native_different_generator | 0.884120 | 0.983534 | 0.968055 | 0.823456 | 0.946320 | 1.000000 | 0.977523 |
+| depth_native_original | 0.881682 | 0.985715 | 0.962045 | 0.820861 | 0.950189 | 0.999918 | 0.978182 |
+| depth_native_ddc0_imi003 | 0.883501 | 0.986086 | 0.964103 | 0.820823 | 0.950930 | 0.999918 | 0.978553 |
+| listwise_ema | 0.887721 | 0.972913 | 0.963609 | 0.870517 | 0.918656 | 0.999424 | 0.956158 |
+| depth_64_oracle | 0.984651 | 0.999918 | 0.999424 | 0.964874 | 0.999094 | 1.000000 | 0.958093 |
+
+depth三条选轨及Oracle严格使用相同canonical候选；base为另一生成器，仅同token/log配对。DDC=0仅取消选轨中的DDC项，官方评分语义不变；旧公式对照保留corridor=.2。
+
+Oracle−Selected断层由10.2968分变为9.6930分，缩减+0.6038分（PDMS×100）。
+
+新Scorer更改11975/12146帧选择，回收depth原生到64-Oracle差距的5.864%；选中ADE由原生0.851175m升至2.147652m，候选最小ADE=0.222341m。即PDMS小幅均值收益伴随更大的专家轨迹偏离，不能解释为整体规划质量全面改善。
+
+按log聚类有放回重采样5,000次，样本均值差及95%区间：
+
+- 新Scorer − base_native_different_generator: +0.0036006，95% CI [-0.0037813, +0.0108426]。
+- 新Scorer − depth_native_original: +0.0060383，95% CI [-0.0018071, +0.0137165]。
+- 新Scorer − depth_native_ddc0_imi003: +0.0042197，95% CI [-0.0032574, +0.0113420]。
+
+官方top-1独立复算覆盖12,146/12,146，七项分数对all64查表最大差=2.980e-08，低于1e-6。保存选轨均为原canonical张量。
+
+单种子、单次正式终评；统计区间反映log采样波动，不覆盖训练种子方差。速度/转弯/静止切片及完整逐epoch数据见delivery.json。
+
+![完整val EMA曲线](../figure/e2e/navsim_depth_listwise_scorer/val_ema.png)
+
+### 全量验证与训练实测
+
+| epoch | updates | val EMA PDMS | L_sub均值 | L_rank均值 | L_im均值 | train步耗时合计/min | val墙钟/min |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2659 | 0.850393166 | 0.278653 | 0.265604 | 3.453325 | 60.12 | 10.17 |
+| 2 | 5318 | 0.869489774 | 0.247484 | 0.240520 | 3.346403 | 59.31 | 10.12 |
+| 3 | 7977 | 0.876148158 | 0.238209 | 0.230815 | 3.321438 | 59.42 | 10.16 |
+| 4 | 10636 | 0.878484850 | 0.231792 | 0.222531 | 3.299715 | 59.66 | 9.97 |
+| 5 | 13295 | 0.881776865 | 0.226477 | 0.214447 | 3.277108 | 59.30 | 10.02 |
+| 6 | 15954 | 0.881549103 | 0.222432 | 0.206885 | 3.254199 | 59.30 | 10.10 |
+| 7 | 18613 | 0.880912972 | 0.219578 | 0.201054 | 3.233884 | 59.37 | 10.00 |
+| 8 | 21272 | 0.881666394 | 0.218223 | 0.197818 | 3.221686 | 59.89 | 9.97 |
+
+训练+逐轮验证实测9.2907小时（rank计时，启动单独计）；峰值allocated=3.4508GiB/卡。未改变500步warmup、8epoch cosine、AdamW lr=1e-4/wd=.01、clip=5或EMA decay=.999。
+
+![全量训练loss曲线](../figure/e2e/navsim_depth_listwise_scorer/training_losses.png)
+
+### 速度、转弯与静止切片
+
+速度按输入自车速度范数分段；转弯按原生canonical候选4s末点|yaw|≥0.2rad划分，不是实测方向盘转角。两组切片分别覆盖全部帧，彼此有交叉。改善/变差以逐帧PDMS差绝对值>1e-6计数。
+
+| 切片 | 帧数 | 原生PDMS | 新Scorer PDMS | 差值/百分点 | 改善 | 变差 | 持平 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 静止 <0.5m/s | 848 | 0.940061 | 0.955040 | +1.4979 | 349 | 47 | 452 |
+| 0.5–5m/s | 5149 | 0.897147 | 0.905716 | +0.8569 | 2651 | 564 | 1934 |
+| 5–10m/s | 5181 | 0.855416 | 0.861183 | +0.5767 | 3301 | 843 | 1037 |
+| ≥10m/s | 968 | 0.888870 | 0.875064 | -1.3806 | 643 | 139 | 186 |
+| 末点yaw <0.2rad | 8379 | 0.889467 | 0.890299 | +0.0832 | 4703 | 1178 | 2498 |
+| 末点yaw ≥0.2rad | 3767 | 0.864368 | 0.881987 | +1.7618 | 2241 | 415 | 1111 |
+
+全量相对原生：更换候选11975帧，PDMS改善6944帧、下降1593帧、持平3609帧。
+
+按固定NC→DAC→EP/TTC/Comfort的惩罚展开式，对PDMS均值差作加法核算（含前项条件化，不是独立因果贡献）：
+
+| 项 | 对总差值贡献/百分点 |
+|---|---:|
+| NC | -1.28026 |
+| DAC | +0.12350 |
+| EP | +2.55440 |
+| TTC | -0.78558 |
+| Comfort | -0.00823 |
+
+### 独立交付审计
+
+全部8轮val各18,179帧的token、索引及七项查表均值重算通过（最大差0.000e+00）；train/val/navtest在token及log上均零交集。best EMA与epoch 5保存的EMA逐张量一致，update/EMA counter=13295，其SHA与navtest前锁定记录一致。
+
+四卡全程冻结state SHA一致、设备节点仅4–7。官方top-1的12,146条选中轨与原canonical逐字节一致，七项评分最大差2.980e-08。保存score的argmax与选轨100%一致；独立float64重算S最大差9.709e-07，高精度argmax近tie差异0帧，最坏score regret=0.000e+00。
+
+[独立审计清单与SHA](../eval_results/e2e/navsim_depth_listwise_scorer/navtest/delivery_audit.json)；[完整数值交付](../eval_results/e2e/navsim_depth_listwise_scorer/navtest/delivery.json)。
+
+全流水线实测9.4948小时：训练及逐轮验证（含启动）9.3177小时，navtest推理进程569.19s，独立官方复算55.50s。状态complete；后续只读审计与文档整理不计入这段模型流水线耗时。
+
+交付入口：[锁定配置](../configs/e2e/navsim_depth_listwise_scorer.json)、[最优Scorer checkpoint](../work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/best_ema.pth)（加载ema键，冻结底座复用原depth epoch8 EMA）、[独立审计程序](../env/e2e/audit_navsim_listwise_stage3.py)。

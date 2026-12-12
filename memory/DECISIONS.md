@@ -1,6 +1,7 @@
 # 当前有效决策
 
-- 2026-12-12 NAVSIM depth Listwise Scorer：Stage 1全部验收通过，用户批准Stage 2实现/全单测/4卡100-iter。
+- 2026-12-12 NAVSIM depth Listwise Scorer：Stage 1–3已完成交付；以下用户授权与约束已完整执行。
+  单次navtest有限均值收益的95%区间跨零，原生生产默认保持不变；不据此次navtest追加调参或选择其它checkpoint。
   最新补充授权取代Stage 2停等：单测全过、物理4–7 global32(4×8)100步无OOM/非有限/护栏异常，
   第50–100步rank/sub梯度范数均值比在[0.1,10]且三loss正常下降/收敛，自动启动Stage 3全量8epoch。
   按完整val18179的EMA PDMS选最优；冻结后单次全量navtest12146与官方top-1交叉复算，最终统一报告。

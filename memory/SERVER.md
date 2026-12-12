@@ -6,9 +6,10 @@
 
 - Listwise Stage 2静态11项、真实8-token动态与物理4–7四卡100步均通过；证据、TB、checkpoint位于
   `work_dirs/e2e/navsim_depth_listwise_scorer/stage2_gate/`。峰值allocated约3.21GiB/卡，reserved约4.78GiB/卡。
-  完整val双基线与15项最终放行审计通过；Stage 3 driver PID1869587于2026-12-12 00:22:27 CST启动。
+  完整val双基线与15项放行审计通过；Stage 3于2026-12-12 00:22:27–09:52:08 CST完成，pipeline_status=complete。
   正式训练/日志/TB在`work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/`，以`pipeline_status.json`判定实时状态。
-  从seed0训练8epoch，完整val EMA选优后自动单次navtest+官方top-1复算+报告；原厂SDK/Torch未修改。
+  从seed0训练8epoch，已选epoch5 EMA并完成单次navtest、官方top-1复算和独立交付审计；所有正式进程已结束。
+  最终结果在`eval_results/e2e/navsim_depth_listwise_scorer/navtest/`；原厂SDK/Torch未修改，冻结底座state SHA不变。
 
 - Stage 1模型无关官方navtrain metric cache新路径为`/ada/yjy/DirectE2E/work_dirs/navsim/metric_cache_navtrain/`，
   绑定官方源码、split、地图与raw log SHA；旧1069帧`work_dirs/e2e/navsim_depth_scorer/metric_cache_val/`只读引用。
