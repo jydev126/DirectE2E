@@ -2,7 +2,16 @@
 
 - 仅允许物理 PPU 4、5、6、7。用户已再次纠正本轮设备分配；禁止用环境遮罩或逻辑编号替代实际映射核验。V2-A 必须经 `env/navsim/launch_v2a.sh` 启动：项目级预加载保护拒绝打开前四卡节点，进程启动核验实际节点仅为 4–7；只处理本项目进程，不干预其他任务。
 
-最后更新：2026-12-14
+最后更新：2026-12-15
+
+- 八摄 V5-A 服务器工作目录 `work_dirs/e2e/navsim_v5a_ego3d/eight_cam/`。
+  `cache/sample_train.json`、`gate/summary.json` 已通过。后台启动器 PID 3882717，
+  `stage` 为当前阶段，先查 `full_cache.log`、`full_cache.exit`、`train.log`、`train.exit` 和 `pipeline.exit`。
+  门禁和训练的 TensorBoard 路径分别是 `gate/tb` 和 `train/tb`。全量缓存与训练串行执行，
+  运行中不重复启动，不更换门禁绑定源码或教师。训练阶段只读缓存。启动与依赖见
+  [八摄入口](../env/README.md#navsim-v5-a-八摄线性-3d-rope)。
+  教师在 `ckpts/v5a/`，独立依赖在 `work_dirs/v5a_runtime/packages/`，Apple 源码在
+  `temp/v5a/ml-depth-pro-2-main/`，缓存完成前须保留。未修改原厂 Torch 或 SDK。
 
 - 全训练 TensorBoard 入口 `bash env/e2e/tensorboard.sh` 已同步服务器并实测，固定
   `127.0.0.1:6006`，默认停止本项目旧实例并后台重启。按当前用户、项目路径和端口识别，
