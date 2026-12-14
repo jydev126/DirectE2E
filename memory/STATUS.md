@@ -34,9 +34,14 @@ Depth + Listwise v1、V3-A 和 V4，原 nuScenes 五个配置及四条记录保�
 支持 navtrain val 单日志或全部 214 个日志（18,179 帧）。已核对 145,432 个相机路径引用、
 57 份 checkpoint 的 113 个权重选项及其训练元数据。可切换 EMA/raw 与历史轮次。
 Listwise 使用第 5 轮 EMA 和原 Depth 第 8 轮冻结候选。V3-A 与 V4 的验证最佳轮均为第 8 轮。
-V2-A 和 Depth 的质量头与模仿头直接读取末层候选特征，分别预测五项和六项质量，Depth 多顺行合规。
-V3-A 与 V4 的独立评分器重新读取时序 BEV，按候选位姿预测道路、碰撞和前瞻三项安全分。
-这四个模型的导航指令均只进入模仿分支。
+V2-A、Base 和 Depth 的质量头与模仿头均复用生成器末层 query。第三层沿第二层轨迹每个路点采样 12 个 BEV 特征，
+再融合全局 BEV 注意力和自车状态；所得 query 同时驱动末次轨迹修正和两个评分头。V2-A 预测五项质量，Base 和 Depth 多一项顺行合规。
+Depth + Listwise v1 固定 Depth 生成器和 BEV，只训练读取末层位姿与 BEV 的独立评分器。
+V3-A 与 V4 的独立评分器重新读取时序 BEV，按候选位姿预测道路、碰撞和前瞻三项安全分，
+评分损失通过 BEV 更新共享视觉编码，输入的末层位姿在评分入口截断梯度。
+V3-A 三层精修逐步位移与航向。V4 三层精修加速度与归一化曲率，初始锚点和每层均从实测纵向速度积分，
+8 步位姿供评分与最终输出，20 步位姿供训练时道路势能和道路合规标签。
+上述各版的导航指令均只进入模仿分支。
 
 日志 0038 有六个版本的 8 帧回放，另有 V4 第 12 轮 EMA。每帧显示八相机、地图、目标、
 4 秒专家和模型轨迹、64 条候选、伪 GT、分项概率及固定选轨的两轴 BEV 归因。
@@ -173,8 +178,13 @@ navtest 默认/适配选轨各 591/620 帧零分，相对 V2-A 默认 ADE 下降
 
 `configs/e2e/navsim_v3_potential.json` 无检测或分割头，保留当前帧深度监督。四帧八相机经 R50、FPN 和深度网络逐帧编码，
 前向与反向投影相加，历史三帧 BEV 对齐当前帧后融合。生成器和评分器均读取自车速度、加速度与同一份时序 BEV。
-评分器对末层 64 条候选的位姿截断梯度，安全与模仿共享沿轨每步 9 点采样、全局 BEV 注意力与候选间交互。
-导航指令只进入模仿分支。道路 SDF 和未来框用于生成势能与逐轨安全标签，前瞻分别为 0.5 s（上限 6 m）和 0.8 s。
+评分器对末层 64 条候选的位姿截断梯度，将轨迹编码、沿轨每步 9 点采样编码和自车编码相加，
+再过两个全局 BEV 交叉注意力、候选自注意力与 FFN 组成的交互块。安全头拼接交互输出与局部采样编码，
+导航指令仅经门控进入模仿头。道路 SDF 和未来框用于生成势能与逐轨安全标签，前瞻分别为 0.5 s（上限 6 m）和 0.8 s。
+V3-A 与 V4 对三层输出的全部 64 候选计算道路、避撞和平滑损失，按 0.2/0.4/1 归一加权。
+V2-A 系列已对末层全部候选使用固定 0.2 m 余量的平方碰撞惩罚；其评分梯度经过候选解码器回到 BEV。
+道路净距取圆心 SDF 减车身圆半径，避撞净距取圆心到同一时刻未来旋转框的有符号距离减半径，
+按每辆车取最危险的圆并对有效车辆求和，另加 0.5 倍前瞻探针势能。专家净距只修正生成势能的安全余量和零点。
 三项安全分均做二分类，V3-A 只对碰撞与前瞻增加帧内成对排序损失，V4 还对道路做成对排序。
 推理用预测分数和运动学惩罚选轨。服务器 v2a/cache 及 SQLite、manifests_v3 对齐通过，
 train 85,109 帧 / 978 logs，val 18,179 帧 / 214 logs。全量真轨出现净余量 <−0.25 m 的道路、
@@ -576,6 +586,7 @@ TTC=0.9544706076、Comfort=0.9996706735、Driving Direction Compliance=0.9816400
 - **NAVSIM（新增独立 `configs/e2e/navsim_base.json`，保留历史 `configs/navsim/bev_planner_v2a.json` 不改）**：`use_aux_heads: false`、`num_quality: 6`、`scoring_mode: "expected_pdms"`、`detach_history: true`、`per_device_batch_size: 4`；同步接入上述全部数学与算力修复，`env/navsim/build_v2a_cache.py` 新增 `--lane-dir-only` 支持在既有 103,288 帧缓存上增量补写 `lane_dir.npy` 避免全量重建，`v2a_data.py` 在无辅助头时跳过加载 `semantics`/`det_boxes`，并保持对 5 维历史 `epoch_8.pth` 的严格加载兼容。
 - **NAVSIM 重训及评分（2026-12-09）**：`configs/e2e/navsim_base.json` 从 nuImages 初始化的 8 epoch 训练已完成，21,280 次更新、EMA 21,280 次，训练 commit `69c17b70ff282d1afa982614f94845134613f446`，最终验证覆盖 18,179 样本，ADE 0.876928、FDE 2.063991、进度比 0.995913。`work_dirs/e2e/navsim_base_train/epoch_8.pth` SHA256 `9626c18b652694bf38f2461e438b5ffc9d01bb8da608e833bbba70616d49eac8`。TensorBoard 两次训练日志均已写入，比较服务见 SERVER。Final EMA 的官方 navtest 单 token 预检通过；Final EMA 官方 navtest 4 分片评测已完成并合并，12146/12146 有效：PDMS 0.88412018、NC 0.98353367、DAC 0.96805533、EP 0.82345608、TTC 0.94631978、Comfort 1.0、DDC 0.97752346。四分片均 exit 0；三层各64候选、质量/模仿 logits、分数与选轨 raw 留在服务器 `eval_results/e2e/navsim_base_final_ema_pdms_raw/`。独立 CPU 审计全体 token 与选中轨迹及官方公式通过，最大航向误差 1.79e-7 rad；逐帧 CSV、汇总与审计已取回本地同路径。与旧 V2-A expected_pdms 0.8863 的对照存在模型及训练变化，不能单独归因辅助头。
 - **NAVSIM DirectE2E Step 1 全量 64 提案诊断（2026-12-10）**：纯 CPU 运行 `env/navsim/eval_all64_pdms.py`（commit `fdfc363`）生成服务器 `eval_results/e2e/navsim_base_final_ema_pdms_raw/all64_pdm_table.npz` 与本地 `all64_diagnostic.json`（最大 CSV 误差 `5.96e-8`）。64 提案 Oracle 天花板达 **0.98457**（NC 0.99984、DAC 0.99951、EP 0.96440、TTC 0.99909、Comfort 1.0）；零拟合探索显示空间邻域共识（`nb_s0.5_a0.5`: 0.88521，TTC +0.69%）与降低 DDC 权重（`w_ddc=0.25`: 0.88549，DDC 不降）有效，零拟合理论组合 `zero_fit_combo_no_len` 达 **0.88612**（DAC 0.97011），而旧 V2-A 长度先验 `calibrated_pdms` 在本模型上回落至 0.87659。
+  同一批 navtest 的 12,146 帧 × 64 条末层候选，逐条按官方 v1.1 PDMS 计零分。复算各自的候选表，带检测/分割监督的 V2-A 为 96,337/777,344（12.3931%），无检测/分割的 Base 为 128,600/777,344（16.5435%），Depth 为 125,588/777,344（16.1560%）。
 - **NAVSIM DirectE2E Step 2 零泄露 `navtrain-val` 校准与重排器（2026-12-10）**：在物理 PPU 4–7（与 nuScenes 并行，峰值仅 1,618 MiB）完成 `env/navsim/dump_val_all64.py` 导出 18,179 `navtrain-val` 样本（`ep8_ema / ep8_raw / ep7_ema`），随后纯 CPU 运行 `env/navsim/fit_val_calibrator.py`（5 折按 214 log 分组，零 `navtest` 调参）：Method A（`unbiased_ls + ddc_soft_guard_0.1 + rel2.5 + w_dac=1.3`）经官方 `pdm_score()` 12,146 样本全量复算达 **0.88480**（+0.00068，DAC 0.96929、EP 0.82373、TTC 0.94673、DDC 0.97711，证据取回 `eval_results/e2e/navsim_base_exp2_verified/`）；46 维 MLP 重排器过拟合 proxy（val 0.9266 → navtest 0.88389）；同锚点集成（`ep8_raw/ep7_ema`）在 val 仅 +0.00033 未达阈值。持续实验记录见 [NAVSIM_DIRECTE2E_EXPERIMENTS.md](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md)。
 - **nuScenes DirectE2E 6 维重训完成（2026-12-10，已修复 EMA/BN 失配）**：此前 `work_dirs/e2e/nuscenes_base_train`（commit `fdfc363`）在第 2 轮末因 EMA 验证 `progress_ratio=0.376449` 触发 `<0.60` 自动止损；对照诊断实证原始 `model` 健康，根因是无预热固定 `ema_decay=0.999` 叠加直接拷贝 `model` BN 缓冲导致非主干 BN 最高 ~700× 方差失配。已在 `env/e2e/train_nuscenes.py` 完成四项修复并在 `work_dirs/e2e/nuscenes_base_train_v2` 完成干净 12 epoch / 10,548 步连续训练（`completed.json` 已落盘）。Final EMA（`epoch_12.pth`，SHA256 `de19bf656c2e50895078a1e554a0686ae47b4dcd8ac65c9cb30a70b750071a6e`）全量验证（6,019 token / 5,119 完整 3s）：原生 BEV-Planner 协议 Avg L2=`0.627686 m`（1/2/3s `0.300642/0.588085/0.994332 m`）、CR=`0.364655%`、CCR=`0.664192%`；训练内几何口径 3s CR=`1.230709%`、DAC=`97.694862%`、DDC=`99.081904%`、minADE=`0.230367 m`、总路程比=`1.033706`；不同碰撞口径不混用。产物已取回 `eval_results/e2e/nuscenes_base_v2_final_ema/`。另完成 `epoch_10.pth` EMA（SHA256 `e2b0aba78e69b59b72361c96ef35240c7bcb6eb00f0c65cea72d92fd1db961f7`）全量评测（`eval_results/e2e/nuscenes_base_v2_ep10_ema/`）：原生 Avg L2=`0.588453 m`（1/2/3s `0.2911/0.5519/0.9223 m`）、CR=`0.371166%`、CCR=`0.722797%`，训练几何 3s CR=`1.250%`、DAC=`97.812%`、minADE=`0.2291 m`、路程比=`1.0209`。
 - **双数据集零重训深度诊断、尾帧前缀审计与 `val_replay` 适配（2026-12-10）**：
@@ -672,6 +683,13 @@ backbone 6.00862/0.239959/8.30385。最终配置与 `benchmark/benchmark_verifie
 8 epoch / 21280 更新已获后台启动授权；从 Epoch 2 末起另加 val 总路程比 <0.60 熔断。
 
 ## 文档与产物
+
+[V4 周报](../reports/v4_weekly.md) 的四处配图已替换为 [PNG](../figure/e2e/v4_weekly/)，
+生成入口为 `python -m env.e2e.plot_v4_weekly`。模型对照和分项图用既有 navtest 记录，
+跟踪图用同批 500 帧验证回放，V3-A 已训练候选逐状态位置误差中位数为 0.730628 m。
+势场示意节选 CHOMP 图 2 和 Wolf & Burdick 图 3、5，原文来源与校验值见脚本。
+周报架构图沿用基线的生成、评分与选轨布局，V3-A、V4 共用逐层势场监督分支，生成器分别标明轨迹锚点精修与控制锚点积分。
+周报正文采用用户提供的 12 月 14 日定稿，保留相对路径的图文包在 `temp/v4_weekly.zip`。
 
 现有文档持续原位更新。`reports/`保留基线、推理修复、消融与工程改造报告；
 简单改造报告保留Phase 0实测及本轮实现、门禁证据；用户指定独立设计与完整验收报告分别为BEVPLANNER_FB_MMP_DESIGN.md和BEVPLANNER_FB_MMP_RESULTS.md。
