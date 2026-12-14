@@ -356,6 +356,53 @@ python -m env.e2e.summarize_v4_navtest --val "$valroot/official_summary.json" \
 第 8 轮 v1.1 的 `top1.csv`、NumPy、Matplotlib 和中文字体。输出速度分层、零分切换和失分分解
 到 `epdms_epoch_8/diagnostics.json`，图件在 `figure/e2e/navsim_epdms_navtest/v4_comparison.png`。
 
+## NAVSIM V5-A 八摄线性 3D-RoPE
+
+配置为 `configs/e2e/navsim_v5a_ego3d.json`，当前任务在服务器
+`work_dirs/e2e/navsim_v5a_ego3d/eight_cam/` 下。先读 `stage`、`*.exit` 和
+`full_cache.log` 或 `train.log`。已有任务时不重复启动。只在现有环境下运行，禁止替换原厂 Torch。
+
+- [DINOv3 ViT-S/16](https://huggingface.co/timm/vit_small_patch16_dinov3.lvd1689m)
+  和 [Depth Pro 2-S](https://huggingface.co/apple/DepthPro2-S) 均用各仓库的 `model.safetensors`。
+  按配置改名存入 `ckpts/v5a/`，加载前核验 SHA256。冻结教师使用离线模式。
+- [Apple 代码](https://github.com/apple-aiml-research/ml-depth-pro-2) 的
+  `src/depth_pro_2` 与许可证保存在项目 `temp/v5a/ml-depth-pro-2-main/`。
+  归档 SHA256 为 `b028a97a425537cdaf45dee83bd6ef9fb897bec447e7833583d90db77bfc0e77`。
+  仅缓存进程优先加载 `work_dirs/v5a_runtime/packages/` 中独立解包的
+  timm 1.0.27、pillow-heif 1.1.1。其余复用原 NAVSIM 环境。
+- 原图 1080×1920 校正后逐相机传入真实 fx。Depth Pro 2 用 BF16 自混合精度，
+  以互不重叠的整像素块按 25% 分位数汇聚光轴深度，正无穷对应无限远，屏蔽超距。
+  DINOv3 用 448×784 的归一化图像，剔除 5 个前缀，平均汇聚 patch。
+  八路顺序严格复用 `env/navsim/data.py`。每个 NPZ 含 [3584,384] 与 [3584,3] FP16 及
+  [3584] 布尔掩码。八摄通用深度范围 0.5–150 m，自车 z ≤4.5 m，按原位置保留。
+  全量 103,288 帧未压缩约 267 GiB。按 token、split、索引、代码、教师、文件校验和检查身份。
+
+从空工作目录复跑时，按下列顺序分阶段执行，先核查抽样和门禁，勿覆盖已有证据。
+
+```bash
+cd /ada/yjy/DirectE2E
+cfg=configs/e2e/navsim_v5a_ego3d.json
+ckpt=work_dirs/e2e/navsim_v4_kinematic/train/epoch_8.pth
+out=work_dirs/e2e/navsim_v5a_ego3d/eight_cam
+mkdir -p "$out"
+ddp=(bash env/navsim/launch_v2a.sh -m torch.distributed.run --standalone --max_restarts=0 --nproc_per_node=4 -m)
+"${ddp[@]}" env.e2e.build_ego3d_cache --config "$cfg" --stage sample > "$out/sample.log" 2>&1
+( source env/navsim-env.sh
+  export CUDA_VISIBLE_DEVICES="" LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
+  python -m env.e2e.test_v5a -v )
+( "${ddp[@]}" env.e2e.v5a_train --config "$cfg" --ckpt "$ckpt" --stage gate
+  echo "$?" > "$out/gate.exit" ) > "$out/gate.log" 2>&1
+nohup bash env/e2e/v5a_run.sh "$cfg" "$ckpt" > "$out/pipeline.log" 2>&1 < /dev/null &
+```
+
+`gate/summary.json`、`gate/iterations.jsonl` 及 `gate/release.json` 为放行证据。
+全缓存和训练都会重新核对门禁及文件身份。全量缓存通过后才从 V4 第 8 轮 EMA 重建模型，
+不沿用 100 步参数。固定 4×8、seed 0、AdamW、初始目标学习率 1e−4、1000 步预热、
+余弦退火、裁剪 35、EMA 0.999，最多 12 轮。每轮在 18,179 帧 val 上导出 EMA 选轨，
+CPU 24 worker 用官方 v1.1 PDMS 评分。训练和门禁各自的 `tb/` 由项目 TensorBoard 收录。
+正式训练在 `train/` 写入 `iterations.jsonl`、`val/epoch_*/scores.npz`、`curve.json`、
+`best.ckpt` 和结束时的 `completed.json`。分数按 0–1，历史最佳更新与连续下降判断分开。
+
 ## NAVSIM V2-A
 
 独立配置为 `configs/navsim/bev_planner_v2a.json`。新增入口与 v1 分开，

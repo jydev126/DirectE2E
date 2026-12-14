@@ -1,0 +1,23 @@
+{
+  "planner": "V5-A",
+  "v4_config": "configs/e2e/navsim_v4_kinematic.json",
+  "v4_ema_sha256": "bf3a9bdd51140004358631190a221444f2e175cb467eeb8a3398ab182aec5ba3",
+  "index": "work_dirs/navsim/navtrain.sqlite",
+  "manifests": "work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3",
+  "work_dir": "work_dirs/e2e/navsim_v5a_ego3d/eight_cam",
+  "teachers": {
+    "dinov3": "ckpts/v5a/dinov3-timm.safetensors",
+    "depthpro2": "ckpts/v5a/depthpro2-s.safetensors",
+    "dinov3_sha256": "2a1ec16ae28ffa07bc0ead0241ee7df9fc26451fe6f9f839b7b3afa0a906b040",
+    "depthpro2_sha256": "583c4d630779fd231f969c738733624963ad34bd3c29f9c64088257e3436f97c",
+    "dino_hw": [448, 784]
+  },
+  "epochs": 12,
+  "seed": 0,
+  "per_device_batch_size": 8,
+  "lr": 0.0001,
+  "weight_decay": 0.01,
+  "warmup_steps": 1000,
+  "grad_clip": 35.0,
+  "workers": 3
+}
