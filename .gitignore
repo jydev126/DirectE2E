@@ -24,6 +24,12 @@ __pycache__/
 *.pth
 *.pt
 *.ckpt
+# ONNX exports and external tensor storage
+/onnx/models/
+*.[oO][nN][nN][xX]
+*.[oO][nN][nN][xX].*
+*.[oO][nN][nN][xX]_data*
+*.safetensors
 *.log
 *.log.json
 *.records
