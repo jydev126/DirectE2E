@@ -81,6 +81,27 @@ Listwise Scorer：5项计分子头、DDC权重0、ADE软模仿、全局BEV cross
 Stage 0已通过；Stage 1按用户批准的两层数值门控完成smoke和全量官方缓存/候选/评分，完整val已统一重生成18179帧，旧1069帧仅作只读基准。
 设计位于`temp/NAVSIM_DEPTH_LISTWISE_SCORER_STAGE0.md`，有效数值门槛见DECISIONS。用户追加的Stage 2→3自动放行已执行：单测/100步稳定性/梯度比与loss趋势全过，8epoch及一次navtest终评已完成。
 Stage 1全量缓存与审计已完成（train85109、val18179，100%覆盖），完整val的Oracle–原生选轨差距为10.8371个百分点；Stage 2全部门控通过（rank/sub=1.683521）。Stage 3已完成；仅val选出的epoch5 EMA在navtest官方PDMS=0.887720771，比原生高0.6038个百分点，仅回收5.8642%的Oracle断层，95% log-bootstrap区间跨零。EP改善伴随NC/TTC及高速段退化，尚不足以证明稳定提升；本轮不继续调参或更换生产默认。
-不放开底座梯度、不做BN重校准。脏地图清洗等其他方向仍未授权。
+旧 Listwise Scorer 实验保持冻结底座、无 BN 重校准。
+
+2026-12-12 用户已停止 Listwise Scorer v2，转向 Exp V3-A。以 `configs/e2e/navsim_v3_potential.json`
+检验全候选道路、动态避撞和运动学势能能否改善 64 候选健康度，以及通用物理 Scorer 的零蒸馏选轨表现。
+Scorer 只断开坐标，保留 BEV 梯度，命令仅进入拟人头。12 轮训练、全量 val 评分和 CPU 诊断均已完成。
+2026-12-13 已完成 epoch 8 EMA 默认档 (0, 0.10) 和 val 五折一致的 (0.15, 0.05) 单次 navtest，参数顺序为 (w_prog, w_im)。并行完成 val 道路诊断，静态四角、插值与闭环跟踪的差异见 [V3-A 报告](../reports/NAVSIM_V3_POTENTIAL.md)。
+用户明确暂停 V3-B 的实现和训练。现有 `use_truncated_diffusion=True` 会抛出 NotImplementedError。
+2026-12-13 转入 `configs/e2e/navsim_v4_kinematic.json`，从真实初速积分 64 条控制原语，
+检查 10 Hz RK2 运动学闭环跟踪、76 m 三图层道路 SDF 与道路帧内排序。保持纯视觉、无检测分割头、无仿真器训练监督。
+SDF、锚点覆盖与跟踪、16 项单测和四卡 100 步门禁均已通过。已完成 12 轮训练与官方 val，
+按默认 PDMS 选第 8 轮 EMA。已按用户要求完成 navtest 第 8、12 轮默认选轨对照与第 8 轮单阶段
+EPDMS。第 8 轮 PDMS 0.900395，EPDMS 0.893201。相对 V3-A 默认，零分减少，跨帧舒适度下降。
+
+1. 运动学控制底座已达到 val 候选零分、选轨零分、候选 DAC 归零率 <13.6%、<4.2%、<11.0% 的目标。
+   第 8 轮默认分别为 5.35%、2.78%、3.62%，EP 从 V3-A 的 0.8035 升至 0.8134，ADE 增加 0.0803 m。
+   按日志五折调权提高折外 PDMS，但各折参数不同，独立测试仍用默认参数。
+2. 2–4 周内计划开展跨架构配对干预，比较重感知、开源模块化基线和运动学控制底座。优先查
+   高速切入、弯道路沿、存在 >0.9 备选却选成零分的场景，兼顾 5–10 m/s 的总失分。
+   ≥10 m/s 目标为选轨零分率 <11.5%、折外 PDMS >0.843。区分特征融合和排序问题，覆盖不足再考虑控制空间精修。
+3. 1–2 个月内计划固定 64 候选研究同帧排序，探索 val PDMS ≥0.91。另在 NAVSIM v2 双阶段难例单列
+   强交互增量，试验以点云或几何占用场替换动态障碍物真值框。自监督视觉和视频几何监督替代仍为后续方向。
+
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

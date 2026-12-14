@@ -1,8 +1,222 @@
 # DirectE2E 当前状态
 
-最后更新：2026-12-12。两项工程的既有测试使用项目服务器及原厂 PPU。
+最后更新：2026-12-14。训练和视觉推理使用项目服务器及原厂 PPU。单阶段 EPDMS 用 CPU 评测。
 
-## NAVSIM depth Listwise Scorer 最终交付
+## nuScenes 上的 V4 迁移
+
+`configs/e2e/nuscenes_v4_kinematic.json` 以 NAVSIM V4 第 8 轮 EMA 直接推理，
+保留 64 候选、4 秒生成与默认选轨，按 nuScenes 传感器位移评前 3 秒。
+32 帧 NAVSIM 复核候选坐标、航向和选轨零差。nuScenes val 6,019 帧全部推理，
+完整 5,119 帧上 Avg L2 0.603702 m，原生平均 CR / CCR 为 0.266979% / 0.716286%。
+因 Avg L2 ≥0.4 m，按用户指示用 `configs/e2e/nuscenes_v4_finetune.json` 微调 3 轮。
+物理 4–7，两步预检与正式前两步六项损失及梯度范数一致。23,930 帧训练、2,244 步及 EMA 更新完成，
+末轮 EMA 复测 6,019 帧。完整帧的 1/2/3 秒 L2 为 0.176744 / 0.351679 / 0.610180 m，
+**Avg L2 0.379534 m**，相对直推降低 37.13%。原生平均 CR / CCR 为 0.156281% / 0.332096%。
+场景配对重采样 95% 区间中 L2 与 CCR 的变化均低于零，CR 的变化区间含零。
+两次推理、训练和原生评分均退出 0。取回两组四分片、逐帧评分和训练日志，L2 与选轨已独立复核。
+服务器末轮权重为 `work_dirs/e2e/nuscenes_v4_kinematic/train/epoch_3.pth`，SHA256
+`c10b146102319f75eab10713a97cca8d9ac884863fa99212ceb16c4818ec773d`。
+本地对照 `eval_results/e2e/nuscenes_v4_kinematic/paired.json`。
+见 [评测与边界](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md#11-navsim-v4-迁移到-nuscenes-的开环评测)
+和 [复跑说明](../env/README.md#nuscenes-上的-navsim-v4-迁移)。
+
+续训已于 2026-12-14 早停。恢复第 3 轮 raw、AdamW 和 EMA，新增 2,244 步，累计 4,488 步。
+补测第 1、2 轮后，按同一训练子集校准 BN、默认选轨和完整 5,119 帧统计，
+第 1–6 轮 Avg L2 依次为 0.387603、0.381673、**0.379534**、0.382806、0.384224、0.385465 m。
+最低仍为原第 3 轮 EMA。后续三轮训练损失下降、验证误差回升，按场景配对的差值区间均含零。
+新增各轮只复算开环轨迹误差，未重算 CR/CCR。服务器工作目录下 `continued/completed.json`
+记录停止原因，`early/` 是前两轮校准副本。[逐轮数据](../eval_results/e2e/nuscenes_v4_kinematic/continued/curve.json)。
+
+## 交互验证推理与回放
+
+[NAVSIM 页面](http://127.0.0.1:18761/?dataset=NAVSIM) 已接入完整训练的 V2-A、Base、Depth、
+Depth + Listwise v1、V3-A 和 V4，原 nuScenes 五个配置及四条记录保留。
+支持 navtrain val 单日志或全部 214 个日志（18,179 帧）。已核对 145,432 个相机路径引用、
+57 份 checkpoint 的 113 个权重选项及其训练元数据。可切换 EMA/raw 与历史轮次。
+Listwise 使用第 5 轮 EMA 和原 Depth 第 8 轮冻结候选。V3-A 与 V4 的验证最佳轮均为第 8 轮。
+V2-A 和 Depth 的质量头与模仿头直接读取末层候选特征，分别预测五项和六项质量，Depth 多顺行合规。
+V3-A 与 V4 的独立评分器重新读取时序 BEV，按候选位姿预测道路、碰撞和前瞻三项安全分。
+这四个模型的导航指令均只进入模仿分支。
+
+日志 0038 有六个版本的 8 帧回放，另有 V4 第 12 轮 EMA。每帧显示八相机、地图、目标、
+4 秒专家和模型轨迹、64 条候选、伪 GT、分项概率及固定选轨的两轴 BEV 归因。
+这 8 帧上，V3-A 第 8 轮、V4 第 8 和 12 轮的候选坐标、航向、选轨及选中分项概率均与原验证数据一致，
+Listwise 选轨 8/8 一致。日志 0118 另测 V3-A 第 1 轮 raw 的短批、归因补算和离线 HTML。
+本地与服务器各 9 项回归通过。浏览器逐条检查 7 份记录，共解码 448 个相机画面，
+切换模型、历史记录、逐帧播放、缩放及调试 JSON 的双轴逐格最大值均通过。
+验收只跑了小样本，未从页面重跑全量推理或官方评分。
+核对记录在 `work_dirs/val_replay/navsim_compat/` 的 `metadata.json`、`val_logs.json`、
+`verified_batch.json`、`verified_v4_epoch8.json` 及本机 `browser.json`、`offline.json`。
+服务与导出命令见 [env](../env/README.md#验证集推理与交互回放)。
+
+## NAVSIM v2 双阶段 navhard_two_stage
+
+四组冻结 Ep8 EMA 均已完成，结果见 [双阶段报告](../eval_results/e2e/navsim_navhard_two_stage/REPORT.md)。
+本地与服务器同路径 `eval_results/e2e/navsim_navhard_two_stage/` 的 `summary.json`、`summary.csv`、
+`paired_bootstrap.csv`、`stage2_offsets.csv`、逐帧与逐链 CSV、轨迹和核验记录已同步并复算。
+官方 v2.2 三包共 38,537,174,373 字节，已验 SHA256。解压图像、独立 metric cache 和分块保留在服务器该目录。
+共 76 份日志、225 对原始帧和 2,731 对合成帧，9,000 张原始及 109,240 张合成图像。四帧八相机、
+256×704、历史 BEV 对齐、当前速度和加速度及命令沿用 navtest 管线。物理卡 4–7 经 device_guard 校验，
+FP32、确定性 TF32、无 AMP。V4 和 V3-A 取默认 w_prog=0、w_im=0.10，V2-A 与 Base 取 expected_pdms。
+未重训或根据测试选参。NAVSIM `0a380a9` 使用 `run_pdm_score.py` 配 `train_test_split=navhard_two_stage`，
+两阶段均用反应式 IDM。32 帧 Smoke 的 Agent 和提交评分入口最大绝对差 2.22e-16。四组各 5,912/5,912
+有效，CPU 官方评分、权重与公式复算最大差 2.78e-16。服务器 `logs/pipeline.exit` 为 0。
+在本机结果目录执行 `python3 -BS verify_release.py` 可独立复核。
+
+| 模型 | 双阶段 EPDMS | Stage 1 | Stage 2 | 双帧场景零分 | V4 减对照总分差及按日志 95% 区间（百分点） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| V4 | 0.420220 | 0.805346 | 0.518659 | 11/225 | — |
+| V3-A | 0.380378 | 0.777628 | 0.485834 | 18/225 | +3.984 [+0.379, +7.494] |
+| V2-A | 0.375958 | 0.779603 | 0.487552 | 16/225 | +4.426 [+0.381, +8.419] |
+| Base | 0.333476 | 0.735319 | 0.474980 | 29/225 | +8.674 [+4.914, +12.523] |
+
+5,000 次按完整场景或日志的配对 bootstrap 均支持 V4 总分更高。相对 V2-A、V3-A，单阶段 EPDMS
+差的日志区间均含零。预先固定同时间后轴横向偏移绝对值 ≥0.5 m 的 3,633 个合成输入等权诊断。
+V4 对 V3-A 的 DAC、NC、LK 分别为 +2.037、+1.005、+0.083 个百分点，前两项日志区间高于零，
+LK 区间含零。官方加权 Stage 2 的 LK 差为 −3.569 个百分点，其中后继权重变化贡献 −3.933。
+V4 在官方 Stage 2 的进度和扩展舒适度均值低于三组对照。完整模型的差异无法单独归因于 DKM 或 76 m SDF。
+
+## NAVSIM v2 单阶段 navtest EPDMS
+
+复用完整训练后已锁定的 EMA 轨迹与候选，在 `0a380a9` 的非反应式回放下评分。136 个日志、每组
+12,146 帧全部有效，10,040 对相邻帧计入 EC。七组中 V4 第 8 轮 EPDMS 最高，0.893201，
+零分 392 帧（3.23%）。和 V3-A 默认相比高 1.444 个百分点，按日志配对的 95% 区间
+[+0.858, +2.030]。411 帧从零分恢复，159 帧新增零分。DAC 提至 0.983698，EC 降至 0.824402。
+≥10 m/s 的 968 帧 EPDMS 0.932294，5 至 <10 m/s 仍占 248/392 个零分帧。
+见 [七组对照](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md#103-第-8-轮的单阶段-epdms)。
+
+此前六组为 Base 0.881227、Depth 0.878879、Depth + Listwise
+0.832796、V3-A 默认 0.878763、V3-A 验证集调权 0.879013。历史 V2-A 的零拟合选轨为 0.883603。
+Listwise 比同候选 Depth 低 4.608 分，按日志配对的 95% 区间为 [−5.483, −3.685]，EC 从 0.855478
+降到 0.465239。其余五组两两比较的区间均含 0。未重训或更换默认选轨。
+
+逐帧公式复算最大误差 1.11×10⁻¹⁶，跨分片相邻帧的官方 Agent 抽查通过。缓存、评分和抽查退出码均为 0。
+本地和服务器的 `eval_results/e2e/navsim_epdms_navtest/` 已对齐，汇总为 `summary.csv`、`summary.json`。
+见 [实验报告第 9 节](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md#9-完整训练模型的-navsim-v2-单阶段-epdms)。
+
+## NAVSIM Exp V4
+
+端侧静态核查：NAVSIM 8 相机、nuScenes 6 相机，均以 256×704 编码当前与三帧历史，评测入口逐样本重算四帧视觉 BEV。
+两路视觉投影为 NativeLSS 的动态索引与 `index_add`，以及深度加权反投影的 `grid_sample` 和 `gather`。
+历史对齐和规划头沿轨采样也用 `grid_sample`。V4 推理不调用 MMCV MSDeformableAttention，深度网络关闭 DCN。
+76 m 道路 SDF 和未来框用于训练监督，推理评分读取时序 BEV 与候选轨迹。RK2 在初始化及三层精修后各执行一次固定 40 步。
+本地记录未见目标端 batch=1 或与 BEVFormer-Tiny 同硬件、同精度的延迟数据。
+
+2026-12-14 完成 NAVSIM v1.1 navtest。仅按 val 默认 PDMS 选定第 8 轮 EMA，对照第 12 轮 EMA。
+两轮各 32 帧预检全部候选逐坐标一致，仅物理 4–7，各导出 12,146 帧、136 个日志，默认选轨。
+第 8 / 12 轮 PDMS 0.900395 / 0.898386，ADE 0.710814 / 0.715315 m，零分 333 / 366 帧。
+按日志配对 5,000 次，第 8 轮比第 12 轮高 0.201 个百分点，95% 区间 [−0.007,+0.431]。
+比 V3-A 默认高 1.882 个百分点，区间 [+1.308,+2.456]，ADE 增加 0.0741 m。高速 968 帧
+PDMS 0.932424 / 0.930609。两轮完整选轨评分和逐帧 CSV 已取回核验，见
+`eval_results/e2e/navsim_v4_kinematic/navtest/{pdms_summary.json,pdms.csv,epoch_*/top1.csv}`。
+仅第 8 轮复用 v1.1 默认轨迹完成 v2 单阶段 EPDMS。32 个 CPU 工作进程，四对跨分片官方抽查
+最大差为 0。逐帧复算最大误差 1.11×10⁻¹⁶，退出码 0，取回 12 份文件哈希一致。
+结果位于 `eval_results/e2e/navsim_v4_kinematic/navtest/epdms_epoch_8/`，`summary.csv` 含七组，
+`summary.json` 含六个配对区间，`diagnostics.json` 是本地逐帧诊断。全候选测试轨迹保留服务器，
+未运行测试集调权或第 12 轮 EPDMS。
+
+`configs/e2e/navsim_v4_kinematic.json` 门禁 A 全通过。服务器 `work_dirs/navsim/road_sdf_v4_76m/`
+按 v2a 行号存 404 个 256 行分片（尾片不足），103,288 帧有效，逐片 SHA256 校验通过。真轨 20 步有
+252 帧净余量 <−0.25 m（0.244%），0 帧出域，vx <−0.1 m/s 共 6 帧。64 个旧静态错配帧上，
+4,096 条候选的八步静态漏检 474→40，误报 27→312。该定向抽样不代表全量比例。
+仅 train 85,109 帧聚类 63 个控制中心并加刹停锚，SHA256
+`67f325ecb41557d9f1a1eb95b886cccca39238b863280b60a454302a9aad2e18`。
+全量 val 未训练锚点 minADE 从静态 0.818282 降到 0.592383 m，高速从 1.032702 降到 0.530750 m。
+分层 500 帧、每帧 64 条的 41 状态位置误差中位数 2.483150→0.225753 m，逐轨最大横向差中位数
+0.235731→0.171868 m。证据 `work_dirs/e2e/navsim_v4_kinematic/gate_a/summary.json`。
+
+V4 门禁 B 的 16 项单测全过。与 `gate_b_initial/` 的 35 文件源码快照相比，仅两项单测改变。
+512 个训练初速 × 64 锚，速度 >1 m/s 的 1,083,872 个有效步中，RK2 中点残差最大 3.5763e−6 rad，
+步末弦切角与半步转角绝对值之差最大 3.6580e−6 rad。命令配对在 eval 无梯度和 train 确定性带梯度下
+三层 40/20/8 步轨迹及三项安全 logits 均为零差，模仿头均有变化。64 候选置换最大误差 3.8147e−6，
+生成器和 Scorer 到 BEV 的梯度范数为 0.153992 和 0.147725，Scorer 到轨迹和控制无梯度。
+真实样本反传、道路与他车势能方向、六项权重线性验证通过。证据见 `gate_b/units.json`。
+
+门禁 B 四卡 100 步通过，未调整任何权重。第 50–100 步加权梯度相对 rec 的比值为 road 0.263383、
+veh 0.307467、smooth 0.002610。按 depth/rec/road/veh/smooth/scorer 顺序，末 20 步原始损失均值
+相对首 20 步变化 −3.11%、−6.47%、+2.99%、+2.23%、−1.06%、−5.14%，均无连续三次环比增长 >2%。
+物理 4–7，峰值 allocated/reserved 28,495/29,612 MiB，100 步无 OOM 或非有限值。证据见
+`gate_b/summary.json` 和 `gate_b/iterations.jsonl`。
+
+正式训练从头启动，四个 rank 仅物理 4–7。前 100 步六项损失、总损失及裁剪前梯度范数与门禁逐步一致。
+2026-12-14 04:04 CST 完成 12 轮、31,920 步训练与 EMA 更新。第 6、8、10、12 轮各 18,179 帧，
+复用训练内导出的 64 条候选，默认 val PDMS 依次为 0.891718、0.894606、0.894588、0.893089。
+按未舍入分数选定第 8 轮，ADE 0.743898 m，Oracle 0.976995，候选零分率 5.3547%，候选 DAC=0
+为 3.6184%，选中零分 506 帧（2.7834%）。比 V3-A 默认提高 1.2305 个百分点，214 个日志配对
+5,000 次重采样的 95% 区间为 [+0.8133,+1.6603]，ADE 增加 0.0803 m。高速 1,293 帧默认
+PDMS 0.863633，零分 110 帧。按日志五折仅隔离调权，整体和高速折外 PDMS 0.897812、0.868872，
+五折选 (w_prog,w_im)=(0.15,0.03) 三次、(0.25,0.03) 两次。证据在
+`eval_results/e2e/navsim_v4_kinematic/{official_summary.json,oof.npz,val_by_epoch.json,val_paired.json}`。
+
+前四轮只读取回五组 TensorBoard 事件和验证摘要，本地 CPU 对比。各组每 20 步采样共 532 点，
+选轨 ADE 和 minADE 与对应 JSON 在 float32 下相等。V4 和 V3-A 仅第 2、4 轮有验证，
+均与各自权重元数据匹配，val 清单相同。18,179 帧上 V4 选轨 ADE 0.949461→0.802003 m，
+minADE 0.350582→0.326452 m。同期 V3-A 第 4 轮分别为 0.709790 和 0.273070 m。
+绘图入口 `env/e2e/plot_navsim_tb.py`，参数 `--data work_dirs/e2e/navsim_tb_comparison --out figure/e2e/navsim_tb_comparison`。
+此项 TensorBoard 对照只读取既有日志。
+
+[重新审视端到端规划器（Planner）：它到底在怎么用信息？](../reports/PLANNER_INFORMATION_AUDIT.md)
+是用户指定的新外部评审稿，原物理规划汇报保留。7 张配图用 `python -m env.e2e.plot_planner_information`
+从原归因、全候选审计和回放数据重绘，复算对齐 `summary.json`。nuScenes 干预、选轨公式尺度、TTC
+替换计数、同组 Oracle 分项、两例跟踪偏移、旧权重及图件哈希补在 `planner_information.json`。
+未新增训练或正式评测。可独立分发的 HTML 和 Markdown 图文包在 `temp/PLANNER_INFORMATION_AUDIT.{html,zip}`。
+CPU 用门禁 A 同一批 500 帧补充回放 V3-A 第 8 轮 EMA 的全部 64 条候选，逐状态位置误差 p50/p99
+为 0.730628/3.916714 m，V4 未训练控制锚点为 0.225753/1.766456 m，不能推断 V4 训练后选轨收益。
+V3-A 默认 val 选轨 770/18,179 帧零分，贡献 Oracle 总分差的 41.42%，高速 149/1,293 帧贡献 74.52%。
+navtest 默认/适配选轨各 591/620 帧零分，相对 V2-A 默认 ADE 下降 18.77%/13.85%。
+复算、门禁与溯源见 `eval_results/e2e/physical_planning_brief/{val.npz,summary.json,planner_information.json,evidence.json,v4_training.json}`，图件和生成脚本
+分别在 `figure/e2e/physical_planning_brief/`、`env/e2e/{physical_brief_data,plot_physical_brief}.py`。
+
+## NAVSIM Exp V3-A
+
+已完成用户指定的唯一一次 navtest。锁定 epoch 8 EMA，物理 4–7 预检 32 帧 val 逐坐标一致。全量 12,146 帧、136 logs、777,344 条候选同次导出。默认 (0,0.10) 和 val 适配 (0.15,0.05) 的官方 PDMS 分别为 0.881572636 和 0.883434138，ADE 为 0.636701 和 0.675286 m。两档各自独立复算对全候选表七项最大差 2.98023e−8。适配减默认 +0.1862 个百分点，5,000 次配对 log bootstrap 95% 区间 [−0.0135,+0.3755]，两档对四个历史对照的区间均跨零。候选零分率 14.0597%，候选 DAC=0 为 10.3724%，Oracle 0.984228。结果与候选已取回 `eval_results/e2e/navsim_v3_potential/navtest/`，汇总见 delivery.json。未据测试结果调参或更换权重。
+
+`configs/e2e/navsim_v3_potential.json` 无检测或分割头，保留当前帧深度监督。四帧八相机经 R50、FPN 和深度网络逐帧编码，
+前向与反向投影相加，历史三帧 BEV 对齐当前帧后融合。生成器和评分器均读取自车速度、加速度与同一份时序 BEV。
+评分器对末层 64 条候选的位姿截断梯度，安全与模仿共享沿轨每步 9 点采样、全局 BEV 注意力与候选间交互。
+导航指令只进入模仿分支。道路 SDF 和未来框用于生成势能与逐轨安全标签，前瞻分别为 0.5 s（上限 6 m）和 0.8 s。
+三项安全分均做二分类，V3-A 只对碰撞与前瞻增加帧内成对排序损失，V4 还对道路做成对排序。
+推理用预测分数和运动学惩罚选轨。服务器 v2a/cache 及 SQLite、manifests_v3 对齐通过，
+train 85,109 帧 / 978 logs，val 18,179 帧 / 214 logs。全量真轨出现净余量 <−0.25 m 的道路、
+碰撞和 0.5 s 前瞻分别 53、26、55 帧，并集 134/103,288（0.1297%）。检查日志 `work_dirs/e2e/navsim_v3_potential/data_audit.json`。
+按分支 B 设权重 0.5/1/15/25/0.15/1。保留 gate/ 和 gate_v2/。固定前向六项梯度线性测试通过，
+无双乘。前两次原始 smooth 均值变为 0.5270 倍，rec 变为 2.0954 倍，乘平滑权重变化 0.25 倍后比值变为 0.06288 倍。
+`work_dirs/e2e/navsim_v3_potential/gate_v3/` 下 11 项单测全过，包括 128 条实际预测的 174 个道路与 204 个碰撞违规点的方向复核。
+合成单测中，评分损失对候选位姿和末层位移权重无梯度，对 BEV 的梯度范数为 0.119657。
+物理 4–7、4×8、seed 0、确定性 TF32、无 AMP，100 步放行。第 50–100 步各项对 BEV 的加权梯度范数均值除以重建均值，
+road/veh/smooth/scorer 为 0.277894/0.312079/0.254024/2.845340，scorer 含安全与模仿。六项 loss 均通过，road +1.9873%，接近 +2% 上限。
+峰值 allocated 28501.64 MiB、reserved 29622 MiB。逐步日志独立复算通过。快照 SHA256
+`70d527b5489e36f04ff3f681e1132f7a0fa0bf680253cc67ce0ec0832b9ecc30`。
+正式训练完成 12 epoch、31,920 次更新，预定全量 val 流程于 2026-12-13 05:24 完成。18,179 帧上 epoch 6/8/10/12 默认 PDMS 分别为 0.872843/0.882302/0.882133/0.879704。选中 epoch 8 EMA，ADE=0.663585 m，Oracle PDMS=0.978699。相对 navsim_depth.json 默认 val PDMS=0.869410 提高 1.289 个百分点，联合改动不支持单项归因。服务器 epoch 8 checkpoint SHA256=`8ae335622c53f97b34da3184aa414b34d095dc98666a7bbb5f2ed992ee2ff10d`。
+
+纯 CPU 配对复核 214 logs、1,163,456 条候选。候选 PDMS/DAC/NC/TTC 零分率分别为 13.589341%/10.967755%/3.175195%/9.002145%。默认零分 770 帧中 660 帧仍有 >0.9 的候选，仅 14 帧全零。五折均选 (w_prog,w_im)=(0.15,0.05)，未触发扩搜。OOF PDMS=0.886294，≥10 m/s 从默认 0.836584 升到 0.842583，3 折升、2 折降。NC=1 帧内 AUROC 从 depth 的 0.806898 升至 0.812230，高速从 0.763907 降至 0.743936。原始汇总已取回，CPU 复核见本地 `eval_results/e2e/navsim_v3_potential/val_diagnostics.json`。
+
+道路审计仅使用 val。CPU 原 SDF 重放全部候选，标签翻转 0。y_road=1 且 DAC=0 共 115,425 条，依次按无地图、圆心出域、8 步官方四角出界、8 步合规分为 0 / 330 / 12,106 / 102,989。最后一组中 1,176 条开环插值已出界，101,813 条（全部错配的 88.21%）仅跟踪后出界。默认 DAC_only 585 帧含 441 帧错配，四桶为 0 / 21 / 262 / 302，其中 9 帧插值、293 帧仅跟踪。静态 12,106 条中 8,611 条在原始制图矢量层上四圆和四角都合规。数值及逐条记录见 `eval_results/e2e/navsim_v3_potential/road_dac_gap_{audit.json,rows.npz}`。无缓存修改，V3-B 未实施。
+详见 [V3-A 报告](../reports/NAVSIM_V3_POTENTIAL.md)。
+
+## NAVSIM depth Listwise Scorer v2：已按用户指令停止
+
+2026-12-12用户授权三项联合改造：NC/DAC/TTC局部BEV跳连、NC帧内pair loss权重.5、
+统一S增加TTC屏障.5并将IMI改.05。新Scorer共3,862,566参数，其余训练变量沿用v1；
+Stage1候选/标签只读复用，冻结depth epoch8 EMA，不新增候选/标签/BEV缓存，不触碰navtest。
+全部v2代码、配置、权重、TB位于`work_dirs/e2e/navsim_depth_listwise_scorer_v2/`；
+门控证据位于`eval_results/e2e/navsim_depth_listwise_scorer_v2/`。
+
+Step1已通过：9项CPU行为单测、真实8-token与物理4–7四卡100步；754项底座state（267个BN buffer）
+及同进程候选零漂移、grad None。canonical xy max/p99=1.436/0.584mm，yaw max=.000510rad。
+50–100步全局梯度范数均值sub/rank/im/weighted_pair=1.008984/1.979928/.704637/.634940；
+rank/sub=1.962298、weighted_pair/sub=.629286。四项loss首20→末20均值均下降，无OOM/非有限值/设备越界。
+14 项放行审计通过后自动启动的训练已按用户指令停止，最后一条更新为 epoch 2 / step 3963。
+启动器、四个训练 rank 与数据进程已退出，原始训练日志和 checkpoint 保留，不继续 v2。
+门控报告 `eval_results/e2e/navsim_depth_listwise_scorer_v2/STEP1_REPORT.md`。
+
+v1仅val诊断已完成：精确复现epoch5 PDMS=.8817768649936503（差0、选轨变化0）；
+NC帧内AUC旧→新=.806898→.733091，TTC=.784780→.824734；NC退化333帧中A=59.16%，
+TTC退化899帧中B=86.65%。48点5-fold按log OOF PDMS=.890353317；固定(1,.5,.05)样本内=.890919879。
+高速OOF未显示稳定改善；这些指标不能证明Self-Attention是NC退步的单一原因，亦未证明BEV表征天花板。
+完整只读证据在`eval_results/e2e/navsim_depth_listwise_scorer/val_diagnostics/`，v1资产未更改。
+
+## NAVSIM depth Listwise Scorer v1 最终交付
 
 Stage 1–3均已完成，正式训练/终评实现快照`7b38d93`。8 epoch共21272次更新，完整val各18179帧；
 仅按val EMA PDMS选中Scorer epoch5/update13295，val PDMS=0.881776865。生成器仍为原depth epoch8 EMA。

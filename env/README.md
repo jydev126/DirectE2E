@@ -34,6 +34,33 @@ CUDA_VISIBLE_DEVICES=4 python env/verify_bevplanner.py --config configs/bev_next
 - `data/nuscenes` 外层属于本项目，原始 samples/sweeps/maps/CAN/元数据
   子目录只读链接共享数据。infos 在本项目外层生成，不覆写共享数据。
 
+## 查看全部训练 TensorBoard
+
+在服务器运行（无需 `source` 环境）：
+
+```bash
+cd /ada/yjy/DirectE2E
+bash env/e2e/tensorboard.sh
+```
+
+固定监听 `127.0.0.1:6006`，每次运行默认停止本项目在 6006 的旧 TensorBoard 并后台重启。
+扫描 `work_dirs/` 中的训练输出，涵盖 nuScenes、NAVSIM 的 `tb/`、旧基线 `tf_logs/` 和门禁日志，
+跳过依赖目录及已知数据/评测缓存。事件文件以软链接汇总至 `work_dirs/tensorboard/runs/`，
+避免 TensorBoard 遍历大型缓存；Runs 名称保留相对目录，按需筛选正式训练。
+目录索引与 TensorBoard 各每 30 秒刷新，新增训练自动出现。每条标量曲线最多显示 100 万点，
+启动检查等待实际标量标签可用。只读取原始事件，不启动训练，不加载 Torch/TensorFlow 或使用 PPU。
+使用现有 Python/TensorBoard 依赖，不自动安装；可用 `TENSORBOARD_PYTHON` 指定解释器。
+
+在自己电脑另开终端保持 SSH 转发运行：
+
+```bash
+ssh -p 201 -N -L 6006:127.0.0.1:6006 yjy@8.130.170.205
+```
+
+浏览器打开 [TensorBoard](http://127.0.0.1:6006)。若本机 SSH 配置报权限错误，可加 `-F /dev/null`。
+服务日志与 PID 为 `work_dirs/tensorboard/tensorboard.log`、`tensorboard.pid`。
+重启只识别当前用户、本项目、端口 6006 的 TensorBoard；端口被其他程序占用时报错，不停止其他任务。
+
 ## 训练与恢复
 
 配置与输出必须显式选择。初始化和恢复是两个互斥参数，入口不会寻找最新权重。
@@ -197,7 +224,7 @@ LOO 指六次“当前帧单相机替换为黑图”，此前历史保持 clean�
 | [agent.py](navsim/agent.py)、[evaluate.py](navsim/evaluate.py) | AgentInput、官方 metric cache/PDMS、CSV token 完整性检查 |
 | [navsim-env.sh](navsim-env.sh)、[setup.sh](navsim/setup.sh)、[requirements-ppu.txt](navsim/requirements-ppu.txt)、[prepare_runtime.py](navsim/prepare_runtime.py) | PPU 依赖隔离、固定版本源码、地图只读连接与入口检查 |
 
-本工程以 v1.1 官方 navtrain/navtest 为准。nuPlan v1.2、官方过滤器和 PDM 源码位于独立的项目运行目录。
+训练和原版 PDMS 采用 v1.1 官方 navtrain/navtest。单阶段 EPDMS 使用下文独立的 v2 运行目录和缓存。nuPlan v1.2、官方过滤器和 PDM 源码位于独立的项目运行目录。
 在新的同型 PPU 项目环境按以下顺序准备。现有服务器已生成的索引可直接使用。
 
 ```bash
@@ -264,6 +291,70 @@ log/token 和原始预测轨迹；官方 CSV 的每个 token、valid 和子项�
 该选项是子集抽测而非全量 navtest 正式成绩。
 
 既有单 token PDM smoke 的 score=0，权重来自仅 6/4 个训练/验证样本的 smoke；该结果只证明官方评分链路可运行，不是模型性能证据。
+
+## NAVSIM v2 单阶段 navtest EPDMS
+
+此节在服务器项目根目录执行。使用 [NAVSIM 源码 0a380a9](https://github.com/autonomousvision/navsim/tree/0a380a9063d7162ec93d0f51e9990ebac585f720)
+的 `navsim/` 和 LICENSE。源码压缩包 SHA256 为
+`3355be7bcb321224f07a957d90c27eb6ae2d5789e096c9eb7be608a566aab5fd`，
+解包目录为 `work_dirs/navsim_runtime/navsim-0a380a9/`。沿用项目 nuPlan 和依赖，不安装新 Torch。
+在独立 shell 中移除 v1.1 的导入路径，指定新缓存与输出目录。不要替换训练环境中的官方源码。
+
+```bash
+source env/navsim-env.sh
+export PYTHONPATH="${PYTHONPATH//:$NAVSIM_DEVKIT_ROOT:/:}"
+export NAVSIM_DEVKIT_ROOT="$NAVSIM_RUNTIME/navsim-0a380a9"
+export PYTHONPATH="$NAVSIM_DEVKIT_ROOT:$PYTHONPATH"
+export CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
+export NAVSIM_EXP_ROOT="$DIRECTE2E_ROOT/work_dirs/navsim/epdms_navtest"
+cache_dir="$NAVSIM_EXP_ROOT/metric_cache"
+out_dir=eval_results/e2e/navsim_epdms_navtest
+input_spec="$out_dir/inputs.json"
+```
+
+`inputs.json` 显式指定已完成训练的配置、权重、校验值、历史导出和候选表。更换输入时另选输出目录。
+仅首次建 v2 缓存时执行第一条命令，缓存的 `probe.json` 通过后即可与评分并行。每个缓存目录和评分目录分别只启一个写入进程。
+
+```bash
+nice -n 8 python -u -m env.e2e.navsim_epdms_cache --cache "$cache_dir" --workers 32
+python -m env.e2e.navsim_epdms_inputs --inputs "$input_spec" --out "$out_dir"
+nice -n 13 python -u -m env.e2e.navsim_epdms --cache "$cache_dir" \
+  --predictions "$out_dir/predictions.npz" --out "$out_dir" --workers 34
+python -m env.e2e.navsim_epdms_reference --cache "$cache_dir" \
+  --out "$out_dir" --work "$NAVSIM_EXP_ROOT/reference"
+python -m env.e2e.summarize_navsim_epdms --out "$out_dir" --cache "$cache_dir" --devkit "$NAVSIM_DEVKIT_ROOT"
+```
+
+缓存使用官方 `MetricCacheProcessor`，按源文件、地图、标注、采样和分片哈希核验。单阶段评分采用默认
+`non_reactive`，逐预测调用官方 `pdm_score`，合并分片后按完整日志计算相邻帧舒适度并调用 `compute_final_scores`。
+保留原 v1.1 PDMS 作为配对参考。验收读取 `metric_cache/completed.json`、输出目录的 `verified.json`、逐帧 CSV 和 `summary.json`。
+仅汇总时需要 Python 3.11+ 和 NumPy，可以在本地提供同版本源码与缓存清单复核，无需传输地图或模拟器缓存载荷。
+本地 `--devkit` 指向解包后的源码根目录，`--cache` 需要 `identity.json`、`plan.json` 和 `completed.json`。
+同级 `reference/verified.json` 存在时额外核对四对跨分片帧。加
+`--figure figure/e2e/navsim_epdms_navtest/paired.png` 绘制配对区间和失分构成，需要 Matplotlib 和中文字体。
+
+### V4 第 8 轮单阶段 EPDMS
+
+沿用上面的 v2 CPU 环境、`cache_dir` 与历史六组目录 `out_dir`。第 8 轮使用默认选轨，
+从原有四份 rank 导出中提取 v1.1 实际提交的 12,146 条轨迹。只读旧权重记录、候选和评分缓存。
+仅首次在空的目标目录执行 `--freeze-epoch 8`，后续从已有 `predictions.npz` 恢复评分。
+
+```bash
+valroot=eval_results/e2e/navsim_v4_kinematic
+v4out="$valroot/navtest/epdms_epoch_8"
+python -m env.e2e.summarize_v4_navtest --val "$valroot/official_summary.json" \
+  --baseline "$out_dir" --out "$v4out" --freeze-epoch 8
+nice -n 13 python -u -m env.e2e.navsim_epdms --cache "$cache_dir" \
+  --predictions "$v4out/predictions.npz" --out "$v4out" --workers 32
+python -m env.e2e.navsim_epdms_reference --cache "$cache_dir" --out "$v4out" --work "$v4out/reference"
+python -m env.e2e.summarize_v4_navtest --val "$valroot/official_summary.json" \
+  --baseline "$out_dir" --out "$v4out"
+```
+
+本地在项目根目录运行 `python -m env.e2e.plot_v4_navtest`，需要上述汇总、七组逐帧 CSV、
+第 8 轮 v1.1 的 `top1.csv`、NumPy、Matplotlib 和中文字体。输出速度分层、零分切换和失分分解
+到 `epdms_epoch_8/diagnostics.json`，图件在 `figure/e2e/navsim_epdms_navtest/v4_comparison.png`。
 
 ## NAVSIM V2-A
 
@@ -368,6 +459,67 @@ bash env/e2e/launch.sh -m env.e2e.smoke_verify \
 bash env/e2e/start_train.sh work_dirs/e2e/nuscenes_v2a_run1 work_dirs/e2e/nuscenes_cache configs/e2e/nuscenes_base.json
 ```
 
+## nuScenes 上的 NAVSIM V4 迁移
+
+`configs/e2e/nuscenes_v4_kinematic.json` 复用原模型和六相机数据管线。
+服务器工作目录为 `work_dirs/e2e/nuscenes_v4_kinematic/`，结果目录为
+`eval_results/e2e/nuscenes_v4_kinematic/`。已有输出只读。复跑时指定新的工作和结果目录。
+已准备的 `aligned/` 含两个 split 的 CAN、命令、标注、位移参考点和文件校验记录。
+下例的 `W`、`E` 由调用者指定。设备进程在根目录通过保护入口启动，核对物理 4–7 和 UUID。
+
+```bash
+set -euo pipefail
+: "${W:?指定工作目录}" "${E:?指定结果目录}"
+cfg=configs/e2e/nuscenes_v4_kinematic.json
+ckpt=work_dirs/e2e/navsim_v4_kinematic/train/epoch_8.pth
+ddp=(bash env/navsim/launch_v2a.sh -m torch.distributed.run --standalone --max_restarts=0 --nproc_per_node=4 -m)
+common=(--config "$cfg" --inputs "$W/aligned")
+(
+  source env/navsim-env.sh
+  export CUDA_VISIBLE_DEVICES="" LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
+  for split in val train; do
+    python -m env.e2e.nuscenes_v4_inputs --split "$split" --out "$W/aligned" \
+      --data data/nuscenes --cache work_dirs/e2e/nuscenes_cache
+  done
+)
+"${ddp[@]}" env.e2e.nuscenes_v4 "${common[@]}" --checkpoint "$ckpt" --reference --out "$E/direct"
+```
+
+在独立 CPU 子 shell 中，`P` 分别取 `$E/direct` 和 `$E/finetuned`。
+服务器原 `env/e2e/score_nuscenes_native.py` 缺少 `--available-horizons`。
+本次将仓库支持该选项的版本单独同步到工作目录 `scoring/`，SHA256 前缀为 `6ed77db2c623`。
+
+```bash
+(
+  set -e
+  source env/ppu-env.sh
+  export CUDA_VISIBLE_DEVICES="" LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
+  export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+  scorer="$W/scoring/score_nuscenes_native.py"
+  summary=(python -m env.e2e.nuscenes_v4_summary --predictions "$P" --inputs "$W/aligned")
+  "${summary[@]}"
+  pids=()
+  for i in {0..11}; do
+    python "$scorer" --predictions "$P" --rank "$i" --shards 12 --available-horizons &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do wait "$pid"; done
+  "${summary[@]}" --native-shards 12 --native-scorer "$scorer"
+)
+```
+
+仅当 `direct/summary.json` 的完整 5,119 帧 Avg L2 ≥0.4 m 执行以下步骤。
+两步检查与正式训练分别从相同的原始 EMA 初始化。正式训练按预设 3 轮执行，
+末轮 EMA 使用训练集重算 BN 统计。完成后对 `$E/finetuned` 运行上面的 CPU 评分。
+
+```bash
+train_v4=("${ddp[@]}" env.e2e.train_nuscenes_v4 "${common[@]}" --checkpoint "$ckpt"
+          --schedule configs/e2e/nuscenes_v4_finetune.json --direct "$E/direct")
+"${train_v4[@]}" --smoke --out "$W/probe"
+"${train_v4[@]}" --probe "$W/probe" --out "$W/train"
+"${ddp[@]}" env.e2e.nuscenes_v4 "${common[@]}" --checkpoint "$W/train/epoch_3.pth" --out "$E/finetuned"
+```
+
 ## Phase 0 只读核查
 
 历史Phase 0核查不修改生产模型/管线/配置，无optimizer update；本轮不重复这些核查。复现时先`source env/ppu-env.sh`，
@@ -446,7 +598,49 @@ python -m env.evaluation.plot_mmp_results --run work_dirs/fb_mmp/step5_fixed \
 
 ## 验证集推理与交互回放
 
-浏览器访问本机 `http://127.0.0.1:18761/`，依次选择 nuScenes、config、训练版本及 checkpoint。
+浏览器访问本机 `http://127.0.0.1:18761/`，依次选择数据集、config、训练版本及 checkpoint。
+可用 [NAVSIM 入口](http://127.0.0.1:18761/?dataset=NAVSIM) 直接切换。两个数据集各自显示推理记录。
+
+### NAVSIM 验证日志
+
+范围为 navtrain 的 val，按清单中 214 个日志名排序，编号 0001–0214，共 18,179 帧。
+“推理范围”可选完整验证集或单个日志。六个模型都已保存日志 0038 的 8 帧样例，
+切换 Config 可直接查看。选择 NAVSIM 推理记录时同步显示原配置、权重与推理范围。新推理按日志分卡，单日志只用 `--devices` 的首卡。页面不启动训练、navtest 或官方评分。
+
+| 配置 | 默认回放权重 | 选中候选的预测概率顺序 |
+|---|---|---|
+| `configs/navsim/bev_planner_v2a.json` | 第 8 轮 EMA，expected_pdms | NC、DAC、TTC、EP、Comfort |
+| `configs/e2e/navsim_base.json`、`configs/e2e/navsim_depth.json` | 第 8 轮 EMA，expected_pdms | NC、DAC、TTC、EP、Comfort、DDC |
+| `configs/e2e/navsim_depth_listwise_scorer.json` | best_ema.pth，验证集选定第 5 轮 | NC、DAC、EP、TTC、Comfort |
+| `configs/e2e/navsim_v3_potential.json` | 验证集选定第 8 轮 EMA，原配置选轨 | 道路、避碰、前瞻 |
+| `configs/e2e/navsim_v4_kinematic.json` | 验证集选定第 8 轮 EMA，另有最终第 12 轮样例，均为原配置选轨 | 道路、避碰、前瞻 |
+
+默认列出最终 EMA/raw 和启动参数指定的验证集权重，勾选历史权重展开所有已保存轮次。
+Listwise v1 的轮次和 EMA/raw 只切换 Scorer，固定原 Depth 第 8 轮 EMA 及 Stage 1 的 64 条候选，
+按验证清单、分片 SHA256、token 和输入逐项校验。普通模型 raw 读 `model`，Listwise raw 读 `raw`。
+注册要求完整训练记录与最终权重，未注册短训版和已停止的 Listwise v2。V2-A 仅在加载时去掉训练辅助头。
+
+每帧显示当前八相机、后轴坐标下的 4 s / 8 点专家与预测轨迹、64 条候选、有效伪 GT、地图、
+目标框和速度。调试 JSON 同时保留候选与专家航向。日志内的验证样本可能不连续，超过 1 s 的间隔
+按 0.5 s 播放并标注实际间隔，时钟显示原始相对时间。模型分项概率不能作为官方 PDMS。
+原始相机按清单内的日志读取，地图按 nuPlan 的投影坐标裁剪。跨帧、跨轴色标上限固定为 0.0005715。
+推理沿用配置的每卡批量，Listwise 生成器沿用候选缓存的批量 2，日志末批填充不写入结果。
+视觉前向只跑一次，按无梯度打分选择序号，再用同一 BEV 对生成器八个路点分别做 x/y 归因。
+写入前核对选轨坐标，最大允许差 0.005 m。归因解释固定候选的生成坐标，不解释离散选择。
+
+单日志补算归因和自包含八相机 HTML 可在服务器项目根目录执行，`JOB` 指对应回放任务目录，
+`SCENE` 形如 `scene-0038`。补算须保持原源码、数据和权重身份，导出使用已保存结果。
+
+```bash
+bash env/navsim/launch_v2a.sh -m env.evaluation.navsim_replay --device 6 --job "$JOB" --recompute "$SCENE"
+source env/navsim-env.sh
+export CUDA_VISIBLE_DEVICES="" DIRECTE2E_PHYSICAL_PPU_GUARD="4,5,6,7"
+export LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
+python -m env.evaluation.navsim_scene_replay --job "$JOB" --scene "$SCENE" --html "$HTML"
+```
+
+### nuScenes 验证场景
+
 `nuscenes_base.json` 的训练版本可切换“无深度监督 · nuscenes_base_train_v2”与
 “深度监督 + 尾帧过滤 · nuscenes_base_train_v3_depth_filter”；各自提供 EMA/raw 及历史 epoch。
 “显示历史权重”只展开所选训练版本的各轮权重，不能代替版本切换。查看旧结果则在“推理记录”选择标有对应 run 的任务。
@@ -463,7 +657,6 @@ FB-MMP 显示 32 条候选及选轨，`configs/e2e/nuscenes_base.json`（当前�
 完成状态要求核对 150 场景与 6,019 个唯一验证索引、token，以及候选/选轨对应、质量概率和
 全部归因网格的有限性。验证集保留场景尾帧，不使用训练期的截断过滤。DirectE2E 严格核对 checkpoint
 内配置和 EMA 更新数；新任务绑定实际源码、配置、标注、锚点及权重内容，拒绝覆盖已有分片。
-NAVSIM 暂未接入此页面。
 
 “轨迹与标注”中可独立开关自车、目标框、速度箭头和轨迹。“归因 x · 纵向”和“归因 y · 横向”
 来自当前选轨六个未来路点各自的 BEV Input × Gradient 通道 L2 范数，再沿时间取均值。
@@ -482,25 +675,40 @@ GTRS 的 x/y 归因针对固定当前选轨索引后的生成轨迹坐标，不�
 其中保留验证索引、sample token、权重 SHA256、六相机文件引用、视窗范围和坐标变换。地图与目标保留画布裁剪前的几何，
 归因数组按 `[y, x]` 行优先展开，保留显示饱和前的原始值。双选包含 `x`、`y`、`max` 三个数组。
 
+### 回放服务与连接
+
 服务器在项目根目录启动服务，用 `--model CONFIG WEIGHT_DIR` 注册每个兼容的配置和权重目录。
-同一 CONFIG 可重复注册不同目录，成为“训练版本”选项；首次注册的版本为默认。
-`--devices` 仅允许物理 PPU 4–7 且自动预加载节点保护：
+同一 CONFIG 可重复注册不同目录，成为“训练版本”选项。首次注册的版本为默认。
+HTTP、调度及地图渲染只用 CPU。启动前需有项目节点保护库，`--devices` 仅允许物理 PPU 4–7。
 
 ```bash
 source env/ppu-env.sh
+export CUDA_VISIBLE_DEVICES="" DIRECTE2E_PHYSICAL_PPU_GUARD="4,5,6,7"
+export LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
 umask 077
 python -m env.evaluation.val_replay_server --devices 6,7 \
   --socket work_dirs/val_replay/runtime/http.sock --out eval_results/val_replay \
   --e2e-cache work_dirs/e2e/nuscenes_cache \
+  --navsim-manifest work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/val_manifest.json \
+  --navsim-cache work_dirs/navsim/v2a/cache \
   --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v3_depth_filter \
   --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v2 \
   --model configs/e2e/nuscenes_gtrs_scorer.json work_dirs/e2e/nuscenes_gtrs_scorer_train \
   --model configs/bev_next/bev_planner_fb_mmp.py work_dirs/fb_mmp/step5_fixed/train \
   --model configs/bev_next/bev_planner.py work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908 \
-  --model configs/bev_next/bev_planner_ego_query.py work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118
+  --model configs/bev_next/bev_planner_ego_query.py work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118 \
+  --model configs/e2e/navsim_v4_kinematic.json work_dirs/e2e/navsim_v4_kinematic/train \
+  --model configs/e2e/navsim_v3_potential.json work_dirs/e2e/navsim_v3_potential/train \
+  --model configs/e2e/navsim_depth_listwise_scorer.json work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train \
+  --model configs/e2e/navsim_depth.json work_dirs/e2e/navsim_depth_train \
+  --model configs/e2e/navsim_base.json work_dirs/e2e/navsim_base_train \
+  --model configs/navsim/bev_planner_v2a.json work_dirs/navsim/v2a/full_train \
+  --preferred-weight navsim_v4_kinematic.json 'epoch_8.pth#ema' \
+  --preferred-weight navsim_v3_potential.json 'epoch_8.pth#ema' \
+  --preferred-weight navsim_depth_listwise_scorer.json 'best_ema.pth#ema'
 ```
 
-独立补算单场景归因使用 `python -m env.evaluation.replay_attribution --job <任务目录> --scene <场景名>`。
+nuScenes 独立补算单场景归因使用 `python -m env.evaluation.replay_attribution --job <任务目录> --scene <场景名>`。
 在 `source env/ppu-env.sh` 后，须显式设置单张允许卡（如 `CUDA_VISIBLE_DEVICES=6`）、
 `DIRECTE2E_PHYSICAL_PPU_GUARD=4,5,6,7`，并将 `$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so`
 加入 `LD_PRELOAD`。该入口同时支持两份 DirectE2E 配置及旧三模型，先复核配置、权重、源码与标注身份，

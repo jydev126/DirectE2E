@@ -2,7 +2,53 @@
 
 - 仅允许物理 PPU 4、5、6、7。用户已再次纠正本轮设备分配；禁止用环境遮罩或逻辑编号替代实际映射核验。V2-A 必须经 `env/navsim/launch_v2a.sh` 启动：项目级预加载保护拒绝打开前四卡节点，进程启动核验实际节点仅为 4–7；只处理本项目进程，不干预其他任务。
 
-最后更新：2026-12-12
+最后更新：2026-12-14
+
+- 全训练 TensorBoard 入口 `bash env/e2e/tensorboard.sh` 已同步服务器并实测，固定
+  `127.0.0.1:6006`，默认停止本项目旧实例并后台重启。按当前用户、项目路径和端口识别，
+  不停止其它服务。CPU 入口跳过厂商 sitecustomize，显式使用 TensorFlow stub，不导入 Torch。
+  训练事件通过软链接汇总到 `work_dirs/tensorboard/runs/`，跳过依赖和已知数据/评测缓存，
+  保留原相对目录；索引与 TensorBoard 各每 30 秒刷新。直接读整个 work_dirs 会因大型缓存
+  长时间没有仪表盘；TensorBoard 2.20 的 scalar 采样设 0 会返回空曲线，现设 100 万点。
+  服务器已核对 34/34 事件目录加载、31 个目录有标量、Scalars/Time Series 激活。
+  V4 `train/total` 的 1,596 点及末步 31,920 与原事件一致，旧服务退出，新服务无 PPU 句柄。
+  PID、服务日志及验证记录在 `work_dirs/tensorboard/`；本机 SSH 转发和命令见
+  [env](../env/README.md#查看全部训练-tensorboard)。
+
+- NAVSIM v2 单阶段 `navtest` 环境位于 `work_dirs/navsim_runtime/navsim-0a380a9/`，
+  需显式切换 devkit 和导入路径，原 `env/navsim-env.sh` 仍默认 v1.1。两版缓存互不兼容。
+  `work_dirs/navsim/epdms_navtest/` 保存 v2 的 `metric_cache/`、缓存和评分日志、退出码及
+  `reference/verified.json` 的官方 Agent 路径对照。逐帧与汇总输出在
+  `eval_results/e2e/navsim_epdms_navtest/`，固定源轨迹及输入哈希见 `predictions.npz` 和 `frozen.json`。
+  只需 CPU，命令和环境见 [env](../env/README.md#navsim-v2-单阶段-navtest-epdms)。
+
+- V4 独立目录 `work_dirs/e2e/navsim_v4_kinematic/`，门禁 A 的 500 帧回放及逐帧 ADE 见
+  `gate_a/anchor_val.npz`，控制锚点在 `anchors/`。道路缓存 `work_dirs/navsim/road_sdf_v4_76m/`
+  在服务器保存完整分片，本地只有清单及校验记录。门禁 B 经 `env/navsim/launch_v2a.sh` 核验设备节点仅物理 4–7，
+  单测与四卡 100 步门禁均通过，证据在 `gate_b/`。12 轮正式训练已完成，见 `train/completed.json`，
+  日志 `train/train.log` 和 `train/iterations.jsonl`，TensorBoard `train/tb/`，权重 `train/epoch_{ep}.pth`。
+  手动 CPU 入口 `env.e2e.v4_official` 已完成 val。结果根目录为 `eval_results/e2e/navsim_v4_kinematic/`，
+  选轮和五折记录在 `official_summary.json`，逐候选轨迹和官方评分保留在服务器各 `epoch_*/`。
+  测试入口 `env.e2e.v4_navtest`，导出经 `env/navsim/launch_v2a.sh` 和设备核验，v1.1 评分只用 CPU。
+  测试日志在工作目录 `navtest/`。第 8、12 轮 v1.1 测试已完成，服务器结果根目录下
+  `navtest/epoch_{8,12}/` 各保留四份 rank NPZ、锁定记录及 PDMS，复用时不重复导出。
+  第 8 轮 EPDMS 通过 `env.e2e.summarize_v4_navtest --freeze-epoch 8` 单独锁定实际选轨，
+  复用已有 navtest v2 缓存。工作目录与结果根目录下的 `navtest/epdms_epoch_8/` 分别保存
+  日志及退出码、轨迹和评分。已完成，恢复时不重复提取或打分。见
+  [单轮操作](../env/README.md#v4-第-8-轮单阶段-epdms)。
+  临时验证集 v2 缓存构建已停止，片段移到项目 temp，未用于评分。
+
+- V3-A 单次终评已完成，独立记录在 `eval_results/e2e/navsim_v3_potential/navtest/` 的 frozen.json、device_*.json、done_*.json、verified.json 和 delivery.json。原训练流水线 complete_val_only 只描述训练与 val。CPU 道路诊断在其上级目录的 road_dac_gap_audit.json。未修改任何缓存。
+
+- 2026-12-12 已核对并停止 Listwise Scorer v2 的调度、训练进程及原项目 TensorBoard。
+  旧 v2 的 pipeline_status 启动记录不再代表实时状态，最后更新见 train/iterations.jsonl 的 step 3963。
+  根目录 18 份历史通信转储移到 temp/pccl_dumps/。
+  V3-A 的独立入口为 `bash env/navsim/launch_v2a.sh -m env.e2e.v3_run`，工作目录
+  `work_dirs/e2e/navsim_v3_potential/`，已完成 12 epoch 和全量 val（`pipeline_status=complete_val_only`），读取 `gate_v3/pipeline_status.json`、`gate_v3/summary.json`
+  与对应阶段 iterations.jsonl。当前快照、权重线性测试、分阶段日志均在 gate_v3/。
+  根目录 pipeline_status.json、gate/ 和 gate_v2/ 只对应前两次门禁。
+  设备按既有护栏校验节点与静态 UUID。原厂 Torch 的严格确定性模式拒绝原生 grid_sample 及自适应平均池化反向，
+  V3-A 在自身训练作用域使用确定性四邻域反向和整除窗口分块平均，不改旧模型或 SDK。
 
 - Listwise Stage 2静态11项、真实8-token动态与物理4–7四卡100步均通过；证据、TB、checkpoint位于
   `work_dirs/e2e/navsim_depth_listwise_scorer/stage2_gate/`。峰值allocated约3.21GiB/卡，reserved约4.78GiB/卡。
@@ -30,13 +76,20 @@
 - 用户规定默认只可使用物理 PPU 4–7；未经明确说明，禁止对 0–3 做任何操作，不干预任何运行在前四卡的线程或任务。设备遮罩可能被启动脚本覆盖，启动前必须检查实际设备映射；禁止通过重启或清理处理前四卡任务。
 
 - SSH：`ssh -p 201 yjy@8.130.170.205`（2026-12-08 已再次验证 SSH key 登录成功）。
-- 2026-12-11：验证回放服务使用项目 `work_dirs/val_replay/runtime/http.sock`，本机现有 SSH 转发
-  `http://127.0.0.1:18761/` 实测可用。`nuscenes_base.json` 的“训练版本”同时注册
+- 验证回放服务使用项目 `work_dirs/val_replay/runtime/http.sock`，本机 SSH 转发
+  [nuScenes](http://127.0.0.1:18761/) 和 [NAVSIM](http://127.0.0.1:18761/?dataset=NAVSIM) 实测可用。
+  NAVSIM 读取 `work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/val_manifest.json`、
+  `work_dirs/navsim/v2a/cache/` 和只读原始数据，注册 V2-A、Base、Depth、Listwise v1、V3-A、V4。
+  验证记录和视图在 `eval_results/val_replay/<任务 ID>/`，样例核对在 `work_dirs/val_replay/navsim_compat/`。
+  `nuscenes_base.json` 的“训练版本”同时注册
   `nuscenes_base_train_v2`（无深度）与 `nuscenes_base_train_v3_depth_filter`（深度，默认），各自加载原训练配置；
   `nuscenes_gtrs_scorer.json` → `nuscenes_gtrs_scorer_train`，并保留三份旧 BEV-Planner 配置与历史任务。
-  推理 worker 默认物理 6、7，每个单卡进程预加载节点保护并核验真实设备；四组功能验收实测各进程仅打开指定的物理 4/5/6/7。
+  HTTP 和调度进程以空设备遮罩、预加载节点保护运行。NAVSIM 地图由 CPU 子进程只读打开。
+  推理默认物理 6、7，单日志使用首卡。NAVSIM 经 `env/navsim/launch_v2a.sh` 在导入 Torch 前
+  限到指定单卡，启动核对节点和 UUID。样例进程分别实查仅打开指定的物理 6 或 7。
+  12 月 12 日曾记录旧 HTTP 进程持有允许范围外的句柄。12 月 14 日首次切换前已核对身份和任务空闲，
+  停止旧进程前未复核其句柄，无法追溯当时状态。随后切换前后均核验服务无加速器句柄，新进程已加载保护库。
   启动与离线导出命令原位维护于 [env/README.md](../env/README.md#验证集推理与交互回放)，服务 PID 记录在服务器同目录 `service.pid`。
-- 2026-12-09：TensorBoard 监听服务器 `127.0.0.1:6006`，HTTP 200，加载 `v2a_det_seg`（`work_dirs/navsim/v2a/full_train/tb`）和 `directe2e`（`work_dirs/e2e/navsim_base_train/tb`）。本机访问可用 `ssh -F /dev/null -p 201 -L 6006:127.0.0.1:6006 yjy@8.130.170.205`。服务状态可能变化。
 
 - 2026-12-08 用户运行完项目恢复脚本。实查 `/ada` 和 `/dataset` 均为 PolarFS，
   `/mnt/oss/userdata` 为 OSS；项目备份对恢复目录的 rsync 只读 size-only 比对差异 0，

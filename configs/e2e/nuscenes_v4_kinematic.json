@@ -1,0 +1,14 @@
+{
+  "source_config": "configs/e2e/navsim_v4_kinematic.json",
+  "dataset_config": "configs/e2e/nuscenes_base.json",
+  "data": "data/nuscenes",
+  "cache": "work_dirs/e2e/nuscenes_cache",
+  "seed": 0,
+  "workers": 6,
+  "batch": 8,
+  "world": 4,
+  "horizon": 6,
+  "state": "past_can_or_frame_start_can",
+  "output": "lidar_displacement",
+  "max_avg_l2_m": 0.4
+}

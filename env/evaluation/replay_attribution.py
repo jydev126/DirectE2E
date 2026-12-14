@@ -98,7 +98,8 @@ def predict_frame_e2e(model, x, info, index, selected_index=None):
 
 
 def save_attribution(job, scene, frames, cfg, identity):
-    if isinstance(cfg, dict) and cfg.get('arch_version') in E2E_ARCHITECTURES:
+    navsim = identity.get('dataset') == 'NAVSIM'
+    if navsim or isinstance(cfg, dict) and cfg.get('arch_version') in E2E_ARCHITECTURES:
         gc = cfg['grid_config']
         extent = [*gc['x'][:2], *gc['y'][:2]]
         vmax = E2E_ATTRIBUTION_VMAX
@@ -108,10 +109,12 @@ def save_attribution(job, scene, frames, cfg, identity):
         # Fixed raw-amplitude colour limits from the corresponding reports.
         vmax = 0.0022278159880079335 if mmp else 0.001
     data = dict(frames=frames, shape=[2,128,128], extent=extent, vmax=vmax,
-                method='mean of six waypoint-wise channel L2 norms of BEV * gradient',
+                method='mean of ' + ('eight' if navsim else 'six') + ' waypoint-wise channel L2 norms of BEV * gradient',
                 checkpoint=identity['checkpoint_sha256'], model=identity.get('model', Path(identity['config']).name), scene=scene,
                 weight_key=identity.get('weight_key', 'state_dict'),
                 target='selected proposal coordinates; discrete selection held fixed')
+    if navsim:
+        data.update(dataset='NAVSIM', generator_sha256=identity.get('generator_sha256'))
     dest = job/'attribution'/f'{scene}.json.gz'
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(f'.gz.{os.getpid()}.tmp')
