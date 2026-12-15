@@ -1,0 +1,235 @@
+"""Evaluate the single validation-best V5-C EMA, retaining all 64 candidates."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from datetime import timedelta
+import os
+from pathlib import Path
+
+import numpy as np
+
+from env.e2e.listwise_cache import atomic_json, digest, identity, immutable_json, read
+from env.e2e.v4_navtest import N
+from env.e2e.v5b_navtest import check_existing, frames, metadata, paired, verified
+from env.e2e.v5b_val import FIELDS, SCORE_WORKERS, lead_box, _official_one, pack_candidates, merge_shards, oracle
+from env.e2e.v5c_common import CACHE, config
+from env.e2e.v5c_val import update_curve
+
+METHOD = 'v5c_best'
+EQ = np.testing.assert_array_equal
+
+
+def checkpoint(a, cfg):
+    work = Path(cfg['work_dir'])/'train'
+    result = read(work/'completed.json')
+    if (a.ckpt.resolve() != (work/'best.ckpt').resolve() or digest(a.ckpt) != result['sha256']
+            or Path(result['best_checkpoint']) != a.ckpt.resolve()):
+        raise ValueError('Expected current validation best.ckpt')
+    curve = []
+    for i, row in enumerate(result['curve'], 1):
+        assert i*2660 == row['step'] and row['slices']['all']['n'] == 18179
+        assert row['val_score'] == row['metrics']['PDMS']
+        folder = work/f'val/epoch_{i}'
+        assert digest(folder/'scores.npz') == row['scores_sha256']
+        assert [digest(folder/f'rank_{r}.npz') for r in range(4)] == row['candidates_sha256']
+        update_curve(curve, row)
+    assert curve == result['curve'] == read(work/'curve.json')
+    assert len(curve) == cfg['epochs'] and result['reason'] == 'epoch_limit'
+    assert digest(work/'last.ckpt') == result['last_sha256']
+    assert result['validation_sha256'] == digest(Path(__file__).with_name('v5c_val.py'))
+    assert result['best'] == max(curve, key=lambda x: x['val_score'])
+    return result
+
+
+def output_lock(a, cfg):
+    from env.e2e.v5c_train import require_gate, release
+    work = Path(cfg['work_dir'])
+    if a.out.resolve() != (Path(cfg['eval_dir'])/'navtest').resolve():
+        raise ValueError('Unexpected navtest path')
+    result = checkpoint(a, cfg)
+    best = result['best']
+    lock = dict(sha256=result['sha256'], epoch=best['epoch'], score=best['val_score'],
+                source=digest(__file__), config=digest(a.config), metadata=digest(a.meta),
+                release=digest(work/'train/release.json'), cache_identity=digest(CACHE/'identity.json'),
+                raw=identity(read(a.v2/'identity.json')['raw']))
+    check_existing(a.out, a.ckpt, lock)
+    current = release(a.config, full=True)
+    require_gate(a.config, current)
+    if read(work/'train/release.json') != current:
+        raise ValueError('Best release drift')
+    return lock
+
+
+def export(a, cfg, lock):
+    import torch
+    import torch.distributed as dist
+    from torch.utils.data import DataLoader, default_collate
+    from env.e2e.build_v5b_cache import FrozenDualTeacherExtractor, extract_frames, cache_identity
+    from env.e2e.v5c_common import setup, planner_type, audit, verify_device_nodes, move, check_outputs
+    from env.e2e.v5c_train import PackedDataset
+
+    torch.set_grad_enabled(False)
+    device, proof = setup()
+    rank = device.index
+    dist.init_process_group('gloo', timeout=timedelta(hours=6))
+    work = Path(cfg['work_dir'])
+    ck = torch.load(a.ckpt, weights_only=False, map_location='cpu')
+    assert ck['config'] == cfg and ck['release'] == read(work/'train/release.json')
+    assert ck['epoch'] == lock['epoch'] and ck['step'] == 2660*ck['epoch'] and ck['val_score'] == lock['score']
+    net = planner_type()(read(cfg['v4_config'])['energy'])
+    net.load_state_dict(ck['ema'], strict=True)
+    net.to(device).eval()
+    audit(net)
+    data = PackedDataset(cfg, 'val')
+    probe = np.arange(rank, 32, 4)
+    batch, _ = next(iter(DataLoader(data, batch_size=8, sampler=probe)))
+    replay = pack_candidates(net(**move(batch, device)))
+    with np.load(work/f"train/val/epoch_{ck['epoch']}/rank_{rank}.npz") as f:
+        EQ(f['index'][:8], probe)
+        EQ(f['tokens'][:8], [data.records[i]['token'] for i in probe])
+        for key, value in replay.items():
+            EQ(f[key][:8], value)
+    del data, ck
+    meta = metadata(a, cfg)
+    if rank == 0:
+        immutable_json(a.out/'lock.json', lock)
+    dist.barrier()
+    dest = a.out/f'rank_{rank}.npz'
+    ids = np.arange(rank, N, 4)
+    if not dest.exists():
+        # V5-B sealed the gate before its I/O-only Stage 3 change.
+        identity_v5b = read(CACHE/'identity.json')
+        code = read(CACHE.parent/'stage3.json')['sources']['env/e2e/build_v5b_cache.py']
+        if cache_identity(cfg) != dict(identity_v5b, code=code):
+            raise ValueError('Online teacher or preprocessing identity drift')
+        teacher = FrozenDualTeacherExtractor(cfg['teachers'], device)
+        records = frames(meta, a.v2, ids)
+        blobs = Path(os.environ['OPENSCENE_DATA_ROOT'])/'sensor_blobs/test'
+        features = extract_frames(teacher, blobs, (records[i] for i in ids))
+        parts = []
+        for start in range(0, len(ids), 8):
+            inputs, distances = [], []
+            for i in ids[start:start+8]:
+                f = records[i]
+                x = next(features)
+                x.update(ego_status=np.asarray(f['ego_dynamic_state'], np.float32),
+                         command=np.asarray(f['driving_command'], np.float32))
+                inputs.append(x)
+                lead = lead_box(f['anns'])
+                distances.append(-1. if lead is None else float(lead[0]))
+            result = net(**move(default_collate(inputs), device))
+            if not check_outputs(result) or torch.cuda.max_memory_allocated() >= cfg['peak_gib']*2**30:
+                raise RuntimeError('Invalid navtest forward or memory')
+            parts.append(dict(lead_x=np.array(distances), **pack_candidates(result)))
+            if start % 128 == 0:
+                print('export', rank, start+len(inputs), len(ids), flush=True)
+        if next(features, None) is not None or digest(a.ckpt) != lock['sha256']:
+            raise ValueError('Feature or checkpoint mismatch at end of inference')
+        proof.update(val_replayed=8, nodes=verify_device_nodes(), peak_gib=torch.cuda.max_memory_allocated()/2**30)
+        tmp = dest.with_suffix('.part')
+        with tmp.open('wb') as stream:
+            np.savez_compressed(stream, index=ids, tokens=meta['tokens'][ids],
+                                **{k: np.concatenate([part[k] for part in parts]) for k in parts[0]})
+        tmp.replace(dest)
+        atomic_json(dest.with_suffix('.json'), dict(proof=proof, sha256=digest(dest),
+                    checkpoint_sha256=lock['sha256'], binding=identity(lock)))
+    dist.barrier()
+    check_existing(a.out, a.ckpt, lock)
+    dist.destroy_process_group()
+
+
+def score_v1(a, cfg, lock):
+    from navsim.common.dataloader import MetricCacheLoader
+    from env.e2e.v5c_common import verify_proofs
+    meta = metadata(a, cfg)
+    peers = [read(a.out/f'rank_{i}.json')['proof'] for i in range(4)]
+    if not verify_proofs(peers) or not all(p['val_replayed'] == 8 for p in peers):
+        raise ValueError('Invalid device proofs')
+    data = merge_shards(a.out, meta['tokens'])
+    tokens, logs, poses = data['tokens'], meta['log_names'], data['poses']
+    paths = MetricCacheLoader(a.v1).metric_cache_paths
+    assert set(paths) == set(tokens)
+    assert all(Path(paths[t]).parent.name == t and Path(paths[t]).parents[2].name == log
+               for t, log in zip(tokens, logs, strict=True))
+    dest = a.out/'predictions.npz'
+    if not (a.out/'frozen.json').exists():
+        jobs = [(str(t), str(paths[t]), p) for t, p in zip(tokens, poses, strict=True)]
+        with ProcessPoolExecutor(max_workers=SCORE_WORKERS) as pool:
+            rows = list(pool.map(_official_one, jobs, chunksize=8))
+        assert all(r['valid'] and r['token'] == t for t, r in zip(tokens, rows, strict=True))
+        metrics = np.array([[r[k] for k in FIELDS] for r in rows])
+        assert metrics.shape == (N, 7) and metrics.min() >= 0 and metrics.max() <= 1+1e-12
+        expected = metrics[:, 0]*metrics[:, 1]*(5*metrics[:, 2]+5*metrics[:, 3]+2*metrics[:, 4])/12
+        np.testing.assert_allclose(metrics[:, 6], expected, rtol=0, atol=1e-12)
+        ade = np.linalg.norm(poses[..., :2]-meta['target'][..., :2].astype(float), axis=-1).mean(1)
+        tmp = dest.with_suffix('.part')
+        with tmp.open('wb') as f:
+            np.savez_compressed(f, tokens=tokens, logs=logs, methods=[METHOD], poses=poses[:, None],
+                                ade=ade[:, None], pdms=metrics[:, 6:7], selected=data['selected'][:, None],
+                                speed=np.linalg.norm(meta['velocity'].astype(float), axis=1), metrics=metrics,
+                                names=FIELDS, **{k: v for k, v in data.items()
+                                                 if k not in ('index', 'tokens', 'poses', 'selected')})
+        check_existing(a.out, a.ckpt, lock)
+        tmp.replace(dest)
+        immutable_json(a.out/'frozen.json', dict(predictions_sha256=digest(dest), methods=[METHOD],
+                       lock=lock, selection='val PDMS', logs=136, frames=N,
+                       pdms=dict(zip(FIELDS, metrics.mean(0).tolist()))))
+    check_existing(a.out, a.ckpt, lock)
+    with np.load(dest) as frozen:
+        for k in ('candidates', 'z_im', 'z_safe', 'score', 'tokens'):
+            EQ(data[k], frozen[k])
+        EQ(frozen['selected'][:, 0], data['selected'])
+        EQ(frozen['poses'][:, 0], poses)
+        metrics = frozen['metrics']
+    records = [dict(token=t, path=str(paths[t]), sha256=digest(paths[t])) for t in tokens]
+    oracle(a.out/'oracle', records, data, metrics, dict(lock=lock, metric_cache=identity(records)))
+
+
+
+def summarize(a, cfg):
+    base = Path(read(cfg['v4_config'])['eval_dir'])/'navtest/epdms_epoch_8'
+    new, report, protocol = verified(a.out, METHOD)
+    old, baseline, prior = verified(base, 'v4_epoch_8')
+    assert read(base/'frozen.json')['input']['v4_epoch_8']['lock']['sha256'] == cfg['v4_ema_sha256']
+    assert protocol['cache'] == prior['cache'] and protocol['source'] == prior['source']
+    for k in ('tokens','logs'):
+        EQ(new[k],old[k])
+    assert round(baseline['pdms_v1']*100,2)==90.04 and round(baseline['EPDMS']*100,2)==89.32
+    lock = read(a.out/'lock.json')
+    assert read(a.out/'frozen.json')['lock'] == lock
+    slices = {}
+    logs = new['logs']
+    for name, mask in [('all',new['speed']>=0), ('speed_ge_12',new['speed']>=12),
+                       ('lead_gt_70',new['lead_x']>70)]:
+        assert mask.any()
+        row = dict(n=int(mask.sum()), logs=len(set(logs[mask])))
+        for key in ('pdms','epdms'):
+            x, y = new[key][mask].ravel(), old[key][mask].ravel()
+            row[key] = dict(v5c=float(x.mean()*100), v4=float(y.mean()*100), **paired(x,y,logs[mask]))
+        slices[name] = row
+    assert slices['all']['n'] == N
+    result = read(a.out/'oracle/official.json')
+    if (result['binding']['lock'] != lock or result['sha256'] != digest(a.out/'oracle/official.npz')
+            or digest(a.ckpt) != lock['sha256']):
+        raise ValueError('Stale oracle or best.ckpt')
+    summary = dict(checkpoint=lock, split='navtest', paired=slices, v5c=report, v4=baseline,
+                   oracle=result, source=digest(__file__), protocol=identity(protocol))
+    atomic_json(a.out/'summary.json', summary)
+    print(summary, flush=True)
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('stage', choices=['check', 'export', 'score_v1', 'summarize'])
+    for key in ('config', 'ckpt', 'meta', 'out', 'v1', 'v2'):
+        p.add_argument('--'+key, type=Path, required=True)
+    args = p.parse_args()
+    if not __debug__ or (args.stage != 'export' and os.environ.get('CUDA_VISIBLE_DEVICES') != ''):
+        raise RuntimeError('Keep assertions enabled and score on CPU')
+    cfg = config(args.config)
+    lock = output_lock(args, cfg)
+    if args.stage == 'check':
+        print('Verified live best.ckpt', lock['sha256'], flush=True)
+    elif args.stage == 'summarize':
+        summarize(args, cfg)
+    else:
+        {'export': export, 'score_v1': score_v1}[args.stage](args, cfg, lock)

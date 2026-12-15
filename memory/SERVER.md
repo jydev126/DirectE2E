@@ -4,14 +4,20 @@
 
 最后更新：2026-12-15
 
+- NAVSIM V5-C 隔离目录 `work_dirs/e2e/navsim_v5c_latent/`，验收输出
+  `eval_results/e2e/navsim_v5c_latent/`。入口 `bash env/e2e/v5c_run.sh units`、
+  `bash env/e2e/v5c_run.sh gate`。后者先比较验证批量，再从 V5-B 全量只读目录取 3,200 帧。
+  `units.exit` 与 `val_probe.exit` 为 0。100 步后 veh 趋势未通过，训练进程返回 2，
+  torchrun 的 `gate.exit` 为 1。已取回完整门禁证据。当前禁止启动 `full` 和 `v5c_accept.sh`，
+  不覆盖本次门禁或重建 V5-B 缓存。见 STATUS 和 DECISIONS。
+
 - NAVSIM V5-B 在服务器 `work_dirs/e2e/navsim_v5b_shell/`。入口 `env/e2e/v5b_run.sh` 的
   `units.exit`、`gate_cache.exit`、`gate.exit`、`benchmark.exit` 均为 0。不要重复启动。
   已按用户授权通过 `nohup setsid bash env/e2e/v5b_run.sh full` 脱离终端启动，主 PID
   `4009567`，脚本持有 `launch.lock` 直至自动验收结束。仅核验启动，不持续轮询。
-  看 `stage`、`pipeline.{pid,log,exit}`、`full_cache.log`、`verify_cache.log`、
-  `train.log`、`accept.{stage,log,exit}` 和对应退出码。缓存实际进度为
-  `cache/full_{train,val}_<rank>_<lane>.jsonl` 各分片行数加已复用的 3,360 帧。
-  缓存与训练 TensorBoard 在 `cache/tb`、`train/tb`，正式训练启动才写训练事件。
+  `full_cache.exit` 与 `verify_cache.exit` 均为 0，完整扫描记录在 `cache/verified.json`。
+  看 `stage`、`pipeline.{pid,log,exit}`、`train.log`、`accept.{stage,log,exit}` 和对应退出码。
+  缓存与训练 TensorBoard 在 `cache/tb`、`train/tb`。
   门禁和压测证据已同步至本地同路径，帧文件只在服务器。保持部署清单和源码不变。
   教师只读复用现有权重、Apple 源码和 timm 1.0.27。CPU 预检时将 ONNX Runtime 1.24.4 和
   flatbuffers 25.12.19 按 wheel 哈希离线装入该工作目录的 packages，不修改原厂 Torch 或原环境。
