@@ -356,6 +356,44 @@ python -m env.e2e.summarize_v4_navtest --val "$valroot/official_summary.json" \
 第 8 轮 v1.1 的 `top1.csv`、NumPy、Matplotlib 和中文字体。输出速度分层、零分切换和失分分解
 到 `epdms_epoch_8/diagnostics.json`，图件在 `figure/e2e/navsim_epdms_navtest/v4_comparison.png`。
 
+## NAVSIM V5-B 视角壳查询
+
+在服务器项目根目录执行。复用已核验的教师权重、Apple 源码与独立 timm 包，保持原厂 Torch。
+PyTorch 回归不依赖 ONNX。所有输出都在 V5-B 独立目录内。空工作目录首次运行时按阶段调用。
+
+```bash
+cd /ada/yjy/DirectE2E
+cfg=configs/e2e/navsim_v5b_shell.json
+ckpt=work_dirs/e2e/navsim_v4_kinematic/train/epoch_8.pth
+out=work_dirs/e2e/navsim_v5b_shell
+bash env/e2e/v5b_run.sh units "$cfg" "$ckpt"
+bash env/e2e/v5b_run.sh gate "$cfg" "$ckpt"
+```
+
+`units` 在 CPU 上执行 `python -B -m env.e2e.test_v5b -v`，检查原始日志中的标定及
+真实双教师离线和在线一致性。成功后 `units.json` 绑定测试和被测源码。
+`gate` 经设备守卫启用物理 4–7，按 V4 首轮前 100 个全局 batch 生成 3,200 帧缓存，
+各卡从缓存独立复读并核对同批次在线提取。每帧 NPZ 和校验和由 token 与 split 索引。
+先查 `stage`、`units.exit`、`gate_cache.exit`、`gate.exit` 和同名日志。
+门禁证据在 `gate/{release.json,iterations.jsonl,rank_*.json,summary.json,tb/}`。
+保留失败证据，不覆盖门禁记录。不要在运行中修改哈希绑定的配置、源码及输入。
+
+只有门禁通过并获用户批准后才执行全量阶段。按顺序运行以下两条命令，前一条成功结束再运行后一条。
+
+```bash
+bash env/e2e/v5b_run.sh full "$cfg" "$ckpt"
+bash env/e2e/v5b_accept.sh "$cfg" "$out/train/best.ckpt" eval_results/e2e/navsim_v5b_shell/navtest
+```
+
+`full` 复用 3,200 帧并补齐 train/val，重新加载 V4 第 8 轮 EMA，门禁优化步不带入训练。
+每轮全 val 保存 64 条 FP16 候选和打分，同时保存原始 FP32 选中轨迹与整数索引，避免压缩引入并列后重选。
+权重按 PyTorch checkpoint 保存为 `train/best.ckpt` 与 `train/last.ckpt`。
+已有完整轮末 checkpoint 且训练中断时，用 `bash env/e2e/v5b_run.sh resume "$cfg" "$ckpt"`
+从上个完整轮末恢复 raw、EMA、AdamW 与选轮状态。验收先重算最佳权重及已有输出的哈希，
+再导出 navtest、计算官方 PDMS 与单阶段 EPDMS、复算全候选 Oracle 并配对 V4 切片。
+验证 Oracle 默认覆盖最佳轮和已完成的第 6、8、10、12 轮。结果位于
+`eval_results/e2e/navsim_v5b_shell/{oracle.json,epoch_*/,navtest/}`。
+
 ## NAVSIM V5-A 八摄线性 3D-RoPE
 
 配置为 `configs/e2e/navsim_v5a_ego3d.json`，当前任务在服务器

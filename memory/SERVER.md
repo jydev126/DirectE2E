@@ -4,6 +4,15 @@
 
 最后更新：2026-12-15
 
+- NAVSIM V5-B 在服务器 `work_dirs/e2e/navsim_v5b_shell/`。入口 `env/e2e/v5b_run.sh` 的
+  `units`、`gate`、`full`、`resume` 分开执行，`gate` 只串联 3,200 帧和 100 步。
+  当前 `stage=gate_complete`，`units.exit`、`gate_cache.exit`、`gate.exit` 均为 0。
+  `units.json`、`raw_audit.json`、`cache/gate_train.json` 和 `gate/summary.json` 已复核。
+  门禁缓存留在服务器，证据同步至本地同路径。未获批不得进 full，保留当前哈希绑定和缓存。
+  教师只读复用现有权重、Apple 源码和 timm 1.0.27。CPU 预检时将 ONNX Runtime 1.24.4 和
+  flatbuffers 25.12.19 按 wheel 哈希离线装入该工作目录的 packages，不修改原厂 Torch 或原环境。
+  当前 PyTorch 实现不依赖这两个包。正式验收入口 `env/e2e/v5b_accept.sh`。
+
 - 八摄 V5-A 服务器工作目录 `work_dirs/e2e/navsim_v5a_ego3d/eight_cam/`。
   `cache/full_{train,val}.json`、`gate/summary.json` 已通过。`stage` 与 `accept.stage` 均为
   `complete`，`train.exit` 与 `accept.exit` 均为 0。训练 12 轮，见 `train/{curve,completed}.json`，
