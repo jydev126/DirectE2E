@@ -8,13 +8,18 @@
   `eval_results/e2e/navsim_v5c_latent/`。入口 `bash env/e2e/v5c_run.sh units`、
   `bash env/e2e/v5c_run.sh gate`。后者先比较验证批量，再从 V5-B 全量只读目录取 3,200 帧。
   `units.exit` 与 `val_probe.exit` 为 0。100 步后 veh 趋势未通过，训练进程返回 2，
-  torchrun 的 `gate.exit` 为 1。已取回完整门禁证据。当前禁止启动 `full` 和 `v5c_accept.sh`，
-  不覆盖本次门禁或重建 V5-B 缓存。见 STATUS 和 DECISIONS。
+  torchrun 的 `gate.exit` 为 1。用户已批准唯一例外。本地提交后使用
+  `bash env/e2e/v5c_run.sh seal --allow-gate-waiver veh_stable` 生成 `waiver.json`，
+  按部署哈希同步至服务器。后台 `nohup setsid bash env/e2e/v5c_run.sh full` 持有
+  V5-C 独占锁及 V5-B 只读共享锁，防止旧任务重启，成功训练后串行执行 `v5c_accept.sh`。
+  看 `pipeline.{pid,log,exit}`、`stage`、`devices.log`、`train.log`、`train/tb/`、
+  `accept.{stage,log,exit}`。不重复启动，不覆盖门禁或重建缓存。
 
 - NAVSIM V5-B 在服务器 `work_dirs/e2e/navsim_v5b_shell/`。入口 `env/e2e/v5b_run.sh` 的
   `units.exit`、`gate_cache.exit`、`gate.exit`、`benchmark.exit` 均为 0。不要重复启动。
-  已按用户授权通过 `nohup setsid bash env/e2e/v5b_run.sh full` 脱离终端启动，主 PID
-  `4009567`，脚本持有 `launch.lock` 直至自动验收结束。仅核验启动，不持续轮询。
+  用户要求结束 B 启动 C。已向核实身份的 torchrun PID `4097156` 发送 SIGTERM，
+  主 PID `4009567` 已退出并释放独占锁。`train.exit`、`pipeline.exit` 均为 1，
+  `stage` 保留末阶段 train，未进入验收。不要依据 PID 文件或 stage 判断其仍在训练。
   `full_cache.exit` 与 `verify_cache.exit` 均为 0，完整扫描记录在 `cache/verified.json`。
   看 `stage`、`pipeline.{pid,log,exit}`、`train.log`、`accept.{stage,log,exit}` 和对应退出码。
   缓存与训练 TensorBoard 在 `cache/tb`、`train/tb`。

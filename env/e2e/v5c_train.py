@@ -14,9 +14,9 @@ from torch.utils.data import DataLoader
 from env.e2e.v4_data import V4Dataset
 from env.e2e import v5b_train as base
 from env.e2e.v5b_train import KEYS, blind_probe, norm, rate, sampling_probe, training_forward
-from env.e2e.v5c_common import (CACHE, WORK, audit, cache_binding, check_outputs, config, epoch_indices,
+from env.e2e.v5c_common import (CACHE, WAIVER, WORK, audit, cache_binding, check_outputs, config, epoch_indices,
                                  gate_indices, move, planner_type, read, save, setup, sha, source_hashes,
-                                 verify_device_nodes)
+                                 tested_sources, verify_device_nodes)
 from env.navsim.training_monitor import TrainingMonitor
 
 
@@ -34,15 +34,19 @@ def release(path, full=False, *, coverage=False):
     cfg = config(path)
     units = read(WORK/'units.json')
     sources = source_hashes(path)
-    if (not units['passed'] or units['sources'] != sources or not units['pytorch']['selection_verified']
-            or units['tests'] != len(set(units['names'])) or units['tests'] < 20):
+    expected = tested_sources(sources) if full else sources
+    if (not units['passed'] or units['sources'] != expected or not units['pytorch']['selection_verified']
+            or units['tests'] != len(set(units['names'])) or units['tests'] < 28):
         raise RuntimeError('Missing, stale or incomplete V5-C CPU tests')
     v4 = read(cfg['v4_config'])
-    files = [WORK/'units.json', WORK/'val_probe.json', Path(v4['cache'])/'identity.json', Path(v4['cache'])/'sample_weight.npy',
+    files = [WORK/'units.json', WORK/'val_probe.json',
+             Path(v4['cache'])/'identity.json', Path(v4['cache'])/'sample_weight.npy',
              Path(v4['road_cache'])/'manifest.json', Path(v4['metric_index']),
              Path('work_dirs/navsim/v2a/physical_device_guard.json')]
     if full:
         files.append(WORK/'gate/summary.json')
+        if WAIVER.exists():
+            files.append(WAIVER)
     return {**sources, **cache_binding(cfg, coverage=coverage), **{str(f): sha(f) for f in files}}
 
 
@@ -53,14 +57,28 @@ def require_gate(path, current=None):
     peers = [read(gate/f'rank_{i}.json') for i in range(4)]
     decision = gate_decision(rows, peers)
     if current is None:
-        current = release(path)
-    baseline = {k: v for k, v in current.items()
-                if k != str(gate/'summary.json')}
-    if (not decision['passed'] or any(summary[k] != v for k, v in decision.items())
+        current = release(path, full=True)
+    baseline = {k: v for k, v in current.items() if k not in (str(gate/'summary.json'), str(WAIVER))}
+    waived = str(WAIVER) in current
+    if waived:
+        live = source_hashes(path)
+        if ((WORK/'gate.exit').read_text().strip() != '1'
+                or current[str(WAIVER)] != sha(WAIVER) or current[str(gate/'summary.json')] != sha(gate/'summary.json')
+                or any(current[k] != v for k, v in live.items())):
+            raise RuntimeError('Stale Stage 3 release')
+        baseline.update(tested_sources(live))
+    if (any(summary[k] != v for k, v in decision.items())
             or summary['release'] != read(gate/'release.json') or summary['release'] != baseline
             or summary['log_sha256'] != sha(gate/'iterations.jsonl')
             or summary['test_sha256'] != sha('env/e2e/test_v5c.py')):
-        raise RuntimeError('Missing, failed or stale V5-C gate')
+        raise RuntimeError('Missing or stale V5-C gate')
+    failed = {k for k, ok in decision['checks'].items() if not ok}
+    if waived:
+        if failed != {'veh_stable'} or decision['passed']:
+            raise RuntimeError('Only the original veh_stable failure is waived')
+        print('Stage 3 waiver: veh_stable', read(WAIVER)['stage3_commit'], flush=True)
+    elif failed or not decision['passed']:
+        raise RuntimeError('Failed V5-C gate without waiver')
 
 
 def gate_decision(rows, peers):
@@ -280,4 +298,3 @@ if __name__ == '__main__':
     parser.add_argument('--resume', action='store_true')
     a = parser.parse_args()
     train(a.config, a.ckpt, a.stage, a.resume)
-

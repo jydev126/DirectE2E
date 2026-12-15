@@ -13,6 +13,10 @@ CONFIG = Path('configs/e2e/navsim_v5c_latent.json')
 WORK = Path('work_dirs/e2e/navsim_v5c_latent')
 EVAL = Path('eval_results/e2e/navsim_v5c_latent')
 VERIFIED = 'd671baea910d904bcede5b820069d34003c5eb80fd1cf3ae1938f40e5df2a503'
+WAIVER = WORK/'waiver.json'
+GATE_COMMIT = '261a725a60386bd83101cf3acfed7c695f472bb5'
+GATE_SHA = '2be481707e630e7c6556dba57e4d532934a85c7cd0a8f6a3bed3306c015aa440'
+LAUNCH_FILES = {'env/e2e/v5c_'+name for name in ('common.py', 'train.py', 'val.py', 'run.sh')}
 
 
 def config(path=CONFIG):
@@ -33,6 +37,23 @@ def source_hashes(path=CONFIG):
         'v5c_run.sh', 'v5c_accept.sh', 'v4_train.py', 'v4_navtest.py'))
     files.extend((Path('env/navsim-env.sh'), Path('env/ppu-env.sh')))
     return {**base.source_hashes(), **{str(f.resolve().relative_to(Path.cwd())): sha(f) for f in files}}
+
+
+def tested_sources(live):
+    """Verify the deployment against the frozen gate before comparing the original CPU/batch proofs."""
+    if not WAIVER.exists():
+        return live
+    spec = read(WAIVER)
+    gate = WORK/'gate/summary.json'
+    if (spec['gate_commit'] != GATE_COMMIT or spec['gate_sha256'] != GATE_SHA or sha(gate) != GATE_SHA
+            or spec['allow_gate_waiver'] != 'veh_stable' or spec['approved_by'] != 'user' or not spec['reason']
+            or len(spec['stage3_commit']) != 40 or set(spec['changes']) != LAUNCH_FILES):
+        raise RuntimeError('Invalid V5-C waiver or changed gate')
+    original = read(gate)['release']
+    tested = {k: original[k] for k in live}
+    if live != {**tested, **spec['changes']}:
+        raise RuntimeError('V5-C deployment differs from the approved source hashes')
+    return tested
 
 
 def cache_binding(cfg, *, coverage=False):
