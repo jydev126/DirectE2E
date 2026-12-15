@@ -391,6 +391,435 @@ def extract_frames(teacher, blobs, frames):
             yield pending.popleft().result()
 
 
+def read_packed(path, token):
+    """One sequential read. Zip CRC and schema checks remain after the full SHA256 audit."""
+    if path.stem != token or path.parent.name != token[:2]:
+        raise ValueError('Unexpected cache path')
+    with np.load(io.BytesIO(path.read_bytes()), allow_pickle=False) as archive:
+        if len(archive.files) != len(SCHEMA) or set(archive.files) != set(SCHEMA):
+            raise ValueError('Unexpected cache fields')
+        result = {k: archive[k] for k in SCHEMA}
+    for k, (shape, dtype) in SCHEMA.items():
+        if result[k].shape != shape or result[k].dtype != dtype:
+            raise ValueError(f'Invalid cache field {token}/{k}')
+    return result
+
+
+def store_frame(split, index, token, data):
+    """Serialize only once, hash the same bytes and atomically publish a plain NPZ."""
+    start = time.perf_counter()
+    path = frame_path(split, token)
+    path.parent.mkdir(exist_ok=True, parents=True)
+    if path.exists():
+        raise FileExistsError(path)
+    payload = io.BytesIO()
+    np.savez(payload, **data)
+    view = payload.getbuffer()
+    digest = hashlib.sha256(view).hexdigest()
+    tmp = path.with_suffix('.part')
+    with tmp.open('xb') as f:
+        if f.write(view) != len(view):
+            raise OSError('Incomplete NPZ')
+    tmp.replace(path)
+    return dict(index=index, token=token, sha256=digest,
+                kept=int(data['valid_mask'].sum())), time.perf_counter()-start
+
+
+def merge_busy(intervals):
+    """Union on one physical PPU, without counting concurrent kernels twice."""
+    out = []
+    for start, end in sorted(intervals):
+        if not out or start > out[-1][1]:
+            out.append([start, end])
+        else:
+            out[-1][1] = max(out[-1][1], end)
+    return out
+
+
+def timed_worker(teacher, dataset, split, jobs, ledger, profile):
+    def frames():
+        for i, expected in jobs:
+            token, hist, _ = dataset.record(i)
+            if token != expected or len(hist) != 4:
+                raise ValueError('SQLite sample drift')
+            yield hist[-1]
+
+    durations = []
+    count = 0
+    device = teacher.device
+    torch.cuda.reset_peak_memory_stats(device)
+    if profile:
+        trace = torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CUDA])
+        trace.start()
+    start = time.time_ns()
+    cpu = time.process_time()
+    with ledger.open('a', buffering=1) as log, ThreadPoolExecutor(max_workers=1) as writer:
+        pending = deque()
+
+        def commit():
+            nonlocal count
+            record, secs = pending.popleft().result()
+            durations.append(secs)
+            log.write(json.dumps(record, allow_nan=False)+'\n')
+            count += 1
+            if count == 1 or count % 100 == 0 or count == len(jobs):
+                free, total = torch.cuda.mem_get_info(device)
+                used = (total-free)/2**30
+                if max(used, torch.cuda.max_memory_allocated(device)/2**30) >= 85.:
+                    raise MemoryError('Physical device reached 85 GiB')
+                print(ledger.stem, count, len(jobs), 'seconds', round((time.time_ns()-start)/1e9, 2),
+                      'physical_GiB', round(used, 3), flush=True)
+        for (i, token), packed in zip(jobs, extract_frames(teacher, dataset.blobs, frames()), strict=True):
+            pending.append(writer.submit(store_frame, split, i, token, packed))
+            if len(pending) >= 4:
+                commit()
+        while pending:
+            commit()
+    torch.cuda.synchronize(device)
+    end = time.time_ns()
+    cpu = time.process_time()-cpu
+    busy = []
+    if profile:
+        trace.stop()
+        kernels = ((e.start_ns(), e.end_ns()) for e in trace.profiler.kineto_results.events()
+                   if e.device_type() == torch.autograd.DeviceType.CUDA
+                   and not e.name().startswith(('Memcpy', 'Memset')))
+        busy = merge_busy(kernels)
+        if not busy or busy[0][0] < start-1e7 or busy[-1][1] > end+1e7:
+            raise RuntimeError('Missing or unsynchronized PPU activity trace')
+    free, total = torch.cuda.mem_get_info(device)
+    return dict(start_ns=start, end_ns=end, cpu_seconds=cpu, count=count,
+                write_seconds=durations, intervals=busy,
+                physical_gib=(total-free)/2**30, reserved_gib=torch.cuda.max_memory_reserved()/2**30,
+                peak_gib=torch.cuda.max_memory_allocated()/2**30)
+
+
+def cache_worker(pipe, rank, lane, cfg):
+    """A spawn child inherits its real torchrun rank. No device renumbering or shared teacher."""
+    device, proof = setup()
+    if rank != device.index:
+        raise RuntimeError('Unexpected PPU worker rank')
+    teacher = FrozenDualTeacherExtractor(cfg['teachers'], device)
+    if teacher.batch_size != 4:
+        raise ValueError('Expected 32 DINO images per worker')
+    train = NavtrainDataset(cfg['index'], os.environ['OPENSCENE_DATA_ROOT'], 'train')
+    records = read(CACHE/'gate_train.json')['records'][rank::4][lane*4:lane*4+4]
+    warm = [train.record(row['index'])[1][-1] for row in records]
+    for row, actual in zip(records, extract_frames(teacher, train.blobs, warm), strict=True):
+        expected = load_frame(frame_path('train', row['token']), row['sha256'])
+        for key in SCHEMA:
+            if not np.array_equal(actual[key], expected[key]):
+                raise ValueError(f'Worker replay mismatch: {rank}/{lane}/{key}')
+    proof.update(pid=os.getpid(), lane=lane, replay=len(records), nodes=verify_device_nodes(),
+                 peak_gib=torch.cuda.max_memory_allocated()/2**30)
+    pipe.send(proof)
+    while True:
+        command = pipe.recv()
+        if command is None:
+            return
+        split, jobs, ledger, profile = command
+        ds = train if split == 'train' else NavtrainDataset(cfg['index'], os.environ['OPENSCENE_DATA_ROOT'], split)
+        stats = timed_worker(teacher, ds, split, jobs, ledger, profile)
+        proof.update(nodes=verify_device_nodes(), peak_gib=stats['peak_gib'])
+        pipe.send(dict(**stats, proof=proof))
+
+
+def verify_lanes(devices):
+    counts = {len(card['workers']) for card in devices}
+    if len(counts) != 1 or counts.pop() not in (1, 2, 3, 4):
+        raise ValueError('Unexpected cache concurrency')
+    for lane, group in enumerate(zip(*(card['workers'] for card in devices), strict=True)):
+        if not verify_proofs(group) or any(p['lane'] != lane or p['replay'] != 4 for p in group):
+            raise ValueError('Guard or per-worker gate replay failed')
+
+
+def receive(pipes):
+    from multiprocessing.connection import wait
+    results = {}
+    while len(results) < len(pipes):
+        for pipe in wait([p for p in pipes if p not in results]):
+            results[pipe] = pipe.recv()
+    return [results[p] for p in pipes]
+
+
+def all_cards(local):
+    import torch.distributed as dist
+    cards = [None]*4
+    dist.all_gather_object(cards, local)
+    verify_lanes(cards)
+    return cards
+
+
+def run_lanes(pipes, split, assignments, prefix, profile):
+    import torch.distributed as dist
+    rank = dist.get_rank()
+    jobs = []
+    for lane in range(len(pipes)):
+        file = CACHE/f'{prefix}_{rank}_{lane}.jsonl'
+        rows = assignments[rank+4*lane]
+        if file.exists():
+            old = [json.loads(line) for line in file.read_text().splitlines()]
+            if profile or [(r['index'], r['token']) for r in old] != rows[:len(old)]:
+                raise ValueError(f'Shard identity mismatch: {file}')
+            rows = rows[len(old):]
+        jobs.append((split, rows, file, profile))
+    dist.barrier()
+    for p, job in zip(pipes, jobs, strict=True):
+        p.send(job)
+    stats = receive(pipes)
+    intervals = merge_busy(i for s in stats for i in s['intervals'])
+    writes = [v for s in stats for v in s['write_seconds']]
+    count = sum(s['count'] for s in stats)
+    if sum(len(job[1]) for job in jobs) != count:
+        raise ValueError('Incomplete cache worker')
+    card = dict(workers=[s['proof'] for s in stats], count=count, physical=rank+4,
+                start_ns=min(s['start_ns'] for s in stats), end_ns=max(s['end_ns'] for s in stats),
+                busy_ns=sum(b-a for a, b in intervals), cpu_seconds=sum(s['cpu_seconds'] for s in stats),
+                peak_gib=sum(s['peak_gib'] for s in stats), reserved_gib=sum(s['reserved_gib'] for s in stats),
+                physical_gib=max(s['physical_gib'] for s in stats), max_write=max(writes, default=0.),
+                write_p95=float(np.percentile(writes, 95)) if writes else 0.)
+    cards = all_cards(card)
+    start, end = min(p['start_ns'] for p in cards), max(p['end_ns'] for p in cards)
+    duration = (end-start)/1e9
+    frames = sum(p['count'] for p in cards)
+    for p in cards:
+        if max(p['peak_gib'], p['reserved_gib'], p['physical_gib']) >= 85.:
+            raise MemoryError('Per-PPU high water mark')
+        if profile:
+            p['kernel_busy_pct'] = 100.*p['busy_ns']/(end-start)
+    workers = len(pipes)
+    result = dict(workers=workers, seconds=duration, frames=frames, fps=frames/duration,
+                  cpu_cores=sum(p['cpu_seconds'] for p in cards)/duration,
+                  cpu_quota_pct=100.*sum(p['cpu_seconds'] for p in cards)/duration/64.,
+                  write_p95=max(p['write_p95'] for p in cards), max_write=max(p['max_write'] for p in cards),
+                  devices=cards)
+    if rank == 0:
+        print(prefix, {k: v for k, v in result.items() if k != 'devices'}, flush=True)
+    return result
+
+
+def read_shards(prefix, workers):
+    records = []
+    for rank in range(4):
+        for lane in range(workers):
+            path = CACHE/f'{prefix}_{rank}_{lane}.jsonl'
+            records.extend(json.loads(line) for line in path.read_text().splitlines())
+    return records
+
+
+def split_batches(rows, workers):
+    """Keep four-rig DINO batches independent of the number of producer processes."""
+    chunks = [rows[i:i+4] for i in range(0, len(rows), 4)]
+    return [[r for chunk in chunks[j::workers] for r in chunk] for j in range(workers)]
+
+
+def benchmark(cfg, pipes):
+    import torch.distributed as dist
+    gate = set(gate_indices())
+    rows = manifest(cfg['manifests'], 'train')
+    fresh = [(i, r['token']) for i, r in enumerate(rows) if i not in gate]
+    # Forty independent four-rig batches, spread over train, equal work per active worker.
+    indices = np.linspace(0, len(fresh)//4-1, 40, dtype=int)
+    plan = [r for i in indices for r in fresh[i*4:i*4+4]]
+    if len(set(plan)) != 160 or any(frame_path('train', t).exists() for _, t in plan):
+        raise ValueError('Benchmark requires 160 previously uncached frames')
+    dist.barrier()
+    started = time.monotonic()
+    trials = []
+    cursor = 0
+    for n in (1, 2, 3, 4):
+        batch = plan[cursor:cursor+16*n]
+        trials.append(run_lanes(pipes[:n], 'train', split_batches(batch, n*4), f'bench_{n}', True))
+        cursor += len(batch)
+    elapsed = time.monotonic()-started
+    if dist.get_rank() == 0:
+        # A stalled filesystem must not win on an isolated fast rank.
+        healthy = [t for t in trials if t['max_write'] < 1. and t['write_p95'] < .5]
+        if not healthy:
+            raise RuntimeError('No stable cache producer configuration')
+        chosen = max(healthy, key=lambda t: t['fps'])['workers']
+        records = [r for n in range(1, 5) for r in read_shards(f'bench_{n}', n)]
+        if sorted(plan) != sorted((r['index'], r['token']) for r in records):
+            raise ValueError('Incomplete benchmark coverage')
+        for r in records:
+            load_frame(frame_path('train', r['token']), r['sha256'])
+        result = dict(workers=chosen, elapsed=elapsed, trials=trials, records=records,
+                      binding=sha(CACHE/'identity.json'), code=sha(__file__),
+                      gate=sha(CACHE/'gate_train.json'))
+        immutable_json(CACHE/'benchmark.json', result)
+        print('Benchmark completed', elapsed, 'seconds, selected workers per PPU', chosen, flush=True)
+    dist.barrier()
+
+
+def selected_plan():
+    trial = read(CACHE/'benchmark.json')
+    if (trial['code'] != sha(__file__) or trial['binding'] != sha(CACHE/'identity.json')
+            or trial['gate'] != sha(CACHE/'gate_train.json') or len(trial['records']) != 160
+            or [r['frames'] for r in trial['trials']] != [16, 32, 48, 64]):
+        raise ValueError('Stale producer benchmark')
+    for n, t in enumerate(trial['trials'], 1):
+        verify_lanes(t['devices'])
+        if (t['workers'] != n or any(len(d['workers']) != n or d['peak_gib'] >= 85.
+                                    or d['busy_ns'] <= 0 for d in t['devices'])):
+            raise ValueError('Invalid producer benchmark')
+    healthy = [t for t in trial['trials'] if t['max_write'] < 1. and t['write_p95'] < .5]
+    if trial['workers'] != max(healthy, key=lambda t: t['fps'])['workers']:
+        raise ValueError('Benchmark selection drift')
+    return trial
+
+
+def full_split(cfg, pipes, split, trial):
+    import torch.distributed as dist
+    rows = manifest(cfg['manifests'], split)
+    known = {}
+    if split == 'train':
+        gate = read(CACHE/'gate_train.json')
+        if [r['index'] for r in gate['records']] != gate_indices():
+            raise ValueError('Gate sequence changed')
+        known = {r['index']: r for r in gate['records']+trial['records']}
+        if len(known) != 3360 or any(rows[i]['token'] != r['token'] for i, r in known.items()):
+            raise ValueError('Gate and benchmark overlap or token drift')
+    todo = [(i, row['token']) for i, row in enumerate(rows) if i not in known]
+    prefix = 'full_'+split
+    stats = run_lanes(pipes, split, split_batches(todo, len(pipes)*4), prefix, False)
+    if dist.get_rank() == 0:
+        produced = read_shards(prefix, len(pipes))
+        if sorted((r['index'], r['token']) for r in produced) != todo:
+            raise ValueError('Incomplete or duplicate producer records')
+        known.update({r['index']: r for r in produced})
+        records = [known[i] for i in range(len(rows))]
+        cards = stats['devices']
+        proof = [dict(d['workers'][0], peak_gib=d['peak_gib']) for d in cards]
+        if not verify_proofs(proof):
+            raise ValueError('Incomplete device proofs')
+        save(CACHE/(prefix+'.json'), dict(binding=sha(CACHE/'identity.json'), devices=proof,
+             benchmark=sha(CACHE/'benchmark.json'), deploy=sha(WORK/'stage3.json'),
+             generated=stats['frames'], reused=len(rows)-stats['frames'], seconds=stats['seconds'],
+             run=stats, records=records))
+    dist.barrier()
+
+
+def parallel_build(path, stage):
+    """Four guarded torchrun coordinators, each spawning only its own independent producers."""
+    import multiprocessing as mp
+    import torch.distributed as dist
+    from env.e2e.v5b_train import require_gate, deployment
+    cfg = config(path)
+    dist.init_process_group('gloo', timeout=timedelta(hours=6))
+    rank = dist.get_rank()
+    if dist.get_world_size() != 4 or rank != int(os.environ['LOCAL_RANK']):
+        raise RuntimeError('Expected four local coordinators')
+    if rank == 0:
+        require_gate(path)
+    dist.barrier()
+    deployment(path)
+    trial = None if stage == 'benchmark' else selected_plan()
+    workers = 4 if trial is None else trial['workers']
+    writer = None
+    if rank == 0 and trial is not None:
+        from torch.utils.tensorboard import SummaryWriter
+        writer = SummaryWriter(str(CACHE/'tb'), flush_secs=15)
+        for t in trial['trials']:
+            for k in ('fps', 'cpu_cores', 'write_p95'):
+                writer.add_scalar('benchmark/'+k, t[k], t['workers'])
+        writer.flush()
+    ctx = mp.get_context('spawn')
+    pipes, children = [], []
+    try:
+        for lane in range(workers):
+            parent, child = ctx.Pipe()
+            p = ctx.Process(target=cache_worker, args=(child, rank, lane, cfg), daemon=True)
+            p.start()
+            child.close()
+            pipes.append(parent)
+            children.append(p)
+        cards = all_cards(dict(workers=receive(pipes)))
+        if rank == 0:
+            save(CACHE/(stage+'_workers.json'), cards)
+            print('All cache workers verified', 4*workers, flush=True)
+        if trial is None:
+            benchmark(cfg, pipes)
+        else:
+            for idx, split in enumerate(SPLITS, 1):
+                full_split(cfg, pipes, split, trial)
+                if writer:
+                    item = read(CACHE/f'full_{split}.json')
+                    writer.add_scalar('cache/fps', item['run']['fps'], idx)
+                    writer.add_scalar('cache/peak_gib', max(p['peak_gib'] for p in item['devices']), idx)
+                    writer.flush()
+        for p in pipes:
+            p.send(None)
+        for process in children:
+            process.join()
+            if process.exitcode:
+                raise RuntimeError('Cache producer failed at shutdown')
+    finally:
+        for p in pipes:
+            p.close()
+        for process in children:
+            if process.is_alive():
+                process.terminate()
+                process.join()
+        if writer:
+            writer.close()
+        dist.destroy_process_group()
+
+
+def verify_full(path):
+    """Verify directory coverage and all NPZ hashes in one parallel scan before DDP."""
+    from env.e2e.v5b_train import require_gate, DEPLOY
+    if os.environ.get('CUDA_VISIBLE_DEVICES') != '':
+        raise RuntimeError('Verify on CPU')
+    cfg = config(path)
+    require_gate(path)
+    trial = selected_plan()
+    start = time.monotonic()
+    manifests, seen = {}, set()
+    total = 0
+    reused = read(CACHE/'gate_train.json')['records']+trial['records']
+    for split, size in SPLITS.items():
+        source = CACHE/f'full_{split}.json'
+        manifests[split] = sha(source)
+        info = read(source)
+        rec = info['records']
+        rows = manifest(cfg['manifests'], split)
+        verify_lanes(info['run']['devices'])
+        if (info['binding'] != sha(CACHE/'identity.json') or info['deploy'] != sha(DEPLOY)
+                or info['benchmark'] != sha(CACHE/'benchmark.json') or not verify_proofs(info['devices'])
+                or len(rec) != size or len(rows) != size or info['generated']+info['reused'] != size
+                or (split == 'train' and any(rec[r['index']] != r for r in reused))):
+            raise ValueError('Incomplete cache or failed reuse audit')
+        expected = {}
+        for i, r in enumerate(rec):
+            token = r['token']
+            if (token != rows[i]['token'] or r['index'] != i or token in seen or not 0 < r['kept'] <= 3584):
+                raise ValueError(f'Invalid {split} record {i}')
+            seen.add(token)
+            expected[frame_path(split, token)] = r['sha256']
+        root = CACHE/split
+        actual = {p for d in root.iterdir() for p in d.iterdir()}
+        if set(expected) != actual:
+            raise ValueError(f'{split}: missing/extra cache files {len(set(expected)^actual)}')
+
+        def check(file):
+            if file.is_symlink() or sha(file) != expected[file]:
+                raise ValueError(f'Invalid NPZ: {file}')
+            return file.stat().st_size
+
+        with ThreadPoolExecutor(max_workers=24) as pool:
+            files = list(expected)
+            for i in range(0, size, 2048):
+                total += sum(pool.map(check, files[i:i+2048]))
+                print('SHA256', split, min(i+2048, size), size, time.monotonic()-start, flush=True)
+        if sha(source) != manifests[split]:
+            raise ValueError('Manifest changed during integrity scan')
+    if len(seen) != 103288:
+        raise ValueError('Wrong token count')
+    save(CACHE/'verified.json', dict(frames=len(seen), manifests=manifests, bytes=total,
+         benchmark=sha(CACHE/'benchmark.json'), gate_reused=3200, benchmark_reused=160,
+         identity=sha(CACHE/'identity.json'), deploy=sha(DEPLOY), seconds=time.monotonic()-start))
+
+
 def build_shard(teacher, cfg, split, stage, rank):
     rows = manifest(cfg['manifests'], split)
     ds = NavtrainDataset(cfg['index'], os.environ['OPENSCENE_DATA_ROOT'], split)
@@ -461,11 +890,12 @@ def build_shard(teacher, cfg, split, stage, rank):
 
 def build(path, stage):
     import torch.distributed as dist
+    if stage == 'verify':
+        return verify_full(path)
+    if stage in ('benchmark', 'full'):
+        return parallel_build(path, stage)
     cfg = config(path)
     require_units(path)
-    if stage == 'full':
-        from env.e2e.v5b_train import require_gate
-        require_gate(path)
     device, proof = setup()
     rank = device.index
     dist.init_process_group('gloo', timeout=timedelta(hours=6))
@@ -510,7 +940,6 @@ def build(path, stage):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--config', type=Path, required=True)
-    p.add_argument('--stage', choices=('gate', 'full'), required=True)
+    p.add_argument('--stage', choices=('gate', 'benchmark', 'full', 'verify'), required=True)
     args = p.parse_args()
     build(args.config, args.stage)
-

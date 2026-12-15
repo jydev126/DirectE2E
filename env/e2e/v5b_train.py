@@ -12,7 +12,7 @@ import torch
 from torch import distributed as dist
 from torch.utils.data import DataLoader, Dataset
 
-from env.e2e.build_v5b_cache import CACHE, cache_identity, frame_path, load_frame
+from env.e2e.build_v5b_cache import CACHE, cache_identity, frame_path, read_packed
 from env.e2e.v3_data import manifest
 from env.e2e.v4_data import V4Dataset
 from env.e2e.v4_gate import trend
@@ -22,6 +22,9 @@ from env.e2e.v5b_common import (STEPS, WORK, audit, check_outputs, config, epoch
 from env.navsim.training_monitor import TrainingMonitor
 
 KEYS = ('rec', 'road', 'veh', 'smooth', 'scorer')
+GATE_SHA = 'df0d24a02c2756455584c6142b19d60d3f950ee56b8d28008db62be106188d8d'
+SNAPSHOT = '4df356e65e135805d40d58e0a917f7d7c71b7b0e'
+DEPLOY = WORK/'stage3.json'
 
 
 class PackedDataset(Dataset):
@@ -32,6 +35,8 @@ class PackedDataset(Dataset):
         stage = 'gate' if gate else 'full'
         indices = gate_indices() if gate else list(range(len(rows)))
         info = read(CACHE/f'{stage}_{split}.json')
+        if not gate:
+            check_verified_cache(split)
         self.records = info['records']
         if (info['binding'] != sha(CACHE/'identity.json') or not verify_proofs(info['devices'])
                 or len(self.records) != len(indices)):
@@ -53,7 +58,7 @@ class PackedDataset(Dataset):
         if token != r['token']:
             raise ValueError('Index join failed')
         frame = history[-1]
-        x = load_frame(frame_path(self.split, token), r['sha256'])
+        x = read_packed(frame_path(self.split, token), token)
         x.update(ego_status=np.asarray(frame['ego_dynamic_state'], np.float32),
                  command=np.asarray(frame['driving_command'], np.float32))
         if self.split == 'val':
@@ -61,19 +66,47 @@ class PackedDataset(Dataset):
         return x, self.dataset.labels(r['index'], torch.from_numpy(target))
 
 
-def release(path, full=False):
-    cfg = config(path)
-    require_units(path)
-    if cache_identity(cfg) != read(CACHE/'identity.json'):
-        raise ValueError('Teacher, preprocessing or dataset changed')
+def check_verified_cache(split):
+    proof = read(CACHE/'verified.json')
+    if (proof['frames'] != 103288 or proof['deploy'] != sha(DEPLOY)
+            or proof['identity'] != sha(CACHE/'identity.json')
+            or proof['benchmark'] != sha(CACHE/'benchmark.json')
+            or proof['manifests'][split] != sha(CACHE/f'full_{split}.json')):
+        raise ValueError('Missing or stale full-cache integrity scan')
+
+
+def inputs(cfg):
     v4 = read(cfg['v4_config'])
     files = [WORK/'units.json', WORK/'raw_audit.json', CACHE/'identity.json', CACHE/'gate_train.json',
              Path(v4['cache'])/'identity.json', Path(v4['cache'])/'sample_weight.npy',
              Path(v4['road_cache'])/'manifest.json', Path(v4['metric_index']),
              Path('work_dirs/navsim/v2a/physical_device_guard.json')]
-    if full:
-        files.extend([CACHE/'full_train.json', CACHE/'full_val.json', WORK/'gate/summary.json'])
-    return {**source_hashes(path), **{str(f): sha(f) for f in files}}
+    return {str(f): sha(f) for f in files}
+
+
+def deployment(path):
+    """The gate is immutable. Seal only reviewed scheduling/I/O changes against its Git tree."""
+    spec = read(DEPLOY)
+    sources = source_hashes(path)
+    if (spec['snapshot'] != SNAPSHOT or spec['gate'] != GATE_SHA or spec['sources'] != sources
+            or sha(WORK/'gate/summary.json') != GATE_SHA):
+        raise ValueError('Gate snapshot or deployed sources changed')
+    return spec
+
+
+def release(path, full=False):
+    cfg = config(path)
+    if not full:
+        require_units(path)
+        if cache_identity(cfg) != read(CACHE/'identity.json'):
+            raise ValueError('Teacher, preprocessing or dataset changed')
+        return {**source_hashes(path), **inputs(cfg)}
+    spec = deployment(path)
+    for split in ('train', 'val'):
+        check_verified_cache(split)
+    files = [DEPLOY, WORK/'val_probe.json', CACHE/'benchmark.json', CACHE/'verified.json',
+             CACHE/'full_train.json', CACHE/'full_val.json', WORK/'gate/summary.json']
+    return {**spec['sources'], **inputs(cfg), **{str(f): sha(f) for f in files}}
 
 
 def build(cfg, ckpt):
@@ -168,8 +201,22 @@ def require_gate(path):
     rows = [json.loads(r) for r in (gate/'iterations.jsonl').read_text().splitlines()]
     peers = [read(gate/f'rank_{i}.json') for i in range(4)]
     decision = gate_decision(rows, peers)
+    spec = deployment(path)
+    cfg = config(path)
+    original = read(WORK/'units.json')
+    baseline = original['sources']
+    changed = {k for k, v in spec['sources'].items() if baseline.get(k) != v}
+    allowed = {'env/e2e/'+s for s in ('build_v5b_cache.py', 'v5b_train.py', 'v5b_val.py',
+                                      'v5b_navtest.py', 'v5b_run.sh', 'v5b_accept.sh')}
+    identity = read(CACHE/'identity.json')
+    if (changed - allowed or sorted(changed) != spec['changed'] or set(baseline) != set(spec['sources'])
+            or not original['passed'] or original['tests'] != 23 or not original['pytorch']['selection_verified']
+            or identity['code'] != baseline['env/e2e/build_v5b_cache.py']
+            or cache_identity(cfg) != dict(identity, code=spec['sources']['env/e2e/build_v5b_cache.py'])):
+        raise RuntimeError('Unapproved source, input or preprocessing drift')
     if (not decision['passed'] or any(summary[k] != v for k, v in decision.items())
-            or summary['release'] != read(gate/'release.json') or summary['release'] != release(path)
+            or summary['release'] != read(gate/'release.json')
+            or summary['release'] != {**baseline, **inputs(cfg)}
             or summary['log_sha256'] != sha(gate/'iterations.jsonl')
             or summary['test_sha256'] != sha('env/e2e/test_v5b.py')):
         raise RuntimeError('Missing, failed or stale V5-B gate')
@@ -269,15 +316,17 @@ def train(path, ckpt, stage, resume=False):
     data = PackedDataset(cfg, 'train', probe)
     indices = list(range(rank, 3200, 4)) if probe else epoch_indices(first)[rank::4]
     # Worker creation must not advance the planner's dropout RNG on resume.
-    options = dict(batch_size=8, num_workers=cfg['workers'], pin_memory=True, persistent_workers=True,
+    options = dict(batch_size=8, num_workers=cfg['workers'] if probe else 8,
+                   pin_memory=True, persistent_workers=True,
                    generator=torch.Generator().manual_seed(0))
     loader = DataLoader(data, sampler=indices, **options)
     if len(loader) != (100 if probe else 2660):
         raise ValueError('Wrong number of updates')
     if not probe:
-        from env.e2e.v5b_val import validate
+        from env.e2e.v5b_val import validate, val_batch
         val = PackedDataset(cfg, 'val')
-        val_loader = DataLoader(val, sampler=range(rank, len(val), 4), **options)
+        val_loader = DataLoader(val, sampler=range(rank, len(val), 4),
+                                **dict(options, num_workers=6, batch_size=val_batch(), prefetch_factor=1))
     rows = []
     dist.barrier()
     for epoch in range(first+1, 2 if probe else cfg['epochs']+1):

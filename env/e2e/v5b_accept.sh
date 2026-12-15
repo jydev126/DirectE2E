@@ -6,8 +6,13 @@ config=${1:?V5-B config}
 best=${2:?V5-B best.ckpt}
 out=${3:?V5-B navtest directory}
 work=work_dirs/e2e/navsim_v5b_shell
-exec 9>>"$work/launch.lock"
+# Reuse the open file description held across cache, verification and training.
+if [[ ! /proc/self/fd/9 -ef "$work/launch.lock" ]]; then
+    exec 9>>"$work/launch.lock"
+fi
 flock -n 9
+echo "$$" > "$work/accept.pid"
+export HF_HUB_OFFLINE=1
 trap 'status=$?; echo "$status" > "$work/accept.exit"' EXIT
 test "$best" -ef "$work/train/best.ckpt"
 test "$(cat "$work/full_cache.exit")" = 0
@@ -43,7 +48,7 @@ epdms() {
     export NAVSIM_DEVKIT_ROOT="$NAVSIM_RUNTIME/navsim-0a380a9"
     export PYTHONPATH="$NAVSIM_DEVKIT_ROOT:$PYTHONPATH"
     export NAVSIM_EXP_ROOT="$DIRECTE2E_ROOT/work_dirs/navsim/epdms_navtest"
-    python -Bu -m env.e2e.navsim_epdms --cache "$v2" --predictions "$out/predictions.npz" --out "$out" --workers 32
+    python -Bu -m env.e2e.navsim_epdms --cache "$v2" --predictions "$out/predictions.npz" --out "$out" --workers 44
     python -B -m env.e2e.navsim_epdms_reference --cache "$v2" --out "$out" --work "$out/reference"
 }
 cpu epdms

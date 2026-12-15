@@ -13,7 +13,7 @@ from env.e2e.listwise_cache import atomic_json, digest, identity, immutable_json
 from env.e2e.summarize_navsim_epdms import check_rows, NAMES
 from env.e2e.summarize_v4_navtest import load_rows
 from env.e2e.v4_navtest import DEFAULT, N
-from env.e2e.v5b_val import (FIELDS, lead_box, update_curve, _official_one,
+from env.e2e.v5b_val import (FIELDS, SCORE_WORKERS, lead_box, update_curve, _official_one,
                              pack_candidates, merge_shards, oracle)
 
 METHOD = 'v5b_best'
@@ -217,7 +217,7 @@ def score_v1(a, cfg, lock):
     dest = a.out/'predictions.npz'
     if not (a.out/'frozen.json').exists():
         jobs = [(str(t), str(paths[t]), p) for t, p in zip(tokens, poses, strict=True)]
-        with ProcessPoolExecutor(max_workers=24) as pool:
+        with ProcessPoolExecutor(max_workers=SCORE_WORKERS) as pool:
             rows = list(pool.map(_official_one, jobs, chunksize=8))
         assert all(r['valid'] and r['token'] == t for t, r in zip(tokens, rows, strict=True))
         metrics = np.array([[r[k] for k in FIELDS] for r in rows])

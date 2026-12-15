@@ -359,7 +359,8 @@ python -m env.e2e.summarize_v4_navtest --val "$valroot/official_summary.json" \
 ## NAVSIM V5-B 视角壳查询
 
 在服务器项目根目录执行。复用已核验的教师权重、Apple 源码与独立 timm 包，保持原厂 Torch。
-PyTorch 回归不依赖 ONNX。所有输出都在 V5-B 独立目录内。空工作目录首次运行时按阶段调用。
+PyTorch 回归不依赖 ONNX。所有输出都在 V5-B 独立目录内。以下是 `4df356e` 的门禁命令，
+当前工作目录已有通过的证据，不重复启动。
 
 ```bash
 cd /ada/yjy/DirectE2E
@@ -378,14 +379,28 @@ bash env/e2e/v5b_run.sh gate "$cfg" "$ckpt"
 门禁证据在 `gate/{release.json,iterations.jsonl,rank_*.json,summary.json,tb/}`。
 保留失败证据，不覆盖门禁记录。不要在运行中修改哈希绑定的配置、源码及输入。
 
-只有门禁通过并获用户批准后才执行全量阶段。按顺序运行以下两条命令，前一条成功结束再运行后一条。
+Stage 3 已获批。在本地干净 Git 版本运行 `bash env/e2e/v5b_run.sh seal "$cfg" "$ckpt"`，
+对照门禁提交核实教师提取、训练数学和全部源文件，生成 `$out/stage3.json`。把该文件与变更的
+V5-B 工程代码同步到服务器相同路径。门禁版本、单测和缓存清单保持原始哈希。
+以下命令每项只运行一次，前一项成功才继续。已有对应证明文件则先核验，避免重启已有作业。
 
 ```bash
-bash env/e2e/v5b_run.sh full "$cfg" "$ckpt"
-bash env/e2e/v5b_accept.sh "$cfg" "$out/train/best.ckpt" eval_results/e2e/navsim_v5b_shell/navtest
+bash env/e2e/v5b_run.sh batch_probe "$cfg" "$ckpt"
+bash env/e2e/v5b_run.sh benchmark "$cfg" "$ckpt"
+nohup setsid bash env/e2e/v5b_run.sh full "$cfg" "$ckpt" </dev/null >>"$out/pipeline.log" 2>&1 &
 ```
 
-`full` 复用 3,200 帧并补齐 train/val，重新加载 V4 第 8 轮 EMA，门禁优化步不带入训练。
+`val_probe.json` 记录每卡 64 帧在两组权重下的批量对照。验证副本仅对 13 个敏感线性层保留
+8 帧的矩阵形状。缓存压测用 160 帧，每进程一批 4 帧，按卡合并同时段 PPU 内核区间。
+`cache/benchmark.json` 记录每卡并发数选择、实测数据和帧清单。正式缓存复用门禁的 3,200 帧和
+压测的 160 帧。每个生产进程先回放 4 帧对照门禁。每帧采用无压缩 NPZ，独立线程异步写入。
+`cache/verified.json` 记录完整目录、token 和 103,288 份 SHA256 的统一核验。随后训练读取仅验
+token、NPZ 完整性、形状和类型。训练与验证 DataLoader 分别用 8 和 6 个常驻 worker。
+
+`full` 在一个 `launch.lock` 下完成全量缓存、校验和训练，训练成功后自动调用
+`v5b_accept.sh` 验收。任一环节失败停止。查看 `pipeline.pid`、`pipeline.log`、`stage`、
+`accept.stage`、各环节日志和退出码。TensorBoard 在 `cache/tb`、`train/tb`。正式训练
+重新加载 V4 第 8 轮 EMA，门禁优化步不带入训练。
 每轮全 val 保存 64 条 FP16 候选和打分，同时保存原始 FP32 选中轨迹与整数索引，避免压缩引入并列后重选。
 权重按 PyTorch checkpoint 保存为 `train/best.ckpt` 与 `train/last.ckpt`。
 已有完整轮末 checkpoint 且训练中断时，用 `bash env/e2e/v5b_run.sh resume "$cfg" "$ckpt"`

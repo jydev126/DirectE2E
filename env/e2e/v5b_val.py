@@ -9,12 +9,14 @@ from pathlib import Path
 import pickle
 import subprocess
 import sys
+import time
 
 import numpy as np
 
 from env.e2e.navsim_scorer_experiments import _official_one, FIELDS, NAMES
 
 DROP_LIMIT = 3
+SCORE_WORKERS = 44
 
 
 def read(path):
@@ -167,6 +169,152 @@ def merge_shards(path, tokens):
     return {k: np.concatenate([p[k] for p in parts])[order] for k in parts[0]}
 
 
+def validation_copy(ema):
+    """Keep batch-eight GEMM shapes only where the PPU changes its reduction order.
+
+    The larger leading dimension is safe for the visual maps, sampler and attention.
+    The small trajectory MLPs below would otherwise move later depth queries. Never
+    install the wrappers on the training model, EMA or saved state dictionary.
+    """
+    import copy
+    import torch
+    from torch import nn
+
+    class GroupedLinear(nn.Module):
+        def __init__(self, linear):
+            super().__init__()
+            self.linear = linear
+
+        def forward(self, x):
+            if x.shape[0] <= 8:
+                return self.linear(x)
+            return torch.cat([self.linear(part) for part in x.split(8)], 0)
+
+    if ema.training or torch.is_grad_enabled():
+        raise RuntimeError('This scheduling change is for validation only')
+    net = copy.deepcopy(ema)
+    targets = [(name, module) for name, module in net.named_modules()
+               if name.startswith(('layers.', 'scorer.')) and type(module) is nn.Linear
+               and module.in_features >= 512 and module.out_features == 256]
+    if len(targets) != 13:
+        raise ValueError('Unexpected planner linear projections')
+    for name, module in targets:
+        net.set_submodule(name, GroupedLinear(module))
+    return net.eval()
+
+
+OUTPUTS = ('selected', 'poses', 'candidates', 'z_safe', 'z_im', 'score')
+
+
+def val_batch():
+    from env.e2e.v5b_common import WORK, verify_proofs
+    probe = read(WORK/'val_probe.json')
+    batch = probe['batch']
+    if (batch not in (8, 32, 64) or probe['source'] != sha(__file__)
+            or probe['gate'] != sha(WORK/'gate/summary.json')
+            or not verify_proofs(probe['devices']) or any(
+                not d['trials'][str(batch)]['exact'] for d in probe['devices'])):
+        raise ValueError('Unverified validation batch')
+    return batch
+
+
+def batch_probe(path):
+    """Use real gate inputs only. No update, no validation labels or model selection."""
+    import torch
+    from torch import distributed as dist
+    from torch.utils.data import default_collate
+    from env.e2e.v5b_common import WORK, config, move, setup, audit, verify_proofs
+    from env.e2e.v5b_train import GATE_SHA, build
+    from env.e2e.build_v5b_cache import CACHE, frame_path, load_frame, read_packed
+    from env.navsim.data import NavtrainDataset
+
+    cfg = config(path)
+    device, proof = setup()
+    rank = device.index
+    dist.init_process_group('gloo')
+    if sha(WORK/'gate/summary.json') != GATE_SHA:
+        raise ValueError('Wrong gate')
+    ckpt = Path(read(cfg['v4_config'])['work_dir'])/'train/epoch_8.pth'
+    model = build(cfg, ckpt).eval().requires_grad_(False)
+    audit(model)
+    model.to(device)
+    ds = NavtrainDataset(cfg['index'], os.environ['OPENSCENE_DATA_ROOT'], 'train')
+    records = read(CACHE/'gate_train.json')['records'][rank:256:4]
+    samples = []
+    for row in records:
+        token, hist, _ = ds.record(row['index'])
+        if token != row['token']:
+            raise ValueError('Unexpected token')
+        file = frame_path('train', token)
+        x = read_packed(file, token)
+        strict = load_frame(file, row['sha256'])
+        for name, value in x.items():
+            np.testing.assert_array_equal(value, strict[name])
+        x.update(ego_status=np.asarray(hist[-1]['ego_dynamic_state'], np.float32),
+                 command=np.asarray(hist[-1]['driving_command'], np.float32))
+        samples.append(x)
+    data = move(default_collate(samples), device)
+    keys = OUTPUTS
+
+    @torch.no_grad()
+    def inference(net, batch):
+        pieces = []
+        for start in range(0, 64, batch):
+            pred = net(**{k: t[start:start+batch] for k, t in data.items()})
+            pieces.append({k: pred[k] for k in keys})
+        return {k: torch.cat([p[k] for p in pieces]) for k in keys}
+
+    def measure():
+        ref = inference(model, 8)
+        scheduled = validation_copy(model)
+        times = {8: [], 32: [], 64: []}
+        errors = {b: dict.fromkeys(keys, 0.) for b in times}
+        direct = {}
+        for batch in (32, 64):
+            original = inference(model, batch)
+            direct[batch] = {k: float((original[k]-ref[k]).abs().max()) for k in keys}
+        for order in ((8, 32, 64), (64, 32, 8), (8, 64, 32)):
+            for batch in order:
+                torch.cuda.synchronize(device)
+                start = time.monotonic()
+                result = inference(model if batch == 8 else scheduled, batch)
+                torch.cuda.synchronize(device)
+                times[batch].append(time.monotonic()-start)
+                for k in keys:
+                    value = float((result[k]-ref[k]).abs().max())
+                    if not math.isfinite(value):
+                        raise FloatingPointError(k)
+                    errors[batch][k] = max(errors[batch][k], value)
+        if any(errors[8].values()):
+            raise ValueError('Batch 8 is not repeatable')
+        return times, errors, direct
+
+    with torch.no_grad():
+        if not all(layer.control.weight.count_nonzero() for layer in model.layers):
+            raise ValueError('Expected trained V4 readouts')
+        times, errors, direct = measure()
+        # Exercise the learned geometry path as well as the intact V4 initialization.
+        rng = torch.Generator().manual_seed(2026)
+        for layer in [m.control for m in model.layers]+[model.sampler.geo_proj[-1]]:
+            for param in layer.parameters():
+                param.copy_(torch.randn(param.shape, generator=rng)*.012)
+        _, active, direct_active = measure()
+    trials = {str(b): dict(seconds=float(np.median(times[b])), warm=errors[b], active=active[b],
+                           exact=not any(errors[b].values()) and not any(active[b].values())) for b in times}
+    proof.update(trials=trials, native=direct, native_active=direct_active,
+                 frames=len(records), peak_gib=torch.cuda.max_memory_allocated()/2**30)
+    peers = [None]*4
+    dist.all_gather_object(peers, proof)
+    if not verify_proofs(peers) or any(d['frames'] != 64 for d in peers):
+        raise RuntimeError('Invalid validation probe')
+    eligible = [b for b in trials if all(d['trials'][b]['exact'] for d in peers)]
+    chosen = min(eligible, key=lambda b: max(d['trials'][b]['seconds'] for d in peers))
+    if rank == 0:
+        save(WORK/'val_probe.json', dict(batch=int(chosen), devices=peers, source=sha(__file__), gate=GATE_SHA))
+        print('Validation forward', val_batch(), 'eligible', eligible, trials, flush=True)
+    dist.destroy_process_group()
+
+
 def score(cfg, path):
     if os.environ['CUDA_VISIBLE_DEVICES'] != '':
         raise RuntimeError('CPU scoring expected')
@@ -174,7 +322,7 @@ def score(cfg, path):
     base, speed = baseline(cfg, records)
     tokens = np.array([r['token'] for r in records])
     predictions = merge_shards(path, tokens)['poses']
-    with ProcessPoolExecutor(max_workers=24) as pool:
+    with ProcessPoolExecutor(max_workers=SCORE_WORKERS) as pool:
         leads = {}
         for mapping in pool.map(lead_distances, sorted({r['log'] for r in records})):
             leads.update(mapping)
@@ -222,11 +370,21 @@ def validate(net, ema, opt, loader, device, cfg, out, epoch, step, writer):
     parts = []
     with torch.no_grad():
         ema.eval()
+        scheduled = validation_copy(ema) if loader.batch_size > 8 else ema
         for x, batch_ids in loader:
-            result = ema(**move(x, device))
+            batch = move(x, device)
+            result = scheduled(**batch)
+            if not parts and scheduled is not ema:
+                # Reject any drift with the actual EMA weights at every epoch.
+                for first in range(0, len(batch_ids), 8):
+                    ref = ema(**{k: v[first:first+8] for k, v in batch.items()})
+                    for key in OUTPUTS:
+                        if not torch.equal(result[key][first:first+8], ref[key]):
+                            raise ValueError(f'Validation batch drift: {epoch}/{rank}/{key}')
             if not check_outputs(result) or torch.cuda.max_memory_allocated() >= cfg['peak_gib']*2**30:
                 raise RuntimeError('Validation numerical or memory failure')
             parts.append(dict(index=batch_ids.numpy(), **pack_candidates(result)))
+        del scheduled
     data = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     tokens = [loader.dataset.records[i]['token'] for i in data['index']]
     shard = path/f'rank_{rank}.npz'
@@ -287,7 +445,7 @@ def oracle(path, records, data, selected_metrics, binding):
     idx = np.arange(len(sel))
     poses[idx, sel] = data['poses']
     scores = np.empty((len(tokens), 64, 7), np.float32)
-    with ProcessPoolExecutor(max_workers=24) as pool:
+    with ProcessPoolExecutor(max_workers=SCORE_WORKERS) as pool:
         for start in range(0, len(tokens), 512):
             block = slice(start, start+512)
             jobs = zip(records[block], poses[block], strict=True)
@@ -335,10 +493,13 @@ def oracle_epochs(cfg, requested):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('stage', choices=['score', 'oracle'])
+    parser.add_argument('stage', choices=['score', 'oracle', 'batch_probe'])
     parser.add_argument('--path', required=True, type=Path)
     parser.add_argument('--epochs', type=int, nargs='+')
     args = parser.parse_args()
+    if args.stage == 'batch_probe':
+        batch_probe(args.path)
+        sys.exit(0)
     if not __debug__ or os.environ['CUDA_VISIBLE_DEVICES'] != '':
         raise RuntimeError('CPU scoring with checks enabled is required')
     if args.stage == 'score':
