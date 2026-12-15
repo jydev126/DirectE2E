@@ -14,7 +14,7 @@ from env.e2e.listwise_cache import atomic_json, digest, identity, immutable_json
 from env.e2e.summarize_navsim_epdms import check_rows, NAMES
 from env.e2e.summarize_v4_navtest import load_rows
 from env.e2e.v4_navtest import DEFAULT, N
-from env.e2e.v5a_val import FIELDS, lead_box, update_curve, _official_one
+from env.e2e.v5a_val import FIELDS, lead_box, update_curve, requested_stop, _official_one
 
 MASKS = ('lead', 'adjacent')
 METHOD = 'v5a_best'
@@ -48,10 +48,18 @@ def checkpoint(a, cfg):
         assert row['val_score'] == row['metrics']['PDMS']
         assert digest(work/f'val/epoch_{i}/scores.npz') == row['scores_sha256']
         _, stop = update_curve(curve, {k:v for k,v in row.items() if k != 'drop_count'})
-        assert not stop or i == len(result['curve'])
+        assert not (stop or requested_stop(curve, work)) or i == len(result['curve'])
     assert curve == result['curve'] == read(work/'curve.json')
-    assert len(curve) <= cfg['epochs'] and (stop or len(curve) == cfg['epochs'])
-    assert result['reason'] == ('three_consecutive_drops' if stop else 'epoch_limit')
+    assert len(curve) <= cfg['epochs']
+    if requested_stop(curve, work):
+        assert result['reason'] == 'user_requested_epoch_drop' and result['validation_exit'] == 90
+        assert result['rule'] == read(work/'stop_if_epoch_drops.json')
+        assert result['rule']['best_sha256'] == result['sha256']
+        assert 'User-requested stop after complete validation, validation exit=90' in (work.parent/'train.log').read_text()
+        assert sum(1 for _ in (work/'iterations.jsonl').open()) == curve[-1]['step']
+    else:
+        assert stop or len(curve) == cfg['epochs']
+        assert result['reason'] == ('three_consecutive_drops' if stop else 'epoch_limit')
     assert result['validation_sha256'] == digest(Path(__file__).with_name('v5a_val.py'))
     assert result['best'] == max(curve, key=lambda x: x['val_score'])
     assert Path(result['best_checkpoint']) == a.ckpt.resolve()

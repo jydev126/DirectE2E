@@ -126,6 +126,22 @@ class V5ATests(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_curve(curve, dict(epoch=11, val_score=float('nan')))
 
+    def test_one_epoch_override(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from env.e2e.v5a_val import requested_stop, save
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            curve = [dict(epoch=1, val_score=.87), dict(epoch=2, val_score=.86999)]
+            self.assertFalse(requested_stop(curve, work))
+            save(work/'stop_if_epoch_drops.json', dict(epoch=2, previous_score=.87))
+            self.assertTrue(requested_stop(curve, work))
+            for value in (.87, .87001):
+                curve[-1]['val_score'] = value
+                self.assertFalse(requested_stop(curve, work))
+            curve.append(dict(epoch=3, val_score=.86))
+            self.assertFalse(requested_stop(curve, work))
+
     @torch.no_grad()
     def test_local_occlusion(self):
         from env.e2e.v5a_navtest import foreground, paired_forward

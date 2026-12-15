@@ -50,10 +50,17 @@ test "$(cat "$work/full_cache.exit")" = 0
 test -s "$work/cache/full_train.json"
 test -s "$work/cache/full_val.json"
 ddp=(bash env/navsim/launch_v2a.sh -m torch.distributed.run --standalone --max_restarts=0 --nproc_per_node=4 -m)
-test "$(cat "$work/train.exit")" = 0
 test -s "$work/train/completed.json"
 test "$best" -ef "$work/train/best.ckpt"
 test ! -e "$work/train/stop_status.json"
+if [[ $(cat "$work/train.exit") != 0 ]]; then
+    # A late user instruction can stop a live, previously imported DDP loop
+    # at the validation subprocess boundary. Require the exact stop evidence.
+    test -s "$work/train/stop_if_epoch_drops.json"
+    grep -Fq 'User-requested stop after complete validation, validation exit=90' "$work/train.log"
+    grep -Fq 'returned non-zero exit status 90' "$work/train.log"
+    grep -Fq '"reason": "user_requested_epoch_drop"' "$work/train/completed.json"
+fi
 v2=work_dirs/navsim/epdms_navtest/metric_cache
 args=(--config "$config" --ckpt "$best" --out "$out"
       --v1 work_dirs/navsim/metric_cache/navtest --v2 "$v2"

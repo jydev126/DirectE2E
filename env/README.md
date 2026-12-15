@@ -411,6 +411,13 @@ CPU 24 worker 用官方 v1.1 PDMS 评分。训练和门禁各自的 `tb/` 由项
 它检查缓存、训练的退出码与完整曲线，仅接受与验证最佳分匹配的权重。
 训练或检查失败即停止，验收入口不会重新启动训练。
 
+本轮曾在 DDP 启动后追加一次早停指令。仅当运行目录 `train/stop_if_epoch_drops.json` 存在，
+其目标轮、前一轮未舍入分数与此前最佳权重 SHA256 都匹配且该轮下降时，独立 CPU 验证进程
+才会在完整评分后记录真实曲线、TensorBoard 与 `user_requested_epoch_drop`，以状态 90
+通知已加载旧规则的父进程停止。此时 torchrun 将返回非零，保留原始退出码。
+验收须核对该特定停止记录、逐步日志数量、曲线和最佳权重，其他非零退出不放行。
+若该轮未下降则没有停止效果。全新复跑不复制运行目录内的一次性指令。
+
 ```bash
 testout=eval_results/e2e/navsim_v5a_ego3d/eight_cam/navtest
 nohup bash env/e2e/v5a_accept.sh "$cfg" "$out/train/best.ckpt" "$testout" "$launcher" \

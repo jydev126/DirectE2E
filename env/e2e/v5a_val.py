@@ -44,6 +44,64 @@ def update_curve(curve, record):
     return improved, drops >= DROP_LIMIT
 
 
+def requested_stop(curve, work):
+    policy = work/'stop_if_epoch_drops.json'
+    if not policy.is_file() or len(curve) < 2:
+        return False
+    rule = read(policy)
+    return (curve[-1]['epoch'] == rule['epoch'] and
+            curve[-2]['val_score'] == rule['previous_score'] and
+            curve[-1]['val_score'] < curve[-2]['val_score'])
+
+
+def log_validation(writer, row):
+    for k, v in row['metrics'].items():
+        writer.add_scalar('val/'+k, v, row['step'])
+    for key in ('val_score', 'drop_count'):
+        writer.add_scalar('val/'+key, row[key], row['step'])
+    for name, values in row['slices'].items():
+        for key, value in values.items():
+            writer.add_scalar(f'slices/{name}/{key}', value, row['step'])
+    writer.flush()
+
+
+def finish_requested_epoch(path):
+    """A running DDP parent already imported the original three-drop rule.
+
+    Only the fresh CPU subprocess sees a newly issued one-epoch override.
+    Persist the real validation and exit with a dedicated status before
+    the parent can enter another update. Never rewrite a launcher exit code.
+    """
+    work = path.parent.parent
+    policy = work/'stop_if_epoch_drops.json'
+    if not policy.is_file():
+        return
+    rule = read(policy)
+    epoch = rule['epoch']
+    if path.name != f'epoch_{epoch}':
+        return
+    curve = read(work/'curve.json')
+    assert len(curve) == epoch-1 and curve[-1]['val_score'] == rule['previous_score']
+    row = dict(epoch=epoch, step=epoch*2660, **read(path/'metrics.json'))
+    improved, _ = update_curve(curve, row)
+    if not requested_stop(curve, work):
+        return
+    assert not improved and row['slices']['all']['n'] == 18179
+    assert row['scores_sha256'] == sha(path/'scores.npz')
+    best = work/'best.ckpt'
+    assert sha(best) == rule['best_sha256']
+    from torch.utils.tensorboard import SummaryWriter
+    with SummaryWriter(log_dir=str(work/'tb')) as writer:
+        log_validation(writer, curve[-1])
+    save(work/'curve.json', curve)
+    print(json.dumps(curve[-1]), flush=True)
+    save(work/'completed.json', dict(reason='user_requested_epoch_drop', rule=rule,
+         validation_sha256=sha(__file__), best_checkpoint=str(best.resolve()), sha256=sha(best),
+         best=max(curve, key=lambda e:e['val_score']), curve=curve, validation_exit=90))
+    print('User-requested stop after complete validation, validation exit=90', flush=True)
+    raise SystemExit(90)
+
+
 def score_one(job):
     row, poses = job
     if sha(row['path']) != row['sha256']:
@@ -171,14 +229,7 @@ def validate(ema, loader, device, cfg, out, epoch, step, writer):
                             val_score=record['val_score'], release=read(out/'release.json')), tmp)
             tmp.replace(best)
         save(curve_path, curve)
-        for k, v in record['metrics'].items():
-            writer.add_scalar('val/'+k, v, step)
-        writer.add_scalar('val/val_score', record['val_score'], step)
-        writer.add_scalar('val/drop_count', curve[-1]['drop_count'], step)
-        for name, values in record['slices'].items():
-            for key, value in values.items():
-                writer.add_scalar(f'slices/{name}/{key}', value, step)
-        writer.flush()
+        log_validation(writer, curve[-1])
         print(json.dumps(curve[-1]), flush=True)
         if stop or epoch == cfg['epochs']:
             summary = dict(reason='three_consecutive_drops' if stop else 'epoch_limit',
@@ -196,3 +247,4 @@ if __name__ == '__main__':
     parser.add_argument('--path', required=True, type=Path)
     args = parser.parse_args()
     score(read(args.path/'config.json'), args.path)
+    finish_requested_epoch(args.path)
