@@ -428,6 +428,10 @@ v1.1 对正常和移除后轨迹评分；v2 仅对正常轨迹评分并做跨分
 `occlusion` 仅汇总各自命中帧，`xy` 与 `fde` 为选中轨迹平均和末点位移（米），
 `fixed_xy` 保持原选中索引，`collision` 为固定原 64 条候选后碰撞安全概率的平均绝对变化。
 
+已完成验证的轮次可在 v1.1 的 CPU 环境下运行
+`python -m env.e2e.v5a_compare_val --config "$cfg" --epoch 7 --out eval_results/e2e/navsim_v5a_ego3d/eight_cam/val`。
+只读 V4 第 8 轮默认选轨、选中分项和对应 V5-A 验证导出，按 token 对齐复算轨迹误差、失分和按日志配对区间。
+
 ## NAVSIM V2-A
 
 独立配置为 `configs/navsim/bev_planner_v2a.json`。新增入口与 v1 分开，
