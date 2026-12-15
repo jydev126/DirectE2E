@@ -118,11 +118,35 @@ class V5ATests(unittest.TestCase):
     def test_stop_and_best(self):
         from env.e2e.v5a_val import update_curve
         curve = []
-        seq = [.89, .889, .887, .888, .9, .898, .896]
+        seq = [.89, .889, .887, .888, .9, .89999, .89999, .899, .898, .897]
         status = [update_curve(curve, dict(epoch=i+1, val_score=v)) for i, v in enumerate(seq)]
-        self.assertEqual([r['drop_count'] for r in curve], [0, 0, 1, 0, 0, 1, 2])
+        self.assertEqual([r['drop_count'] for r in curve], [0, 1, 2, 0, 0, 1, 0, 1, 2, 3])
         self.assertEqual([i+1 for i, (best, _) in enumerate(status) if best], [1, 5])
-        self.assertEqual([i+1 for i, (_, stop) in enumerate(status) if stop], [7])
+        self.assertEqual([i+1 for i, (_, stop) in enumerate(status) if stop], [10])
+        with self.assertRaises(ValueError):
+            update_curve(curve, dict(epoch=11, val_score=float('nan')))
+
+    @torch.no_grad()
+    def test_local_occlusion(self):
+        from env.e2e.v5a_navtest import foreground, paired_forward
+        boxes = np.array([[75,0,1,4,2,2,0], [10,4,1,4,2,2,np.pi/2], [72,0,1,4,2,2,0],
+                          [5,0,1,1,1,2,0], [-10,4,1,4,2,2,0]])
+        points = np.array([[75,0,1], [10,5.5,1], [11.5,4,1], [72,0,1], [72,0,3],
+                           [72,0,1], [-10,4,1]])
+        data = dict(ego_xyz=points, valid_mask=np.arange(7)!=5)
+        lead, masks = foreground(data, dict(gt_boxes=boxes,
+                                gt_names=['vehicle','pedestrian','car','traffic_cone','car']))
+        self.assertEqual(lead, 72.)
+        np.testing.assert_array_equal(np.argwhere(masks), [[0,3],[1,1]])
+        ego, cmd, feat, xyz, valid = inputs()
+        x = dict(ego_status=ego, command=cmd, dino_feat=feat[:,:64],
+                 ego_xyz=xyz[:,:64], valid_mask=valid[:,:64])
+        mask = torch.zeros(1,2,64,dtype=torch.bool)
+        mask[0,0,:7] = torch.from_numpy(masks[0])
+        values = paired_forward(new_model().eval(), x, mask)
+        np.testing.assert_array_equal(values['patch_count'], [[1,0]])
+        np.testing.assert_array_equal(values['poses'], values['adjacent_poses'])
+        self.assertGreater(values['lead_feature_collision'][0], 0.)
 
     def test_gate_bounds(self):
         from env.e2e.v5a_train import gate_decision

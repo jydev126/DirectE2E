@@ -14,6 +14,8 @@ import numpy as np
 
 from env.e2e.navsim_scorer_experiments import _official_one, FIELDS, NAMES
 
+DROP_LIMIT = 3
+
 
 def read(path):
     return json.loads(Path(path).read_text())
@@ -35,11 +37,11 @@ def update_curve(curve, record):
     if not math.isfinite(score) or not 0 <= score <= 1 or record['epoch'] != len(curve)+1:
         raise ValueError('Invalid validation result')
     drops = 0
-    if curve and score < curve[-1]['val_score'] - .001:
+    if curve and score < curve[-1]['val_score']:
         drops = curve[-1]['drop_count']+1
     improved = not curve or score > max(r['val_score'] for r in curve)
     curve.append(dict(**record, drop_count=drops))
-    return improved, drops >= 2
+    return improved, drops >= DROP_LIMIT
 
 
 def score_one(job):
@@ -52,17 +54,21 @@ def score_one(job):
     return [float(result[k]) for k in FIELDS]
 
 
+def lead_box(ann):
+    """Nearest vehicle center in the forward ego corridor, evaluation only."""
+    boxes = (b for b, t in zip(ann['gt_boxes'], ann['gt_names'], strict=True)
+             if t in ('vehicle', 'car', 'bus', 'truck', 'trailer') and b[0] > 0. and abs(b[1]) <= 2.)
+    return min(boxes, key=lambda b: b[0], default=None)
+
+
 def lead_distances(name):
     path = Path(os.environ['OPENSCENE_DATA_ROOT'])/'navsim_logs/trainval'/(name+'.pkl')
     with path.open('rb') as f:
         frames = pickle.load(f)
     ret = {}
     for frame in frames:
-        ann = frame['anns']
-        # Evaluation only. Nearest forward vehicle center in a fixed ego corridor.
-        xs = [float(b[0]) for b, t in zip(ann['gt_boxes'], ann['gt_names'], strict=True)
-              if t in ('vehicle', 'car', 'bus', 'truck', 'trailer') and b[0] > 0. and abs(b[1]) <= 2.]
-        ret[frame['token']] = min(xs, default=-1.)
+        box = lead_box(frame['anns'])
+        ret[frame['token']] = -1. if box is None else float(box[0])
     return ret
 
 
@@ -175,13 +181,14 @@ def validate(ema, loader, device, cfg, out, epoch, step, writer):
         writer.flush()
         print(json.dumps(curve[-1]), flush=True)
         if stop or epoch == cfg['epochs']:
-            summary = dict(reason='two_consecutive_drops' if stop else 'epoch_limit',
+            summary = dict(reason='three_consecutive_drops' if stop else 'epoch_limit',
+                           validation_sha256=sha(__file__),
                            best_checkpoint=str(best.resolve()), sha256=sha(best),
                            best=max(curve, key=lambda e:e['val_score']), curve=curve)
             save(out/'completed.json', summary)
             print(json.dumps(summary), flush=True)
     dist.barrier()
-    return read(out/'curve.json')[-1]['drop_count'] >= 2
+    return read(out/'curve.json')[-1]['drop_count'] >= DROP_LIMIT
 
 
 if __name__ == '__main__':

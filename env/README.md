@@ -401,7 +401,29 @@ nohup bash env/e2e/v5a_run.sh "$cfg" "$ckpt" > "$out/pipeline.log" 2>&1 < /dev/n
 余弦退火、裁剪 35、EMA 0.999，最多 12 轮。每轮在 18,179 帧 val 上导出 EMA 选轨，
 CPU 24 worker 用官方 v1.1 PDMS 评分。训练和门禁各自的 `tb/` 由项目 TensorBoard 收录。
 正式训练在 `train/` 写入 `iterations.jsonl`、`val/epoch_*/scores.npz`、`curve.json`、
-`best.ckpt` 和结束时的 `completed.json`。分数按 0–1，历史最佳更新与连续下降判断分开。
+`best.ckpt` 和结束时的 `completed.json`。分数按 0–1，未舍入 PDMS 严格低于上轮计一次下降，
+持平或回升清零。连降三次即停，上限 12 轮。刷新历史最高分立即原子替换最佳 EMA。
+
+在前述启动器已获得 `launch.lock` 后，可单独排队一次训后验收。运行前确认没有同一验收任务。
+它在后台等待锁释放，检查缓存、训练的退出码与完整曲线，仅接受与验证最佳分匹配的权重。
+训练或检查失败即停止，验收入口不会重新启动训练。
+
+```bash
+testout=eval_results/e2e/navsim_v5a_ego3d/eight_cam/navtest
+nohup bash env/e2e/v5a_accept.sh "$cfg" "$out/train/best.ckpt" "$testout" \
+  > "$out/accept.log" 2>&1 < /dev/null &
+echo "$!" > "$out/accept.pid"
+```
+
+查看 `accept.stage`、`accept.log` 和最终的 `accept.exit`。四卡预检从最佳权重重放 32 帧 val，
+要求选中轨迹与训练期同批导出逐坐标相等。测试阶段继续保留两路教师和上文的独立依赖。
+对官方 navtest 当前帧八摄在线提取 token，正常轨迹只导出一次，v1.1 与 v2 复用相同选轨。
+同时在各自三维标注框内，分别移除最近前车和邻道障碍物有效 patch，另只将同位置 DINO 特征
+清零作几何不变的对照。邻道按前方 40 m 内、横向绝对值 (2, 5.5] m 的走廊近似。
+v1.1 对正常和移除后轨迹评分；v2 仅对正常轨迹评分并做跨分片官方 Agent 复核。
+`summary.json` 的 `paired` 部分用百分制，差值以百分点计，按日志配对重采样 5,000 次。
+`occlusion` 仅汇总各自命中帧，`xy` 与 `fde` 为选中轨迹平均和末点位移（米），
+`fixed_xy` 保持原选中索引，`collision` 为固定原 64 条候选后碰撞安全概率的平均绝对变化。
 
 ## NAVSIM V2-A
 
