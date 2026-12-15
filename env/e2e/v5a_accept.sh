@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot handoff from v5a_run.sh. Start in the background while it owns launch.lock.
+# One-shot handoff from v5a_run.sh. Use process exit notification on PolarFS.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 config=${1:?V5-A config}
@@ -9,14 +9,43 @@ work=$(python3 -BS -c 'import json,sys; print(json.load(open(sys.argv[1]))["work
 exec 8>"$work/accept.lock"
 flock -n 8
 test ! -e "$out/summary.json"
+if [[ -f "$work/accept.exit" ]]; then
+    mv "$work/accept.exit" "$work/accept.previous.exit"
+fi
 stage() {
     printf '%s\n' "$1" > "$work/accept.stage"
     printf '%s %s\n' "$(date -Ins)" "$1"
 }
 trap 'status=$?; echo "$status" > "$work/accept.exit"' EXIT
 stage awaiting_release
+if [[ -n ${4:-} ]]; then
+    python3 -BS - "$4" "$config" "$work" <<'PY'
+import os
+from pathlib import Path
+import select
+import sys
+
+pid, config, work = sys.argv[1:]
+proc = Path('/proc') / str(int(pid))
+try:
+    handle = os.pidfd_open(int(pid))
+    argv = (proc / 'cmdline').read_bytes().split(b'\0')
+    assert proc.stat().st_uid == os.getuid() and (proc / 'cwd').resolve() == Path.cwd()
+    assert argv[1:3] == [b'env/e2e/v5a_run.sh', os.fsencode(config)]
+    assert (proc / 'fd/9').samefile(Path(work) / 'launch.lock')
+except (ProcessLookupError, FileNotFoundError):
+    if not (Path(work) / 'train.exit').is_file():
+        raise
+else:
+    ready = select.poll()
+    ready.register(handle, select.POLLIN)
+    print('Waiting for launcher exit', pid, flush=True)
+    ready.poll()
+    os.close(handle)
+PY
+fi
 exec 9>>"$work/launch.lock"
-flock 9
+flock -n 9
 test "$(cat "$work/full_cache.exit")" = 0
 test -s "$work/cache/full_train.json"
 test -s "$work/cache/full_val.json"

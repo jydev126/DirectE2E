@@ -24,6 +24,8 @@ URL = f"http://127.0.0.1:{PORT}"
 SKIP = {ROOT / "work_dirs" / path for path in (
     "ppu_runtime", "navsim_runtime", "tensorboard", "navsim/metric_cache",
     "navsim/metric_cache_navtrain", "navsim/epdms_navtest/metric_cache", "navsim/v2a/cache",
+    "v5a_runtime", "e2e/navsim_v5a_ego3d/eight_cam/cache",
+    "e2e/navsim_depth_scorer/metric_cache_val", "e2e/navsim_depth_scorer/metric_cache_smoke",
 )}
 
 

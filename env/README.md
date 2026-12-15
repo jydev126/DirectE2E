@@ -393,6 +393,7 @@ ddp=(bash env/navsim/launch_v2a.sh -m torch.distributed.run --standalone --max_r
 ( "${ddp[@]}" env.e2e.v5a_train --config "$cfg" --ckpt "$ckpt" --stage gate
   echo "$?" > "$out/gate.exit" ) > "$out/gate.log" 2>&1
 nohup bash env/e2e/v5a_run.sh "$cfg" "$ckpt" > "$out/pipeline.log" 2>&1 < /dev/null &
+launcher=$!
 ```
 
 `gate/summary.json`、`gate/iterations.jsonl` 及 `gate/release.json` 为放行证据。
@@ -405,12 +406,14 @@ CPU 24 worker 用官方 v1.1 PDMS 评分。训练和门禁各自的 `tb/` 由项
 持平或回升清零。连降三次即停，上限 12 轮。刷新历史最高分立即原子替换最佳 EMA。
 
 在前述启动器已获得 `launch.lock` 后，可单独排队一次训后验收。运行前确认没有同一验收任务。
-它在后台等待锁释放，检查缓存、训练的退出码与完整曲线，仅接受与验证最佳分匹配的权重。
+传入持锁的 `bash env/e2e/v5a_run.sh` 自身 PID，已结束时省略最后的 PID 参数。
+验收脚本用 pidfd 等待进程退出，再非阻塞获取文件锁，避免 PolarFS 长等待报错。
+它检查缓存、训练的退出码与完整曲线，仅接受与验证最佳分匹配的权重。
 训练或检查失败即停止，验收入口不会重新启动训练。
 
 ```bash
 testout=eval_results/e2e/navsim_v5a_ego3d/eight_cam/navtest
-nohup bash env/e2e/v5a_accept.sh "$cfg" "$out/train/best.ckpt" "$testout" \
+nohup bash env/e2e/v5a_accept.sh "$cfg" "$out/train/best.ckpt" "$testout" "$launcher" \
   > "$out/accept.log" 2>&1 < /dev/null &
 echo "$!" > "$out/accept.pid"
 ```
