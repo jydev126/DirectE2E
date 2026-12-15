@@ -64,8 +64,8 @@ def export(a, cfg, lock):
     import torch.distributed as dist
     from torch.utils.data import DataLoader, default_collate
     from env.e2e.build_v5b_cache import FrozenDualTeacherExtractor, extract_frames, cache_identity
-    from env.e2e.v5c_common import setup, planner_type, audit, verify_device_nodes, move, check_outputs
-    from env.e2e.v5c_train import PackedDataset
+    from env.e2e.v5c_common import setup, audit, verify_device_nodes, move, check_outputs
+    from env.e2e.v5c_train import PackedDataset, build
 
     torch.set_grad_enabled(False)
     device, proof = setup()
@@ -75,7 +75,9 @@ def export(a, cfg, lock):
     ck = torch.load(a.ckpt, weights_only=False, map_location='cpu')
     assert ck['config'] == cfg and ck['release'] == read(work/'train/release.json')
     assert ck['epoch'] == lock['epoch'] and ck['step'] == 2660*ck['epoch'] and ck['val_score'] == lock['score']
-    net = planner_type()(read(cfg['v4_config'])['energy'])
+    net = build(cfg)
+    if not torch.equal(net.z0, ck['ema']['z0']):
+        raise ValueError('Control anchors changed')
     net.load_state_dict(ck['ema'], strict=True)
     net.to(device).eval()
     audit(net)

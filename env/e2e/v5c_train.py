@@ -2,21 +2,24 @@
 import argparse
 import copy
 from datetime import timedelta
+import hashlib
 import json
 import math
 from pathlib import Path
 import time
 
+import numpy as np
 import torch
 from torch import distributed as dist
 from torch.utils.data import DataLoader
 
 from env.e2e.v4_data import V4Dataset
+from env.e2e.v4_gate import trend
 from env.e2e import v5b_train as base
 from env.e2e.v5b_train import KEYS, blind_probe, norm, rate, sampling_probe, training_forward
-from env.e2e.v5c_common import (CACHE, WAIVER, WORK, audit, cache_binding, check_outputs, config, epoch_indices,
+from env.e2e.v5c_common import (ANCHORS_SHA, CACHE, WORK, audit, cache_binding, check_outputs, config, epoch_indices,
                                  gate_indices, move, planner_type, read, save, setup, sha, source_hashes,
-                                 tested_sources, verify_device_nodes)
+                                 verify_device_nodes, verify_proofs)
 from env.navsim.training_monitor import TrainingMonitor
 
 
@@ -34,19 +37,17 @@ def release(path, full=False, *, coverage=False):
     cfg = config(path)
     units = read(WORK/'units.json')
     sources = source_hashes(path)
-    expected = tested_sources(sources) if full else sources
-    if (not units['passed'] or units['sources'] != expected or not units['pytorch']['selection_verified']
-            or units['tests'] != len(set(units['names'])) or units['tests'] < 28):
+    if (not units['passed'] or units['sources'] != sources or not units['pytorch']['selection_verified']
+            or units['tests'] != len(set(units['names'])) or units['tests'] < 29
+            or not {'test_scratch_initialization', 'test_single_optimizer'} <= set(units['names'])):
         raise RuntimeError('Missing, stale or incomplete V5-C CPU tests')
     v4 = read(cfg['v4_config'])
-    files = [WORK/'units.json', WORK/'val_probe.json',
+    files = [WORK/'units.json', WORK/'val_probe.json', Path(cfg['control_anchors']),
              Path(v4['cache'])/'identity.json', Path(v4['cache'])/'sample_weight.npy',
              Path(v4['road_cache'])/'manifest.json', Path(v4['metric_index']),
              Path('work_dirs/navsim/v2a/physical_device_guard.json')]
     if full:
         files.append(WORK/'gate/summary.json')
-        if WAIVER.exists():
-            files.append(WAIVER)
     return {**sources, **cache_binding(cfg, coverage=coverage), **{str(f): sha(f) for f in files}}
 
 
@@ -58,37 +59,41 @@ def require_gate(path, current=None):
     decision = gate_decision(rows, peers)
     if current is None:
         current = release(path, full=True)
-    baseline = {k: v for k, v in current.items() if k not in (str(gate/'summary.json'), str(WAIVER))}
-    waived = str(WAIVER) in current
-    if waived:
-        live = source_hashes(path)
-        if ((WORK/'gate.exit').read_text().strip() != '1'
-                or current[str(WAIVER)] != sha(WAIVER) or current[str(gate/'summary.json')] != sha(gate/'summary.json')
-                or any(current[k] != v for k, v in live.items())):
-            raise RuntimeError('Stale Stage 3 release')
-        baseline.update(tested_sources(live))
-    if (any(summary[k] != v for k, v in decision.items())
+    baseline = {k: v for k, v in current.items() if k != str(gate/'summary.json')}
+    if (not decision['passed'] or (WORK/'gate.exit').read_text().strip() != '0'
+            or current[str(gate/'summary.json')] != sha(gate/'summary.json')
+            or any(summary[k] != v for k, v in decision.items())
             or summary['release'] != read(gate/'release.json') or summary['release'] != baseline
             or summary['log_sha256'] != sha(gate/'iterations.jsonl')
             or summary['test_sha256'] != sha('env/e2e/test_v5c.py')):
-        raise RuntimeError('Missing or stale V5-C gate')
-    failed = {k for k, ok in decision['checks'].items() if not ok}
-    if waived:
-        if failed != {'veh_stable'} or decision['passed']:
-            raise RuntimeError('Only the original veh_stable failure is waived')
-        print('Stage 3 waiver: veh_stable', read(WAIVER)['stage3_commit'], flush=True)
-    elif failed or not decision['passed']:
-        raise RuntimeError('Failed V5-C gate without waiver')
+        raise RuntimeError('Missing, stale or failed V5-C scratch gate')
 
 
 def gate_decision(rows, peers):
-    decision = base.gate_decision(rows, peers)
-    checks = decision['checks']
-    checks['encoder_grad'] = all(math.isfinite(r['encoder_grad']) and r['encoder_grad'] > 0 for r in rows)
-    checks['deterministic'] &= all(p['cudnn_deterministic'] for p in peers)
-    checks['finite'] &= all(math.isfinite(x) for r in rows for x in r.values())
-    decision['passed'] = all(checks.values())
-    return decision
+    if [r['step'] for r in rows] != list(range(1, 101)):
+        raise ValueError('Expected exactly 100 updates')
+    # Individual losses are diagnostic at cold start. Check convergence on the weighted objective.
+    trends = {k: trend(np.array([r['raw/'+k] for r in rows])) for k in KEYS}
+    total = trend(np.array([r['total'] for r in rows]))
+    seen = [i for p in peers for i in p['indices']]
+    checks = dict(
+        devices=verify_proofs(peers),
+        finite=all(r['finite'] and all(math.isfinite(x) for x in r.values()) for r in rows),
+        architecture=all(p['modules_checked'] > 0 for p in peers),
+        scratch=all(p['initialization'] == 'scratch' and p['anchors_sha256'] == ANCHORS_SHA
+                    and p['optimizer_groups'] == 1 and p['base_lr'] == 1e-4 for p in peers)
+                and len({p['initial_sha256'] for p in peers}) == 1,
+        memory=all(p['peak_gib'] < 85. and p['reserved_gib'] < 85. for p in peers),
+        unique=len(seen) == len(set(seen)) == 3200
+               and all(p['indices'] == gate_indices()[i::4] for i, p in enumerate(peers)),
+        blind=all(math.isfinite(p['blind']['max_l2']) and p['blind']['max_l2'] > .1 for p in peers),
+        deterministic=all(p['cudnn_deterministic'] and p['sampling']['repeat'] and p['sampling']['grid_grad'] > 0
+                          and p['sampling']['map_grad'] > 0 for p in peers),
+        convergence=total['last20'] <= total['first20'] and not total['sustained_divergence'])
+    for name in ('encoder_grad', 'sampler_grad', 'attention_grad', 'projection_grad'):
+        checks[name] = all(math.isfinite(r[name]) and r[name] > 0 for r in rows)
+    return dict(checks=checks, passed=all(checks.values()), steps=len(rows), devices=peers,
+                trends=trends, total=total, unique_frames=len(set(seen)))
 
 
 def planner_attention(net):
@@ -99,27 +104,26 @@ def planner_attention(net):
     return params
 
 
-def groups(net):
-    fast = set(planner_attention(net))
-    for module in (net.vis_proj, net.encoder, net.sampler, net.scorer.global_embed):
-        fast.update(module.parameters())
-    a, b = [], []
-    for param in net.parameters():
-        (a if param in fast else b).append(param)
-    if len(b) != 205 or len(a) != len(fast):
-        raise ValueError('Invalid V5-C optimizer groups')
-    return a, b
+def build(cfg):
+    path = Path(cfg['control_anchors'])
+    if cfg['initialization'] != 'scratch' or sha(path) != cfg['anchors_sha256']:
+        raise ValueError('Expected the original V4 control anchors')
+    with np.load(path, allow_pickle=False) as anchors:
+        z0 = torch.from_numpy(anchors['z0'])
+    return planner_type()(read(cfg['v4_config'])['energy'], z0)
 
 
-def build(cfg, ckpt):
-    if sha(ckpt) != cfg['v4_ema_sha256']:
-        raise ValueError('Wrong V4 checkpoint')
-    state = torch.load(ckpt, map_location='cpu', weights_only=False, mmap=True)
-    if state['epoch'] != 8 or state['config'] != read(cfg['v4_config']):
-        raise ValueError('Unexpected V4 config or epoch')
-    model = planner_type()(state['config']['energy'])
-    model.load_planner(state['ema'])
-    return model
+def make_optimizer(net, cfg):
+    return torch.optim.AdamW((p for p in net.parameters() if p.requires_grad),
+                             lr=cfg['lr'], weight_decay=cfg['weight_decay'])
+
+
+def parameter_digest(net):
+    digest = hashlib.sha256()
+    for name, param in net.named_parameters():
+        digest.update(name.encode())
+        digest.update(param.detach().contiguous().numpy().tobytes())
+    return digest.hexdigest()
 
 
 def resume_epoch(out, cfg, provenance, model, ema, opt, rank):
@@ -127,6 +131,8 @@ def resume_epoch(out, cfg, provenance, model, ema, opt, rank):
     from env.e2e.v5c_val import restore_curve
     state = torch.load(out/'last.ckpt', map_location='cpu', weights_only=False)
     if (state['release'] != provenance or state['config'] != cfg or state['step'] != state['epoch']*2660
+            or len(state['optimizer']['param_groups']) != 1
+            or not all(torch.equal(state[k]['z0'], model.z0.cpu()) for k in ('raw', 'ema'))
             or state['epoch'] >= cfg['epochs'] or (out/'completed.json').exists()):
         raise ValueError('Invalid resume boundary')
     model.load_state_dict(state['raw'], strict=True)
@@ -146,11 +152,11 @@ def resume_epoch(out, cfg, provenance, model, ema, opt, rank):
     return state['epoch']
 
 
-def train(path, ckpt, stage, resume=False):
+def train(path, stage, resume=False):
     cfg = config(path)
     probe = stage == 'gate'
     if resume and probe:
-        raise ValueError('The gate must start from V4')
+        raise ValueError('The gate must start from scratch')
     out = WORK/stage
     out.mkdir(exist_ok=True, parents=True)
     device, proof = setup()
@@ -171,22 +177,27 @@ def train(path, ckpt, stage, resume=False):
             save(out/'release.json', current)
     dist.barrier()
     provenance = read(out/'release.json')
-    net = build(cfg, ckpt).to(device)
+    torch.manual_seed(cfg['seed'])
+    net = build(cfg)
+    initial = parameter_digest(net)
+    if not probe and initial != read(WORK/'gate/summary.json')['devices'][rank]['initial_sha256']:
+        raise RuntimeError('Scratch initialization differs from the gate')
+    net.to(device)
     names = audit(net)
     proof.update(modules_checked=len(names), sampling=sampling_probe(device), indices=[])
-    a, b = groups(net)
     cross = planner_attention(net)
-    proof.update(group_a=len(a), group_b=len(b), trainable=sum(p.numel() for p in net.parameters()))
     ddp = torch.nn.parallel.DistributedDataParallel(net, device_ids=[rank])
     ema = copy.deepcopy(net).eval().requires_grad_(False)
-    opt = torch.optim.AdamW([dict(params=a, lr=cfg['lr']), dict(params=b, lr=cfg['backbone_lr'])],
-                            weight_decay=cfg['weight_decay'])
+    opt = make_optimizer(net, cfg)
+    proof.update(initialization=cfg['initialization'], initial_sha256=initial, anchors_sha256=cfg['anchors_sha256'],
+                 optimizer_groups=len(opt.param_groups), base_lr=opt.param_groups[0]['lr'],
+                 trainable=sum(p.numel() for p in net.parameters() if p.requires_grad))
     first = resume_epoch(out, cfg, provenance, net, ema, opt, rank) if resume else 0
     step = first*2660
     if rank == 0:
         stream = (out/'iterations.jsonl').open('a' if resume else 'x', buffering=1)
         save(out/'modules.json', names)
-        print('parameter tensors A/B', len(a), len(b), flush=True)
+        print('scratch', initial, 'AdamW base lr', proof['base_lr'], 'start step', step, flush=True)
     save(out/f'rank_{rank}.json', proof)
     monitor = TrainingMonitor(out, device, rank, 4)
     data = PackedDataset(cfg, 'train')
@@ -217,8 +228,7 @@ def train(path, ckpt, stage, resume=False):
             x, y = move(x, device), move(y, device)
             factor = rate(step, cfg)
             step += 1
-            for group, key in zip(opt.param_groups, ('lr', 'backbone_lr'), strict=True):
-                group['lr'] = cfg[key]*factor
+            opt.param_groups[0]['lr'] = cfg['lr']*factor
             opt.zero_grad(set_to_none=True)
             pred, raw, loss = training_forward(ddp, x, y, cfg)
             values = torch.stack([loss.detach(), *[raw[k].detach() for k in KEYS]])
@@ -226,8 +236,7 @@ def train(path, ckpt, stage, resume=False):
             values /= 4
             monitor.check_finite(values, step, epoch)
             loss.backward()
-            ga, gb = norm(a), norm(b)
-            gradients = dict(grad_a=ga, grad_b=gb, ratio=ga/gb, sampler_grad=norm(net.sampler.parameters()),
+            gradients = dict(sampler_grad=norm(net.sampler.parameters()),
                              encoder_grad=norm(net.encoder.parameters()),
                              attention_grad=norm(cross), projection_grad=norm(net.vis_proj.parameters()))
             gradients['grad_preclip'] = torch.nn.utils.clip_grad_norm_(net.parameters(), cfg['grad_clip'])
@@ -241,15 +250,14 @@ def train(path, ckpt, stage, resume=False):
                 valid = valid & torch.stack([torch.isfinite(p.detach()).all() for p in net.parameters()]).all()
                 verify_device_nodes()
             peak = torch.cuda.max_memory_allocated()/2**30
-            health = torch.stack([(~valid).float(), ga.new_tensor(peak)])
+            health = torch.stack([(~valid).float(), norms.new_tensor(peak)])
             dist.all_reduce(health, op=dist.ReduceOp.MAX)
             if health[0] or health[1] >= cfg['peak_gib']:
                 monitor.stop('output_gradient_or_memory', step, epoch, details={'health': health.tolist()})
             if rank == 0:
                 fields = dict(zip(['total', *['raw/'+k for k in KEYS]], values.tolist()))
                 fields.update(zip(gradients, norms.tolist()))
-                fields.update(lr_a=opt.param_groups[0]['lr'], lr_b=opt.param_groups[1]['lr'],
-                              peak_gib=float(health[1]))
+                fields.update(lr=opt.param_groups[0]['lr'], peak_gib=float(health[1]))
                 row = dict(step=step, epoch=epoch, finite=True, seconds=time.monotonic()-start, **fields)
                 stream.write(json.dumps(row, allow_nan=False)+'\n')
                 for key, value in fields.items():
@@ -293,8 +301,7 @@ def train(path, ckpt, stage, resume=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--config', type=Path, required=True)
-    parser.add_argument('--ckpt', type=Path, required=True)
     parser.add_argument('--stage', choices=('gate', 'train'), required=True)
     parser.add_argument('--resume', action='store_true')
     a = parser.parse_args()
-    train(a.config, a.ckpt, a.stage, a.resume)
+    train(a.config, a.stage, a.resume)

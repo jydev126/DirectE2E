@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -12,11 +13,10 @@ import torch.nn.functional as F
 from env.e2e import build_v5b_cache as cache
 from env.e2e.v5c_common import (cache_binding, CONFIG, WORK, audit, config, epoch_indices, gate_indices,
                                  planner_type, precision, read, save, sha, source_hashes)
-from env.e2e.v5c_train import build, groups, gate_decision, rate
+from env.e2e.v5c_train import build, gate_decision, make_optimizer, planner_attention, rate
 
 CFG = config()
 V4 = read(CFG['v4_config'])
-CKPT = Path(V4['work_dir'])/'train/epoch_8.pth'
 Head = planner_type()
 from directe2e_heads.v3_sampling import DeterministicSampling
 from directe2e_heads.scene_latent_v5c_head import PerspectiveShellSampler, SceneLatentEncoder
@@ -127,7 +127,7 @@ class V5CTests(unittest.TestCase):
             self.assertGreater((layer(q, k, a, b+shift)-ref).abs().max(), 1e-4)
 
     def test_planner_interfaces(self):
-        model = activate(Head(V4['energy']))
+        model = activate(build(CFG))
         calls = []
         for layer in [*model.layers, *model.scorer.blocks]:
             layer.cross.register_forward_pre_hook(lambda m, args: calls.append(args))
@@ -229,7 +229,7 @@ class V5CTests(unittest.TestCase):
             self.assertAlmostEqual(value, 1., places=6)
 
     def sample(self, d, depths, y=0.):
-        model = activate(Head(V4['energy']))
+        model = activate(build(CFG))
         extr, k = rig()
         shell = torch.tensor(depths+[0.]*(8-len(depths))).view(1, 8, 1, 1).expand(-1, -1, 64, 112)
         maps = torch.randn(1, 8, 256, 16, 28)
@@ -267,7 +267,7 @@ class V5CTests(unittest.TestCase):
             self.assertFalse(s.any() or f.any())
 
     def test_nearest_edge(self):
-        model = activate(Head(V4['energy']))
+        model = activate(build(CFG))
         extr, k = rig()
         x = torch.tensor([[[20., -.01], [20., .01]]])
         maps = torch.ones(1, 8, 256, 16, 28)
@@ -280,7 +280,7 @@ class V5CTests(unittest.TestCase):
         self.assertFalse(state.requires_grad)
 
     def test_deterministic_gradients(self):
-        sampler = activate(Head(V4['energy'])).sampler
+        sampler = activate(build(CFG)).sampler
         extr, k = rig()
         maps = torch.randn(1, 8, 256, 16, 28, requires_grad=True)
         shell = torch.full((1, 8, 64, 112), 15., requires_grad=True)
@@ -300,31 +300,45 @@ class V5CTests(unittest.TestCase):
             self.assertTrue(torch.equal(a, b))
 
 
-    def test_inheritance(self):
-        net = build(CFG, CKPT)
+    def test_scratch_initialization(self):
+        from directe2e_heads.kinematic_bicycle import latent
+        self.assertEqual(CFG['control_anchors'], V4['control_anchors'])
+        with np.load(V4['control_anchors'], allow_pickle=False) as f:
+            z0 = torch.from_numpy(f['z0'])
+            self.assertTrue(torch.equal(z0, latent(torch.from_numpy(f['anchors']))))
+        with patch('torch.load', side_effect=AssertionError('Checkpoint read')), \
+             patch.object(torch.nn.Module, 'load_state_dict', side_effect=AssertionError('Weight copy')):
+            torch.manual_seed(0)
+            net = build(CFG)
+            torch.manual_seed(0)
+            native = Head(V4['energy'], z0)
         audit(net)
-        src = torch.load(CKPT, map_location='cpu', weights_only=False, mmap=True)['ema']
-        shared = [k for k in net.state_dict() if not k.startswith(('vis_proj.', 'sampler.', 'encoder.'))]
-        self.assertEqual(len(shared), 233)
-        for key in shared:
-            self.assertTrue(torch.equal(net.state_dict()[key], src['planner_head.'+key]), key)
-        self.assertTrue(net.z0.any())
-        self.assertFalse(net.sampler.geo_proj[-1].weight.any() or net.sampler.geo_proj[-1].bias.any())
-        self.assertFalse(net.sampler.geo_proj_ground[-1].weight.any() or net.sampler.geo_proj_ground[-1].bias.any())
-        a, b = groups(net)
-        for m in (net.vis_proj, net.encoder, net.sampler, *[l.cross for l in [*net.layers, *net.scorer.blocks]]):
-            self.assertTrue(set(m.parameters()) <= set(a))
-        RESULTS.update(group_a=len(a), group_b=len(b), inherited_parameters=227, inherited_buffers=6)
-        self.assertEqual(len(b), 205)
-        self.assertFalse(set(a) & set(b))
-        self.assertEqual(set(a) | set(b), set(net.parameters()))
-        self.assertTrue(set(net.scorer.global_embed.parameters()) <= set(a))
-        self.assertTrue(set(net.layers[0].control.parameters()) <= set(b))
-        self.assertEqual(len([k for k in net.state_dict() if '.cross.' in k]), 20)
+        self.assertTrue(torch.equal(net.z0, z0))
+        self.assertFalse(net.z0.requires_grad)
+        self.assertIn('z0', dict(net.named_buffers()))
+        for key, value in native.state_dict().items():
+            self.assertTrue(torch.equal(net.state_dict()[key], value), key)
+        for layer in [l.control for l in net.layers]+[net.sampler.geo_proj[-1], net.sampler.geo_proj_ground[-1]]:
+            self.assertFalse(layer.weight.any() or layer.bias.any())
+        self.assertFalse(torch.equal(net.proposals.weight, build(CFG).proposals.weight))
+        RESULTS.update(initialization='scratch', anchors_sha256=sha(V4['control_anchors']), z0_exact=True)
+
+    def test_single_optimizer(self):
+        net = build(CFG)
+        opt = make_optimizer(net, CFG)
+        self.assertIsInstance(opt, torch.optim.AdamW)
+        self.assertEqual(len(opt.param_groups), 1)
+        group = opt.param_groups[0]
+        self.assertEqual((group['lr'], group['weight_decay']), (1e-4, .01))
+        self.assertCountEqual([id(p) for p in group['params']], [id(p) for p in net.parameters() if p.requires_grad])
+        self.assertNotIn('backbone_lr', CFG)
+        self.assertEqual((CFG['grad_clip'], CFG['warmup_steps'], CFG['ema_decay'], CFG['minimum_lr_ratio']),
+                         (35., 1000, .999, .001))
+        RESULTS.update(optimizer_groups=1, base_lr=group['lr'], parameter_tensors=len(group['params']))
 
     @torch.no_grad()
     def test_mask_and_command(self):
-        net = activate(Head(V4['energy']))
+        net = activate(build(CFG))
         x = inputs()
         normal = net(**x)
         changed = net(**dict(x, command=x['command'].roll(1, -1)))
@@ -344,7 +358,7 @@ class V5CTests(unittest.TestCase):
             self.assertTrue(torch.equal(zero[key], altered[key]))
 
     def test_scorer_gradient_cut(self):
-        net = activate(Head(V4['energy']))
+        net = activate(build(CFG))
         maps = []
         def capture(module, args, output):
             maps.append(output)
@@ -363,7 +377,7 @@ class V5CTests(unittest.TestCase):
 
     @torch.no_grad()
     def test_pytorch_selection(self):
-        net = activate(build(CFG, CKPT))
+        net = activate(build(CFG))
         args = inputs()
         output = net(**args)
         last = output['layers'][-1]
@@ -399,22 +413,26 @@ class V5CTests(unittest.TestCase):
                       nodes=expected['proof']['actual_device_nodes'], physical_guard=True,
                       sampling=dict(repeat=True, grid_grad=1., map_grad=1.), indices=gate_indices()[i::4],
                       peak_gib=84.9, modules_checked=1, cudnn_deterministic=True, deterministic=True, tf32_cudnn=True,
-                      tf32_matmul=True, blind=dict(max_abs_xy=.10001)) for i in range(4)]
-        rows = [dict(step=i+1, finite=True, ratio=.05 if i%2 else 5., attention_grad=1.,
+                      tf32_matmul=True, blind=dict(max_l2=.10001), reserved_gib=84.9, initialization='scratch',
+                      initial_sha256='a'*64, anchors_sha256=CFG['anchors_sha256'], optimizer_groups=1, base_lr=1e-4)
+                 for i in range(4)]
+        rows = [dict(step=i+1, finite=True, total=2.-.01*i, attention_grad=1.,
                      sampler_grad=1., encoder_grad=1., projection_grad=1., **{'raw/'+k: 1. for k in CFG['loss_weights']})
                 for i in range(100)]
+        for i, row in enumerate(rows):
+            row['raw/veh'] = [1., 1.03, 1.06, 1.1, 1.2][i//20]
         self.assertTrue(gate_decision(rows, peers)['passed'])
-        for obj, key, value in ((peers[0], 'peak_gib', 85.), (peers[0]['blind'], 'max_abs_xy', .1),
-                                (rows[19], 'ratio', 5.001), (rows[22], 'sampler_grad', 0.),
+        for obj, key, value in ((peers[0], 'peak_gib', 85.), (peers[0]['blind'], 'max_l2', .1),
+                                (peers[0], 'optimizer_groups', 2), (rows[22], 'sampler_grad', 0.),
                                 (rows[31], 'attention_grad', 0.), (rows[0], 'encoder_grad', 0.),
                                 (rows[1], 'projection_grad', 0.), (peers[0], 'indices', peers[1]['indices']),
-                                (rows[99], 'raw/road', 2.01)):
+                                (rows[99], 'raw/road', float('inf')), (rows[0], 'finite', False)):
             old = obj[key]
             obj[key] = value
             self.assertFalse(gate_decision(rows, peers)['passed'], key)
             obj[key] = old
         for i, row in enumerate(rows):
-            row['raw/veh'] = [1., 1.03, 1.06, 1.1, 1.][i//20]
+            row['total'] = [1., 1.03, 1.06, 1.1, .95][i//20]
         self.assertFalse(gate_decision(rows, peers)['passed'])
 
     def test_candidate_roundtrip(self):
@@ -475,7 +493,6 @@ class V5CTests(unittest.TestCase):
     def test_real_training_step(self):
         from env.e2e.v5c_train import PackedDataset, training_forward
         from torch.utils.data import default_collate
-        from unittest.mock import patch
         binding = cache_binding(CFG)
         dataset = PackedDataset(CFG, 'train')
         index = gate_indices()[0]
@@ -485,17 +502,19 @@ class V5CTests(unittest.TestCase):
         with patch.object(cache, 'load_frame', side_effect=AssertionError('Per-frame hashing')):
             x, y = default_collate([dataset[index]])
         self.assertEqual(y['index'].item(), index)
-        model = build(CFG, CKPT).train()
+        model = build(CFG).train()
         pred, raw, loss = training_forward(model, x, y, CFG)
         self.assertEqual(set(raw), set(CFG['loss_weights']))
         self.assertTrue(torch.isfinite(loss))
         loss.backward()
-        for module in (model.encoder, model.vis_proj, model.sampler, model.layers[0].cross):
+        # Native zero control readouts block generator attention at update one.
+        self.nonzero(torch.stack([p.grad.norm() for p in planner_attention(model)]))
+        for module in (model.encoder, model.vis_proj, model.sampler):
             self.nonzero(torch.stack([p.grad.norm() for p in module.parameters()]))
         RESULTS.update(cache=binding, first_index=index, cpu_loss=loss.item())
 
     def test_train_command_isolation(self):
-        net = activate(Head(V4['energy'])).train()
+        net = activate(build(CFG)).train()
         x = inputs()
         with DeterministicSampling():
             torch.manual_seed(7)

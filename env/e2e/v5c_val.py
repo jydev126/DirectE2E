@@ -15,7 +15,7 @@ from torch import distributed as dist
 from env.e2e.v5b_val import (OUTPUTS, merge_shards, oracle_epochs, pack_candidates,
                              save_checkpoint, score, validation_copy)
 from env.e2e.v5c_common import (WORK, audit, cache_binding, check_outputs, config, move, read, save,
-                                 setup, sha, source_hashes, tested_sources, verify_device_nodes, verify_proofs)
+                                 setup, sha, source_hashes, verify_device_nodes, verify_proofs)
 
 
 def update_curve(curve, record):
@@ -40,10 +40,10 @@ def restore_curve(out, state):
 def val_batch(cfg):
     report = read(WORK/'val_probe.json')
     batch = cfg['val_batch']
-    if (batch != report['batch'] or batch not in (32, 64) or report['sources'] != tested_sources(source_hashes())
+    if (batch != report['batch'] or batch not in (32, 64) or report['sources'] != source_hashes()
             or not verify_proofs(report['devices'])
             or any(d['frames'] != batch or any(d[trial][k] != 0. for k in OUTPUTS)
-                   for d in report['devices'] for trial in ('warm', 'active'))):
+                   for d in report['devices'] for trial in ('initial', 'active'))):
         raise ValueError('Unverified validation batch')
     return batch
 
@@ -73,8 +73,7 @@ def batch_probe(path):
     if not rank:
         cache_binding(cfg)
     dist.barrier()
-    ckpt = Path(read(cfg['v4_config'])['work_dir'])/'train/epoch_8.pth'
-    model = build(cfg, ckpt).eval().to(device)
+    model = build(cfg).eval().to(device)
     audit(model)
     size = cfg['val_batch']
     loader = DataLoader(PackedDataset(cfg, 'val'), batch_size=size, sampler=range(rank, 4*size, 4),
@@ -82,7 +81,7 @@ def batch_probe(path):
     x, ids = next(iter(loader))
     batch = move(x, device)
     rng = torch.Generator().manual_seed(2026)
-    for trial in ('warm', 'active'):
+    for trial in ('initial', 'active'):
         if trial == 'active':
             for layer in [l.control for l in model.layers]+[model.sampler.geo_proj[-1],
                                                           model.sampler.geo_proj_ground[-1]]:

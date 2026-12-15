@@ -150,34 +150,21 @@ class PerspectiveShellSampler(RaySampler):
 
 
 class SceneLatentV5CHead(nn.Module):
-    def __init__(self, energy_cfg):
+    def __init__(self, energy_cfg, z0):
         super().__init__()
         self.energy_cfg = energy_cfg
         self.vis_proj = DualProjection()
         self.encoder = SceneLatentEncoder()
         self.sampler = PerspectiveShellSampler()
-        self.register_buffer('z0', torch.zeros(64, 8, 2))
+        if z0.shape != (64, 8, 2) or z0.dtype != torch.float32 or not torch.isfinite(z0).all():
+            raise ValueError('Invalid control anchors')
+        self.register_buffer('z0', z0.detach().clone())
         self.bike = KinematicBicycle()
         self.anchor_embed = mlp(16, 256, 256)
         self.proposals = nn.Embedding(64, 256)
         self.ego_embed = mlp(5, 128, 256)
         self.scorer = ShellScorer()
         self.layers = nn.ModuleList(ShellControlLayer(self.scorer.offsets) for _ in range(3))
-
-    def load_planner(self, state):
-        # Check both directions. Only spatial downsampling and absolute position are gone.
-        excluded = ('global_downsample.', 'global_position.', 'scorer.global_position.', 'scorer.coords')
-        source = {name.removeprefix('planner_head.'): tensor for name, tensor in state.items()
-                  if name.startswith('planner_head.')}
-        saved = {k: v for k, v in source.items() if not k.startswith(excluded)}
-        new = ('vis_proj.', 'sampler.', 'encoder.')
-        params = {k for k, _ in self.named_parameters() if not k.startswith(new)}
-        buffers = set(self.state_dict()) - params
-        buffers = {k for k in buffers if not k.startswith(new)}
-        if (len(params), len(buffers)) != (227, 6) or set(saved) != params | buffers:
-            raise ValueError('Expected exactly 227 V4 parameters and six persistent buffers')
-        saved.update({k: v for k, v in self.state_dict().items() if k.startswith(new)})
-        self.load_state_dict(saved, strict=True)
 
     def forward(self, ego_status, command, dino_feat, dp_feat, depth_shell, ego_xyz, valid_mask, ego2cam, K):
         vis_maps = self.vis_proj(dino_feat, dp_feat)

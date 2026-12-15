@@ -10,13 +10,10 @@ from env.e2e.v5b_common import (HEADS, SPLITS, STEPS, check_outputs, epoch_indic
                                  precision, read, save, sha, verify_device_nodes, verify_proofs)
 
 CONFIG = Path('configs/e2e/navsim_v5c_latent.json')
-WORK = Path('work_dirs/e2e/navsim_v5c_latent')
-EVAL = Path('eval_results/e2e/navsim_v5c_latent')
+WORK = Path('work_dirs/e2e/navsim_v5c_scratch')
+EVAL = Path('eval_results/e2e/navsim_v5c_scratch')
 VERIFIED = 'd671baea910d904bcede5b820069d34003c5eb80fd1cf3ae1938f40e5df2a503'
-WAIVER = WORK/'waiver.json'
-GATE_COMMIT = '261a725a60386bd83101cf3acfed7c695f472bb5'
-GATE_SHA = '2be481707e630e7c6556dba57e4d532934a85c7cd0a8f6a3bed3306c015aa440'
-LAUNCH_FILES = {'env/e2e/v5c_'+name for name in ('common.py', 'train.py', 'val.py', 'run.sh')}
+ANCHORS_SHA = '67f325ecb41557d9f1a1eb95b886cccca39238b863280b60a454302a9aad2e18'
 
 
 def config(path=CONFIG):
@@ -24,7 +21,10 @@ def config(path=CONFIG):
     # Keep the V4 schedule, loss weights, teachers and frame identity locked to V5-B.
     expected = dict(base.config(), planner='V5-C', work_dir=str(WORK), eval_dir=str(EVAL),
                     cache_dir=str(CACHE), verified_sha256=VERIFIED, workers=8, val_workers=6,
-                    val_batch=32, oracle_epochs=[])
+                    val_batch=32, oracle_epochs=[], initialization='scratch', anchors_sha256=ANCHORS_SHA)
+    # v4_ema_sha256 identifies the published comparison scores only.
+    expected.pop('backbone_lr')
+    expected['control_anchors'] = read(expected['v4_config'])['control_anchors']
     if Path(path).resolve() != CONFIG.resolve() or cfg != expected:
         raise ValueError('Unexpected V5-C configuration')
     return cfg
@@ -37,23 +37,6 @@ def source_hashes(path=CONFIG):
         'v5c_run.sh', 'v5c_accept.sh', 'v4_train.py', 'v4_navtest.py'))
     files.extend((Path('env/navsim-env.sh'), Path('env/ppu-env.sh')))
     return {**base.source_hashes(), **{str(f.resolve().relative_to(Path.cwd())): sha(f) for f in files}}
-
-
-def tested_sources(live):
-    """Verify the deployment against the frozen gate before comparing the original CPU/batch proofs."""
-    if not WAIVER.exists():
-        return live
-    spec = read(WAIVER)
-    gate = WORK/'gate/summary.json'
-    if (spec['gate_commit'] != GATE_COMMIT or spec['gate_sha256'] != GATE_SHA or sha(gate) != GATE_SHA
-            or spec['allow_gate_waiver'] != 'veh_stable' or spec['approved_by'] != 'user' or not spec['reason']
-            or len(spec['stage3_commit']) != 40 or set(spec['changes']) != LAUNCH_FILES):
-        raise RuntimeError('Invalid V5-C waiver or changed gate')
-    original = read(gate)['release']
-    tested = {k: original[k] for k in live}
-    if live != {**tested, **spec['changes']}:
-        raise RuntimeError('V5-C deployment differs from the approved source hashes')
-    return tested
 
 
 def cache_binding(cfg, *, coverage=False):

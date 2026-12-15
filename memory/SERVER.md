@@ -4,16 +4,15 @@
 
 最后更新：2026-12-15
 
-- NAVSIM V5-C 隔离目录 `work_dirs/e2e/navsim_v5c_latent/`，验收输出
-  `eval_results/e2e/navsim_v5c_latent/`。入口 `bash env/e2e/v5c_run.sh units`、
-  `bash env/e2e/v5c_run.sh gate`。后者先比较验证批量，再从 V5-B 全量只读目录取 3,200 帧。
-  `units.exit` 与 `val_probe.exit` 为 0。100 步后 veh 趋势未通过，训练进程返回 2，
-  torchrun 的 `gate.exit` 为 1。用户已批准唯一例外。本地提交后使用
-  `bash env/e2e/v5c_run.sh seal --allow-gate-waiver veh_stable` 生成 `waiver.json`，
-  按部署哈希同步至服务器。后台 `nohup setsid bash env/e2e/v5c_run.sh full` 持有
-  V5-C 独占锁及 V5-B 只读共享锁，防止旧任务重启，成功训练后串行执行 `v5c_accept.sh`。
+- NAVSIM V5-C 从零训练目录 `work_dirs/e2e/navsim_v5c_scratch/`，验收输出
+  `eval_results/e2e/navsim_v5c_scratch/`。依次执行 `bash env/e2e/v5c_run.sh units`、
+  `bash env/e2e/v5c_run.sh gate`。后者先比较验证批量，再从 V5-B 全量只读缓存取 3,200 帧。
+  正式启动要求 `units.exit`、`val_probe.exit`、`gate.exit` 均为 0，复算门禁及来源哈希。
+  后台 `nohup setsid bash env/e2e/v5c_run.sh full` 持有 V5-C 独占锁和 V5-B 只读共享锁，
+  核验物理 4–7 空闲及 UUID，12 轮训练成功后串行执行 `v5c_accept.sh`。
   看 `pipeline.{pid,log,exit}`、`stage`、`devices.log`、`train.log`、`train/tb/`、
-  `accept.{stage,log,exit}`。不重复启动，不覆盖门禁或重建缓存。
+  `accept.{stage,log,exit}`。以 `train/iterations.jsonl` 和事件文件确认首个优化步。
+  不重复启动、不覆盖门禁、不重建缓存。仅同版本完整轮次的 `train/last.ckpt` 可用于续训。
 
 - NAVSIM V5-B 在服务器 `work_dirs/e2e/navsim_v5b_shell/`。入口 `env/e2e/v5b_run.sh` 的
   `units.exit`、`gate_cache.exit`、`gate.exit`、`benchmark.exit` 均为 0。不要重复启动。

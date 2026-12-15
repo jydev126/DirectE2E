@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 config=${1:?V5-C config}
 best=${2:?V5-C best.ckpt}
 out=${3:?V5-C navtest directory}
-work=work_dirs/e2e/navsim_v5c_latent
+work=work_dirs/e2e/navsim_v5c_scratch
 # Reuse the open file description held across training and acceptance.
 if [[ ! /proc/self/fd/9 -ef "$work/launch.lock" ]]; then
     exec 9>>"$work/launch.lock"
