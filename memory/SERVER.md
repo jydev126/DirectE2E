@@ -5,16 +5,17 @@
 最后更新：2026-12-15
 
 - 八摄 V5-A 服务器工作目录 `work_dirs/e2e/navsim_v5a_ego3d/eight_cam/`。
-  `cache/full_{train,val}.json`、`gate/summary.json` 已通过。训练启动器 PID 3882718，外层 PID 3882717，
-  `stage` 为当前阶段，先查 `full_cache.log`、`full_cache.exit`、`train.log`、`train.exit` 和 `pipeline.exit`。
-  门禁和训练的 TensorBoard 路径分别是 `gate/tb` 和 `train/tb`。全量缓存与训练串行执行，
-  运行中不重复启动，不更换门禁绑定源码或教师。训练阶段只读缓存。启动与依赖见
+  `cache/full_{train,val}.json`、`gate/summary.json` 已通过。`stage` 与 `accept.stage` 均为
+  `complete`，`train.exit` 与 `accept.exit` 均为 0。训练 12 轮，见 `train/{curve,completed}.json`，
+  最佳为第 7 轮 `train/best.ckpt`，仅含 EMA 和元数据。门禁和训练的 TensorBoard 路径分别是
+  `gate/tb` 和 `train/tb`。全量缓存与训练串行执行，训练阶段只读缓存。启动与依赖见
   [八摄入口](../env/README.md#navsim-v5-a-八摄线性-3d-rope)。
   教师在 `ckpts/v5a/`，独立依赖在 `work_dirs/v5a_runtime/packages/`，Apple 源码在
   `temp/v5a/ml-depth-pro-2-main/`，测试时仍需保留。未修改原厂 Torch 或 SDK。
   验收入口 `env/e2e/v5a_accept.sh`，查看 `accept.{pid,stage,log,exit}`。曾在 PolarFS 阻塞等待锁时报错 512，
   改用 pidfd 等待持锁启动器退出，再尝试非阻塞获取锁。结果在
-  `eval_results/e2e/navsim_v5a_ego3d/eight_cam/navtest/`。启动前确认原任务已退出。
+  `eval_results/e2e/navsim_v5a_ego3d/eight_cam/navtest/`。该轮验收已完成，不重复启动。
+  已核验服务器 `predictions.npz` 与 `frozen.json` 的哈希绑定，取回 `summary.json`。
 
 - 全训练 TensorBoard 入口 `bash env/e2e/tensorboard.sh` 已同步服务器并实测，固定
   `127.0.0.1:6006`，默认停止本项目旧实例并后台重启。按当前用户、项目路径和端口识别，
