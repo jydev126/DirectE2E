@@ -5,10 +5,14 @@
 最后更新：2026-12-15
 
 - NAVSIM V5-B 在服务器 `work_dirs/e2e/navsim_v5b_shell/`。入口 `env/e2e/v5b_run.sh` 的
-  `units`、`gate`、`full`、`resume` 分开执行，`gate` 只串联 3,200 帧和 100 步。
-  当前 `stage=gate_complete`，`units.exit`、`gate_cache.exit`、`gate.exit` 均为 0。
-  `units.json`、`raw_audit.json`、`cache/gate_train.json` 和 `gate/summary.json` 已复核。
-  门禁缓存留在服务器，证据同步至本地同路径。未获批不得进 full，保留当前哈希绑定和缓存。
+  `units.exit`、`gate_cache.exit`、`gate.exit`、`benchmark.exit` 均为 0。不要重复启动。
+  已按用户授权通过 `nohup setsid bash env/e2e/v5b_run.sh full` 脱离终端启动，主 PID
+  `4009567`，脚本持有 `launch.lock` 直至自动验收结束。仅核验启动，不持续轮询。
+  看 `stage`、`pipeline.{pid,log,exit}`、`full_cache.log`、`verify_cache.log`、
+  `train.log`、`accept.{stage,log,exit}` 和对应退出码。缓存实际进度为
+  `cache/full_{train,val}_<rank>_<lane>.jsonl` 各分片行数加已复用的 3,360 帧。
+  缓存与训练 TensorBoard 在 `cache/tb`、`train/tb`，正式训练启动才写训练事件。
+  门禁和压测证据已同步至本地同路径，帧文件只在服务器。保持部署清单和源码不变。
   教师只读复用现有权重、Apple 源码和 timm 1.0.27。CPU 预检时将 ONNX Runtime 1.24.4 和
   flatbuffers 25.12.19 按 wheel 哈希离线装入该工作目录的 packages，不修改原厂 Torch 或原环境。
   当前 PyTorch 实现不依赖这两个包。正式验收入口 `env/e2e/v5b_accept.sh`。
