@@ -1,6 +1,6 @@
 # bev_planner_fb_mmp.py 设计详解
 
-配置入口：[configs/bev_next/bev_planner_fb_mmp.py](../configs/bev_next/bev_planner_fb_mmp.py)。代码基准为当前工作区，对应提交 `d53d4c8`；模型与训练实现承接 `5d35e8a`，最新提交补充评分管线的单位 BDA 元数据与占位地图过滤。
+配置入口：[configs/bev_next/bev_planner_fb_mmp.py](../../configs/bev_next/bev_planner_fb_mmp.py)。代码基准为当前工作区，对应提交 `d53d4c8`；模型与训练实现承接 `5d35e8a`，最新提交补充评分管线的单位 BDA 元数据与占位地图过滤。
 
 当前落地的 `bev_planner_fb_mmp.py`，是一套主动切断已识别运动捷径、主干训练期间不挂 BEV 语义监督头的视觉端到端规划架构。它去掉 Ego Status，禁止六相机跨曝光位姿差进入网络，也不对历史 BEV 做真实位姿对齐；前端通过深度监督与双路径投影建立空间几何，后端通过 32 条候选轨迹的模仿、蒸馏和安全约束，把驾驶任务的反馈传回视觉特征。
 
@@ -100,7 +100,7 @@ grid_y = 2 × (y + 32) / 64 - 1
 
 图像增强也与投影几何同步：缩放使用实际取整后的宽高比例，像素中心按 `(u+0.5)×scale−0.5` 变换，翻转按 `W−1−u` 计算。训练保留 resize/crop/flip 和继承的 GridMask，最终输入尺寸始终是 256×704；BDA 旋转为 0、缩放为 1、翻转关闭。
 
-代码：[输入与标签管线](../mmdet3d/datasets/pipelines/mmp_loading.py)、[新 detector](../mmdet3d/models/fbbev/detectors/bev_planner_fb_mmp.py)。
+代码：[输入与标签管线](../../mmdet3d/datasets/pipelines/mmp_loading.py)、[新 detector](../../mmdet3d/models/fbbev/detectors/bev_planner_fb_mmp.py)。
 
 ### 2.2 图像编码与深度分布 给每个特征位置一个空间落点
 
@@ -122,7 +122,7 @@ ResNet-50 从同一份 nuImages 权重加载 318 个 backbone 条目，卷积 st
 
 标签下采样在每个 16×16 块中取最近的有效深度。它提供块级几何监督，不能被解释为块中心必然存在一条精确 LiDAR 射线。深度监督只直接训练相机深度分布；最终几何质量通过验证集 MAE、RMSE 和 AbsRel 检验。
 
-代码：[继承的图像与 BEV 配置](../configs/bev_next/bev_planner.py)、[CM_DepthNet](../mmdet3d/models/fbbev/modules/depth_net.py)。
+代码：[继承的图像与 BEV 配置](../../configs/bev_next/bev_planner.py)、[CM_DepthNet](../../mmdet3d/models/fbbev/modules/depth_net.py)。
 
 ### 2.3 FB-BEV 双路径 一路投进去 一路反过来读取
 
@@ -152,7 +152,7 @@ alpha 初始值 = 0.1，训练中可学习
 
 反向路径不使用前景语义掩码，也不引入新的自定义 CUDA 算子；其采样与聚合由原生 PyTorch 完成。**“纯 PyTorch”描述的是新增反向路径，前向 LSS 仍使用已有 BEVPoolv2。** 深度加权是为反向采样提供几何依据，实际能补回多少有用信息需由结果衡量。
 
-代码：[双路径投影](../mmdet3d/models/fbbev/view_transformation/fb_mmp_projection.py)、[LSS 与 BEVPoolv2 调用](../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py)。
+代码：[双路径投影](../../mmdet3d/models/fbbev/view_transformation/fb_mmp_projection.py)、[LSS 与 BEVPoolv2 调用](../../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py)。
 
 ### 2.4 无位姿时序融合与显式二维坐标
 
@@ -172,7 +172,7 @@ alpha 初始值 = 0.1，训练中可学习
 
 坐标为网格位置的线性归一化，不是以自车原点为中心的对称坐标。由于前向视野更长，物理 `x=0` 对应归一化 `x=-0.5`。这不会改变几何意义，但解释热图和采样位置时必须保留这一约定。
 
-代码：[时序缓存与坐标卷积](../mmdet3d/models/fbbev/detectors/bev_planner_fb_mmp.py)、[CustomResNet](../mmdet3d/models/backbones/resnet.py)、[FPN_LSS](../mmdet3d/models/necks/lss_fpn.py)。
+代码：[时序缓存与坐标卷积](../../mmdet3d/models/fbbev/detectors/bev_planner_fb_mmp.py)、[CustomResNet](../../mmdet3d/models/backbones/resnet.py)、[FPN_LSS](../../mmdet3d/models/necks/lss_fpn.py)。
 
 ## 三 规划后端 用候选轨迹组织视觉读取
 
@@ -218,7 +218,7 @@ flowchart TD
 
 门控融合前，query 与局部视觉摘要分别做 LayerNorm。门值由二者拼接后经 Linear 和 sigmoid 得到，再把视觉摘要作为残差写回 query。接下来的八头注意力在 32 个提案之间交换信息，FFN 完成非线性更新，最后预测六步位移残差。两层之间没有把轨迹 detach，因此后一层的采样位置也能向前一层精修回传梯度。
 
-代码：[ProposalLayer 与规划头](../mmdet3d/models/fbbev/planner_head/drive_jepa_planner.py)、[航向与 BEV 采样函数](../mmdet3d/models/fbbev/planner_head/mmp_geometry.py)。
+代码：[ProposalLayer 与规划头](../../mmdet3d/models/fbbev/planner_head/drive_jepa_planner.py)、[航向与 BEV 采样函数](../../mmdet3d/models/fbbev/planner_head/mmp_geometry.py)。
 
 ### 3.3 安全判断和导航意图在输出端分工
 
@@ -279,7 +279,7 @@ selected = traj_last[k*]
 
 原始全量缓存有 83.5371% 的帧包含额外伪 GT，平均 3.85670 条/帧。道路有效域修正后，对既有缓存扫描并失效了 387 条矩形越界轨迹，涉及 193 帧，当前保留 **108,102 条，折合 3.84294 条/帧**。83.5371% 属于修正前统计，不能直接当作过滤后的覆盖率。此次没有重新生成 SDF/OBB 或重聚类。
 
-代码：[缓存生成与筛选](../env/preprocess/build_nuscenes_mmp_cache.py)、[既有伪 GT 边界扫描](../env/preprocess/check_mmp_pseudo_bounds.py)。证据：[缓存门禁](../work_dirs/fb_mmp/gates/gate3.json)、[边界过滤结果](../work_dirs/fb_mmp/fixcheck/pseudo_bounds.json)。
+代码：[缓存生成与筛选](../../env/preprocess/build_nuscenes_mmp_cache.py)、[既有伪 GT 边界扫描](../../env/preprocess/check_mmp_pseudo_bounds.py)。证据：[缓存门禁](../../work_dirs/fb_mmp/gates/gate3.json)、[边界过滤结果](../../work_dirs/fb_mmp/fixcheck/pseudo_bounds.json)。
 
 ### 4.3 困难帧加权让非惯性驾驶获得更强反馈
 
@@ -386,7 +386,7 @@ road_complete = 所有有效未来步的四个圆心均落在上述已知域
 
 DAC 分类同时处理完整性：全覆盖且无违规，监督正标签；已知区域已发现违规，即使其他位置未知，也监督负标签；覆盖不完整且没有已知违规，则跳过 DAC BCE。评测的安全比例同样要求 NC、DAC 和 DAC 有效性同时成立，未知覆盖不会被算成安全提案。
 
-代码：[在线几何与有效性](../mmdet3d/models/fbbev/planner_head/mmp_geometry.py)、[损失汇总](../mmdet3d/models/fbbev/planner_head/drive_jepa_planner.py)。
+代码：[在线几何与有效性](../../mmdet3d/models/fbbev/planner_head/mmp_geometry.py)、[损失汇总](../../mmdet3d/models/fbbev/planner_head/drive_jepa_planner.py)。
 
 ## 六 与原版 BEV-Planner 的核心差异
 
@@ -426,7 +426,7 @@ DAC 分类同时处理完整性：全覆盖且无违规，监督正标签；已�
 
 从第 3,516 步开始，每次比较最近两个 100-step 窗口：若后一个窗口的碰撞损失下降，同时该窗口预测累计距离之和低于 GT 的 60%，立即停止。这是训练过程中的停车退化监控；完整验证还会检查移动和静止子集。失败后自动流程停止，不自动恢复训练或重置 EMA。
 
-代码：[训练入口](../env/train_mmp.py)。
+代码：[训练入口](../../env/train_mmp.py)。
 
 ### 7.2 四层递进验收
 
@@ -463,7 +463,7 @@ PDMS3 是本仓库未校准的三秒开环 proxy，不等于官方 PDMS。32 提
 
 探针使用八个连续场景槽位，训练、验证开始时重置历史；每轮断言全部目标帧恰好计入一次。训练后再次检查主模型参数和 buffer 未被更新。它测量的是语义能否从最终 BEV 被线性读出，不等于主模型已经获得闭环驾驶能力；初始对照也保留 nuImages 预训练信息。
 
-代码：[配对推理与深度统计](../env/evaluation/mmp_inference.py)、[评分与切片](../env/evaluation/mmp_score.py)、[归因与删除对照](../env/evaluation/mmp_attribution.py)、[冻结线性探针](../env/evaluation/bev_linear_probe.py)。
+代码：[配对推理与深度统计](../../env/evaluation/mmp_inference.py)、[评分与切片](../../env/evaluation/mmp_score.py)、[归因与删除对照](../../env/evaluation/mmp_attribution.py)、[冻结线性探针](../../env/evaluation/bev_linear_probe.py)。
 
 ### 7.3 自动验收函数调用
 
@@ -506,7 +506,7 @@ flowchart TD
 
 旧单头无状态模型在两次初始化 train-mode 测量中，backbone 规划梯度 L2 为 0.08130 / 0.12021；新模型初版门禁第 100 步测得 3.436255。数值说明所测运行中的规划梯度量级不同，但 batch、训练阶段、损失组成均不同，不能把约 30–40 倍的比值当作单一模块改善或语义涌现的受控因果证据。
 
-证据：[旧管线运动通道诊断](BEVPLANNER_ABLATION.md)、[Phase 0 深度审计](../work_dirs/phase0/depth_audit.json)、[几何与 Pillow 单测](../work_dirs/phase0/loss_tests.json)。
+证据：[旧管线运动通道诊断](BEVPLANNER_ABLATION.md)、[Phase 0 深度审计](../../work_dirs/phase0/depth_audit.json)、[几何与 Pillow 单测](../../work_dirs/phase0/loss_tests.json)。
 
 ### 8.2 门禁与定点修复验证
 
@@ -522,7 +522,7 @@ flowchart TD
 
 门禁 5 在 depth=0.2 时测得共享视觉梯度比 R=0.0403173；按固定规则将深度权重一次调整为 0.5 并锁定，没有再次测量并证明 R 已落入目标区间。安全规则修正后保持该权重，避免重新选择超参。
 
-证据：[五门禁](../work_dirs/fb_mmp/gates/)、[修复后几何](../work_dirs/fb_mmp/fixcheck/geometry.json)、[修复后整网两步](../work_dirs/fb_mmp/fixcheck/network/result.json)、[正式训练快照](../work_dirs/fb_mmp/step5_fixed/provenance/snapshot.json)。
+证据：[五门禁](../../work_dirs/fb_mmp/gates/)、[修复后几何](../../work_dirs/fb_mmp/fixcheck/geometry.json)、[修复后整网两步](../../work_dirs/fb_mmp/fixcheck/network/result.json)、[正式训练快照](../../work_dirs/fb_mmp/step5_fixed/provenance/snapshot.json)。
 
 ### 8.3 正式结果的适用范围
 

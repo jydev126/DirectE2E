@@ -81,10 +81,10 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
   计数0且running statistics不变。冻结状态与checkpoint步数核验通过。
 - 没有调学习率、延长训练、重置BN或用验证标签重新校准权重。
 
-证据：[标签与split审计](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/labels_audit.json)、
-[逐阶段几何误差](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_stages.json)、
-[独立算子复现日志](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/matmul_repro.log)、
-[多场景对照](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/multiscene_summary.json)。
+证据：[标签与split审计](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/labels_audit.json)、
+[逐阶段几何误差](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_stages.json)、
+[独立算子复现日志](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/matmul_repro.log)、
+[多场景对照](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/multiscene_summary.json)。
 
 ## 执行阶梯与停止条件
 
@@ -99,18 +99,18 @@ FP32/TF32，不改变权重、BN 模式、标签或样本选择。
 
 本实验保留的是算子、标签审计及固定输入的修复对照；错误代码产生的旧全量
 推理结果及曲线已从本地删除；用户明确授权后，远端旧`raw/ema/val_curve`
-及本轮旧对照图也已删除，[清理记录](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/obsolete_cleanup.json)。
+及本轮旧对照图也已删除，[清理记录](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/obsolete_cleanup.json)。
 修复后完整raw/EMA、12个raw epoch评测及几何评分见基线实验；未重训。
 固定输入诊断对照与全量结果分别保留，不混用为同一评测规模。
 
-- [修复后预测审计](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/corrected_prediction_audit.json)
-- [修复补丁](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix.patch)
-- [CPU等价性检查](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix_verification_cpu.json)
-- [PPU实际函数回归检查](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix_verification_ppu.json)：
+- [修复后预测审计](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/corrected_prediction_audit.json)
+- [修复补丁](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix.patch)
+- [CPU等价性检查](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix_verification_cpu.json)
+- [PPU实际函数回归检查](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/diagnosis_20261204/geometry_fix_verification_ppu.json)：
   batch1/8、旋转缩放增强对独立NumPy参考及历史恒等映射全部通过；
   PPU几何最大误差不超过2.29e-5m，历史恒等映射最大误差1.55e-5。
-- [诊断程序](../env/evaluation/diagnose.py)、[最小算子复现](../env/evaluation/check_geometry_matmul.py)、
-  [标签审计](../env/evaluation/audit_labels.py)、[复评](../env/evaluation/val_curve.py)
+- [诊断程序](../../env/evaluation/diagnose.py)、[最小算子复现](../../env/evaluation/check_geometry_matmul.py)、
+  [标签审计](../../env/evaluation/audit_labels.py)、[复评](../../env/evaluation/val_curve.py)
 
 新增数值preflight须包含batch1、训练batch及CPU参考；仅有限loss、算子smoke
 或checkpoint strict load不足以证明完整精度链路正确。

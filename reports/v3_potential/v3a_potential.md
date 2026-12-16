@@ -29,7 +29,7 @@ Scorer 的道路、碰撞和前瞻真值按绝对 0 m 判定。前瞻用 0.8 s �
 
 ## 第三次门禁的训练曲线
 
-![100 步六项原始损失与 10 步移动均值](../figure/e2e/navsim_v3_potential/gate_v3.png)
+![100 步六项原始损失与 10 步移动均值](../../figure/e2e/navsim_v3_potential/gate_v3.png)
 
 门禁前后 20 步的 Road 均值从 0.636813 升至 0.649468，增幅 1.9873%，通过 2% 上限。下文用全量验证集的官方逐候选分数衡量生成器表现。
 
@@ -177,7 +177,7 @@ CPU 逐项复核 epoch_8/candidates.npz、epoch_8/official.npz、oof.npz、val_m
 
 以上 val 区间按相同 log 配对重采样 10,000 次（seed 17），每次按帧加权，取 2.5% 和 97.5% 分位数。固定现有预测与选轨，未在重采样中重新选轮或拟合参数。epoch 8 用整份 val 选出，折外仅隔离了两项选轨参数的拟合，结果不能外推 navtest 阈值。
 
-[原验证汇总](../eval_results/e2e/navsim_v3_potential/val_summary.json)和[CPU 复核明细](../eval_results/e2e/navsim_v3_potential/val_diagnostics.json)保存在本地项目的 eval_results 目录。
+[原验证汇总](../../eval_results/e2e/navsim_v3_potential/val_summary.json)和[CPU 复核明细](../../eval_results/e2e/navsim_v3_potential/val_diagnostics.json)保存在本地项目的 eval_results 目录。
 
 ## 验证集道路几何与官方 DAC 的差异
 
@@ -239,7 +239,7 @@ CPU 使用原始 SDF 与同一采样实现重放全部候选，标签翻转 0 �
 
 对③的 12,106 条，在构建 SDF 前的原始矢量图层上复查。8,611 条（71.13%）的四角、四圆均合规，图层差异已足以解释这些错配。另 471 条四角合规但连续四圆越界，3,024 条四角已越界。合计 3,495 条（28.87%）在源矢量图上四圆失败而缓存 SDF 通过，缓存最小净距中位数仍为 +0.0874 m，表明栅格、EDT、插值或裁剪造成的差异也存在，不能全部归为单一的像素取整误差。对 441 帧选中错配里的③共 131 帧，以上三类依次为 93、7、31 帧。
 
-[分桶明细与校验](../eval_results/e2e/navsim_v3_potential/road_dac_gap_audit.json)和[逐候选记录](../eval_results/e2e/navsim_v3_potential/road_dac_gap_rows.npz)由 CPU 脚本 v3_road_replay.py、v3_road_dac.py、v3_road_summary.py 生成，仅使用 val 样本，未改写地图、SDF 或官方 metric cache。
+[分桶明细与校验](../../eval_results/e2e/navsim_v3_potential/road_dac_gap_audit.json)和[逐候选记录](../../eval_results/e2e/navsim_v3_potential/road_dac_gap_rows.npz)由 CPU 脚本 v3_road_replay.py、v3_road_dac.py、v3_road_summary.py 生成，仅使用 val 样本，未改写地图、SDF 或官方 metric cache。
 
 ## navtest 单次正式终评
 
@@ -299,4 +299,4 @@ CPU 使用原始 SDF 与同一采样实现重放全部候选，标签翻转 0 �
 | ≥10 | 968 | V3-A 默认 | 0.844562 | 0.993285 | 0.892562 | 0.818684 | 0.953512 | 0.764075 |
 | ≥10 | 968 | V3-A val 适配 | 0.846253 | 0.992252 | 0.894628 | 0.819644 | 0.954545 | 0.785706 |
 
-[完整终评统计](../eval_results/e2e/navsim_v3_potential/navtest/delivery.json) · [锁定记录](../eval_results/e2e/navsim_v3_potential/navtest/frozen.json) · [逐项最大误差](../eval_results/e2e/navsim_v3_potential/navtest/verified.json) · [默认逐帧结果](../eval_results/e2e/navsim_v3_potential/navtest/default.csv) · [适配逐帧结果](../eval_results/e2e/navsim_v3_potential/navtest/adapted.csv)。候选、logits、两档索引和分数保存在 eval_results/e2e/navsim_v3_potential/navtest/v3_all64.npz，配对数组为同目录 paired.npz。复现入口为 env/e2e/v3_test_export.py、v3_test_score.py 和 v3_test_report.py，实际代码哈希见锁定及交付记录。
+[完整终评统计](../../eval_results/e2e/navsim_v3_potential/navtest/delivery.json) · [锁定记录](../../eval_results/e2e/navsim_v3_potential/navtest/frozen.json) · [逐项最大误差](../../eval_results/e2e/navsim_v3_potential/navtest/verified.json) · [默认逐帧结果](../../eval_results/e2e/navsim_v3_potential/navtest/default.csv) · [适配逐帧结果](../../eval_results/e2e/navsim_v3_potential/navtest/adapted.csv)。候选、logits、两档索引和分数保存在 eval_results/e2e/navsim_v3_potential/navtest/v3_all64.npz，配对数组为同目录 paired.npz。复现入口为 env/e2e/v3_test_export.py、v3_test_score.py 和 v3_test_report.py，实际代码哈希见锁定及交付记录。

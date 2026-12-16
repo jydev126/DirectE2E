@@ -18,7 +18,7 @@
 
 三个主方案均未显示可靠提升。实验 2 的“仅调权重”消融有 +0.001819 的点估计，但区间跨零，不能以此替换默认。当前保留原 `expected_pdms` 选轨。
 
-![冻结候选上的 scorer 对比；横轴为 0–100 标度的分数变化](../figure/e2e/navsim_depth_scorer/scorer_comparison.png)
+![冻结候选上的 scorer 对比；横轴为 0–100 标度的分数变化](../../figure/e2e/navsim_depth_scorer/scorer_comparison.png)
 
 ## 2. 对照身份、数据与执行协议
 
@@ -38,13 +38,13 @@
 
 最后 50 个已记录更新的深度 loss 均值为 1.515290（已乘权重），总 loss 10.205193 → 11.681346；模仿分类 2.926709 → 2.923004，subscore 0.242441 → 0.241818。总 loss 加入了新项，不能用其增大判断训练退化。全量 18,179 帧训练内验证的 epoch 8 ADE 为 0.876928 → 0.875916 m，minADE 为 0.246278 → 0.246879 m；没有明显的候选拟合提升。
 
-![两版训练与验证曲线](../figure/e2e/navsim_depth_scorer/training_comparison.png)
+![两版训练与验证曲线](../../figure/e2e/navsim_depth_scorer/training_comparison.png)
 
-完整配置、初始化、数据身份及逐 epoch 数值见 [summary.json](../eval_results/e2e/navsim_depth_scorer/summary.json)。训练源代码身份来自各 run 的记录，不能把当前工作区 HEAD 当作两次训练的共同 commit。
+完整配置、初始化、数据身份及逐 epoch 数值见 [summary.json](../../eval_results/e2e/navsim_depth_scorer/summary.json)。训练源代码身份来自各 run 的记录，不能把当前工作区 HEAD 当作两次训练的共同 commit。
 
 ### 2.2 验证、测试隔离与官方计分
 
-调参样本来自官方 navtrain-val 的 18,179 帧、214 logs：每个 log 按时间顺序取五个区间中点，去重后 **1,069 帧**。与训练 85,109 token、测试 12,146 token 均无交集，与测试 136 logs 也无交集。验证集只用于规则选择，测试集只用于冻结后的效果与诊断。选择清单见 [val_manifest.json](../work_dirs/e2e/navsim_depth_scorer/val_manifest.json)，隔离核查见 [audit.json](../eval_results/e2e/navsim_depth_scorer/audit.json)。
+调参样本来自官方 navtrain-val 的 18,179 帧、214 logs：每个 log 按时间顺序取五个区间中点，去重后 **1,069 帧**。与训练 85,109 token、测试 12,146 token 均无交集，与测试 136 logs 也无交集。验证集只用于规则选择，测试集只用于冻结后的效果与诊断。选择清单见 [val_manifest.json](../../work_dirs/e2e/navsim_depth_scorer/val_manifest.json)，隔离核查见 [audit.json](../../eval_results/e2e/navsim_depth_scorer/audit.json)。
 
 本轮先定义问题、控制变量、执行阶梯和停止条件，再执行：身份核查 → 真实小样本 → 验证规则冻结 → 全量官方评分 → 独立复核。遇到 token 缺失、非有限输出、候选变更、严格权重加载失败或物理设备映射异常时停止相关阶段。smoke 只用于检查链路，不作为正式指标。
 
@@ -109,7 +109,7 @@ NC 未满分帧从 206 降到 186（修复 114、新增 94；包含 NC=0.5 的�
 
 合计多丢 0.243769 分，解释了总分变化。EP 的原始均值降低而条件化丢分略减，是 NC/DAC 乘性筛选造成的，不能把两者混为同一统计量。
 
-![深度精度、候选上限与分项丢分](../figure/e2e/navsim_depth_scorer/depth_mechanism.png)
+![深度精度、候选上限与分项丢分](../../figure/e2e/navsim_depth_scorer/depth_mechanism.png)
 
 描述性场景切片也不一致：当前车速 ≥10 m/s 的 968 帧平均改善 +0.023749；专家末端航向绝对值 >0.35 rad 的 3,148 帧下降 −0.007309；专家总距离 <1 m 的 200 帧下降 −0.010417。这些是重叠的事后切片，未作多重检验，不据此选择部署规则。
 
@@ -129,7 +129,7 @@ IMI 取现有 command 条件化模仿头的 64 类 softmax，记 `ℓ = log p_IM
 
 实验只搜索 IMI 权重 `{0, 0.01, 0.03, 0.1, 0.3, 1}`，其他项固定。验证集选中 **0.03**：验证 PDMS 0.875146 → 0.881345；冻结后测试为 **0.881489**，相对原选轨 −0.000194，区间跨零。3,784 帧改选，其中 1,109 帧评分改善、1,465 帧变差，其余评分相同；无回退。
 
-测试分项 EP 从 0.820861 降到 0.819072，DAC/TTC 仅微增。加强模仿先验的验证收益没有迁移到 navtest，本轮不支持加大 IMI 权重。代码、固定参数和独立评分分别见 [选轨实现](../env/e2e/navsim_scorer_experiments.py)、[冻结规则](../eval_results/e2e/navsim_depth_scorer/frozen_rules.json)、[实验 1 官方核查](../eval_results/e2e/navsim_depth_scorer/imi/official/verified.json)。
+测试分项 EP 从 0.820861 降到 0.819072，DAC/TTC 仅微增。加强模仿先验的验证收益没有迁移到 navtest，本轮不支持加大 IMI 权重。代码、固定参数和独立评分分别见 [选轨实现](../../env/e2e/navsim_scorer_experiments.py)、[冻结规则](../../eval_results/e2e/navsim_depth_scorer/frozen_rules.json)、[实验 1 官方核查](../../eval_results/e2e/navsim_depth_scorer/imi/official/verified.json)。
 
 ## 5. 实验 2：安全门控与评分权重校准
 
@@ -152,7 +152,7 @@ OOF 避免在某个候选自身拟合的概率上评估校准，但超参数仍�
 | Comfort | 0.151137039 | 4.582652850 |
 | DDC | 1.170016399 | −0.826197842 |
 
-规则 SHA256 为 `ecdd5304b1a5a74c8c2539ee43c4bf1b749b9779fe3f65454348fa919598dfae`。冻结记录与实际评测哈希一致，fit 阶段没有读取测试指标。详见 [测试前冻结记录](../work_dirs/e2e/navsim_depth_scorer/rules_frozen_before_test.json)。
+规则 SHA256 为 `ecdd5304b1a5a74c8c2539ee43c4bf1b749b9779fe3f65454348fa919598dfae`。冻结记录与实际评测哈希一致，fit 阶段没有读取测试指标。详见 [测试前冻结记录](../../work_dirs/e2e/navsim_depth_scorer/rules_frozen_before_test.json)。
 
 ### 5.2 主结果与消融
 
@@ -172,7 +172,7 @@ OOF 避免在某个候选自身拟合的概率上评估校准，但超参数仍�
 
 校准确实降低了大部分边际误差：测试 EP MSE 从 0.162541 降至 0.117902，Comfort 从 0.169368 降至 0.006555，NC/DAC/TTC 也略降。校准使原先相对夸大的 EP 概率和偏低的 Comfort 概率恢复尺度，却改变了 argmax 中的相对贡献；边际期望的乘积也不等于考虑相关性的联合 PDMS 期望。故“概率校准成功”不能直接等同于“选轨成功”。门控依赖预测概率，无法保证筛出的候选满足真实安全条件。
 
-原始分项、bootstrap 和改选统计见 [实验 2 结果](../eval_results/e2e/navsim_depth_scorer/safety/results.json)，主方案复算见 [官方核查](../eval_results/e2e/navsim_depth_scorer/safety/official/verified.json)。
+原始分项、bootstrap 和改选统计见 [实验 2 结果](../../eval_results/e2e/navsim_depth_scorer/safety/results.json)，主方案复算见 [官方核查](../../eval_results/e2e/navsim_depth_scorer/safety/official/verified.json)。
 
 ## 6. 实验 3：使用 DrivoR 预训练 Scorer 重排
 
@@ -211,36 +211,36 @@ OOF 避免在某个候选自身拟合的概率上评估校准，但超参数仍�
 
 这一对照与输入审计共同支持跨生成器候选分布不匹配的解释：scorer 在自己的生成器上可正常工作，移植到本项目候选后明显退化。但 136 帧不是全量 DrivoR 指标复现，也没有穷尽训练分布、候选间交互等机制，不能据此排除所有适配或域差异因素。本轮没有用该子集重新选权重。
 
-证据见 [DrivoR 全量身份与推理核查](../eval_results/e2e/navsim_depth_scorer/drivor/verified.json)、[官方重算](../eval_results/e2e/navsim_depth_scorer/drivor/official/verified.json)、[136 帧原生对照](../eval_results/e2e/navsim_depth_scorer/drivor_control/verified.json)。
+证据见 [DrivoR 全量身份与推理核查](../../eval_results/e2e/navsim_depth_scorer/drivor/verified.json)、[官方重算](../../eval_results/e2e/navsim_depth_scorer/drivor/official/verified.json)、[136 帧原生对照](../../eval_results/e2e/navsim_depth_scorer/drivor_control/verified.json)。
 
 ## 7. 数值、运行与工作区验收
 
 全部模型推理使用受保护启动器，只访问物理 PPU **4–7**。厂商 Torch 保持 `2.9.0+ali.10.ppu2.1.0.cu130`，SDK runtime cache 沿用个人 SDK 目录；新增源码、依赖、数据缓存和结果限于项目目录。全量验证推理、all64 计分、三个正式评分和 DrivoR 原生对照均 exit 0。
 
-独立审计读取实际 CSV/NPZ，核验样本集合、唯一性、有限值、规则身份、检查点身份、原候选来源和设备证明，结果为 **passed=true**。三个新方案的官方逐 token 分数与冻结候选表最大误差分别为 2.97995×10⁻⁸、2.98004×10⁻⁸、2.98023×10⁻⁸。原始及派生证据、脚本归档和三张图共 **107 个清单文件**已同步本地，逐文件 SHA256 全部一致，见 [同步校验](../work_dirs/e2e/navsim_depth_scorer/delivery_verified_local.json)。
+独立审计读取实际 CSV/NPZ，核验样本集合、唯一性、有限值、规则身份、检查点身份、原候选来源和设备证明，结果为 **passed=true**。三个新方案的官方逐 token 分数与冻结候选表最大误差分别为 2.97995×10⁻⁸、2.98004×10⁻⁸、2.98023×10⁻⁸。原始及派生证据、脚本归档和三张图共 **107 个清单文件**已同步本地，逐文件 SHA256 全部一致，见 [同步校验](../../work_dirs/e2e/navsim_depth_scorer/delivery_verified_local.json)。
 
 数值边界如实保留：
 
-- 8 帧 smoke 与全量验证中的相同帧跨进程复算并非 bit-exact。一次临时 1 mm 轨迹断言未通过；核查后 base/depth 的 xy 最大差分别 3.17/1.43 mm，wrapped yaw 最大差 0.000982/0.003052 rad，选轨索引不变，深度统计相同。没有声称跨进程 TF32 完全确定；所有 scorer 对照均使用同一份已冻结候选，而非混用两次前向。见 [重复前向审计](../eval_results/e2e/navsim_depth_scorer/validation_repeat_audit.json)。
-- DrivoR 的独立 float64 分数复算最大差 1.25×10⁻⁶，7 帧因近并列而 argmax 不同，最大选择损失仅 2.49×10⁻⁷。保存的选择与原 PPU 分数 argmax 完全一致。审计要求改为同时核验原 PPU argmax、分数误差与近并列损失 <2×10⁻⁶，实际结果没有更换索引。见 [精度审计](../eval_results/e2e/navsim_depth_scorer/drivor/score_precision_audit.json)。
-- 服务器直接下载 DrivoR 权重过慢，改为本地下载、哈希校验后传输；停止本任务原下载进程，记录的下载 exit 143 为主动替代，不是模型评测失败。未完成的 `.part` 已清理，见 [替代记录](../work_dirs/e2e/navsim_depth_scorer/download_superseded.json)。
+- 8 帧 smoke 与全量验证中的相同帧跨进程复算并非 bit-exact。一次临时 1 mm 轨迹断言未通过；核查后 base/depth 的 xy 最大差分别 3.17/1.43 mm，wrapped yaw 最大差 0.000982/0.003052 rad，选轨索引不变，深度统计相同。没有声称跨进程 TF32 完全确定；所有 scorer 对照均使用同一份已冻结候选，而非混用两次前向。见 [重复前向审计](../../eval_results/e2e/navsim_depth_scorer/validation_repeat_audit.json)。
+- DrivoR 的独立 float64 分数复算最大差 1.25×10⁻⁶，7 帧因近并列而 argmax 不同，最大选择损失仅 2.49×10⁻⁷。保存的选择与原 PPU 分数 argmax 完全一致。审计要求改为同时核验原 PPU argmax、分数误差与近并列损失 <2×10⁻⁶，实际结果没有更换索引。见 [精度审计](../../eval_results/e2e/navsim_depth_scorer/drivor/score_precision_audit.json)。
+- 服务器直接下载 DrivoR 权重过慢，改为本地下载、哈希校验后传输；停止本任务原下载进程，记录的下载 exit 143 为主动替代，不是模型评测失败。未完成的 `.part` 已清理，见 [替代记录](../../work_dirs/e2e/navsim_depth_scorer/download_superseded.json)。
 
-工作区按既定布局整理：六个新程序置于 `env/e2e/`，数值置于 `eval_results/e2e/navsim_depth_scorer/`，日志、运行命令、源码归档置于 `work_dirs/e2e/navsim_depth_scorer/`，有效图件只放 `figure/e2e/navsim_depth_scorer/`。已确认由旧推理错误污染的 `eval_results/e2e/navsim_base_toad_e2e/` 在本地和服务器各删除 17 个文件，修复后的有效对照保留；清单见 [本地清理](../work_dirs/e2e/navsim_depth_scorer/cleanup_local.json)与[服务器清理](../work_dirs/e2e/navsim_depth_scorer/cleanup_remote.json)。
+工作区按既定布局整理：六个新程序置于 `env/e2e/`，数值置于 `eval_results/e2e/navsim_depth_scorer/`，日志、运行命令、源码归档置于 `work_dirs/e2e/navsim_depth_scorer/`，有效图件只放 `figure/e2e/navsim_depth_scorer/`。已确认由旧推理错误污染的 `eval_results/e2e/navsim_base_toad_e2e/` 在本地和服务器各删除 17 个文件，修复后的有效对照保留；清单见 [本地清理](../../work_dirs/e2e/navsim_depth_scorer/cleanup_local.json)与[服务器清理](../../work_dirs/e2e/navsim_depth_scorer/cleanup_remote.json)。
 
-保留任务开始前的未提交工作；9 份既有报告的 SHA256 与[起始记录](../work_dirs/e2e/navsim_depth_scorer/workspace_before.json)一致。只新增本报告，并原位维护 STATUS、DECISIONS、ROADMAP。开始时子代理启动过早，收到用户纠正后已中断；此后只在对应实际推理评测运行时恢复三个 `gpt-6.1-terra`、`high` 子代理，只读跟踪并向主代理汇报，现均结束。准备、代码、执行、分析、整理和文档由主代理负责。
+保留任务开始前的未提交工作；9 份既有报告的 SHA256 与[起始记录](../../work_dirs/e2e/navsim_depth_scorer/workspace_before.json)一致。只新增本报告，并原位维护 STATUS、DECISIONS、ROADMAP。开始时子代理启动过早，收到用户纠正后已中断；此后只在对应实际推理评测运行时恢复三个 `gpt-6.1-terra`、`high` 子代理，只读跟踪并向主代理汇报，现均结束。准备、代码、执行、分析、整理和文档由主代理负责。
 
 ## 8. 复查入口
 
 | 入口 | 用途 |
 |---|---|
-| [navsim_depth_diagnostics.py](../env/e2e/navsim_depth_diagnostics.py) | 验证采样、官方缓存、双模型深度与候选推理 |
-| [eval_all64_pdms.py](../env/navsim/eval_all64_pdms.py) | 既有官方逐候选计分程序，本轮复用 |
-| [navsim_scorer_experiments.py](../env/e2e/navsim_scorer_experiments.py) | 验证拟合、规则冻结、重排、官方复核、base/depth 比较 |
-| [navsim_drivor_rerank.py](../env/e2e/navsim_drivor_rerank.py) | 官方 DrivoR 适配、数值门禁与外部候选重排 |
-| [navsim_drivor_native_control.py](../env/e2e/navsim_drivor_native_control.py) | 136 帧原生生成对照 |
-| [audit_navsim_depth_scorer.py](../env/e2e/audit_navsim_depth_scorer.py) | 数据隔离、输出、身份、设备与精度验收 |
-| [summarize_navsim_depth_scorer.py](../env/e2e/summarize_navsim_depth_scorer.py) | 汇总数值与生成报告三图 |
-| [运行目录](../work_dirs/e2e/navsim_depth_scorer/) | `run_*.sh` 精确命令、日志、退出码及 `sources.tar.gz` |
-| [总审计](../eval_results/e2e/navsim_depth_scorer/audit.json) / [数值汇总](../eval_results/e2e/navsim_depth_scorer/summary.json) | 主要结论的机器可读证据 |
+| [navsim_depth_diagnostics.py](../../env/e2e/navsim_depth_diagnostics.py) | 验证采样、官方缓存、双模型深度与候选推理 |
+| [eval_all64_pdms.py](../../env/navsim/eval_all64_pdms.py) | 既有官方逐候选计分程序，本轮复用 |
+| [navsim_scorer_experiments.py](../../env/e2e/navsim_scorer_experiments.py) | 验证拟合、规则冻结、重排、官方复核、base/depth 比较 |
+| [navsim_drivor_rerank.py](../../env/e2e/navsim_drivor_rerank.py) | 官方 DrivoR 适配、数值门禁与外部候选重排 |
+| [navsim_drivor_native_control.py](../../env/e2e/navsim_drivor_native_control.py) | 136 帧原生生成对照 |
+| [audit_navsim_depth_scorer.py](../../env/e2e/audit_navsim_depth_scorer.py) | 数据隔离、输出、身份、设备与精度验收 |
+| [summarize_navsim_depth_scorer.py](../../env/e2e/summarize_navsim_depth_scorer.py) | 汇总数值与生成报告三图 |
+| [运行目录](../../work_dirs/e2e/navsim_depth_scorer/) | `run_*.sh` 精确命令、日志、退出码及 `sources.tar.gz` |
+| [总审计](../../eval_results/e2e/navsim_depth_scorer/audit.json) / [数值汇总](../../eval_results/e2e/navsim_depth_scorer/summary.json) | 主要结论的机器可读证据 |
 
 本轮给出的后续方向是用官方候选评分目标学习排序、显式检查候选分布迁移，并对收益做多种子验证；这些工作尚未实施。本轮三项实验及其诊断已完成，保留默认选轨的决定依据是当前实测结果。

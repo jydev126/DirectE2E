@@ -74,10 +74,10 @@ GT深度投影及评分保留真实位姿，标签不回流网络。历史直接
 不能仅凭该比值证明初始化时就存在千万倍数值尺度差。直接相加、缺少预归一化是源码事实；
 训练后该权重严重依赖状态是消融与局部导数的共同证据；归因能量不能混称激活或梯度量级。
 
-证据：[初始化与训练元数据](../work_dirs/phase0/baselines.json)、
-[预训练 checkpoint 内部配置](../work_dirs/phase0/initializer_config.txt)、
-[规划头](../mmdet3d/models/fbbev/planner_head/naive_planner.py)、
-[深度模块](../mmdet3d/models/fbbev/modules/depth_net.py)。
+证据：[初始化与训练元数据](../../work_dirs/phase0/baselines.json)、
+[预训练 checkpoint 内部配置](../../work_dirs/phase0/initializer_config.txt)、
+[规划头](../../mmdet3d/models/fbbev/planner_head/naive_planner.py)、
+[深度模块](../../mmdet3d/models/fbbev/modules/depth_net.py)。
 
 ## 实际训练预算、恢复与公平性
 
@@ -110,10 +110,10 @@ EMA counter 最终相同不代表 EMA 历史相同；无状态 EMA 的重新初�
 - 24 张图共 **65,474 / 4,325,376** 个有效深度像素，平均 **1.5137%**；单图 **0.7391%–2.5601%**。
 - 独立几何与实际投影的 float32/float64 最大坐标差 **0.02955 px**，单图 RMS 最大 **0.00911 px**。
   四舍五入像素边界附近每图有 2–70 个有效支持位置不同；这不是大尺度外参错位。
-- 已输出六相机叠图：[样本0](../figure/phase0_depth/depth_train_0.png)、
-  [4000](../figure/phase0_depth/depth_train_4000.png)、
-  [14000](../figure/phase0_depth/depth_train_14000.png)、
-  [24000](../figure/phase0_depth/depth_train_24000.png)。叠图整体吻合不代表亚像素误差为零。
+- 已输出六相机叠图：[样本0](../../figure/phase0_depth/depth_train_0.png)、
+  [4000](../../figure/phase0_depth/depth_train_4000.png)、
+  [14000](../../figure/phase0_depth/depth_train_14000.png)、
+  [24000](../../figure/phase0_depth/depth_train_24000.png)。叠图整体吻合不代表亚像素误差为零。
 
 **严格像素对齐仍不通过。** `img.resize()` 实际使用取整后的宽高，当前 post_rot 却用
 取整前的单个 resize；Pillow 的像素中心缩放是 `(u+0.5)·s_x−0.5`，当前记录为 `u·s`；
@@ -147,12 +147,12 @@ backbone BN 沿用 norm_eval，其余 BN/dropout/GridMask 按训练模式。共�
 说明模式与训练阶段会显著影响比值。此次各自按现入口独立初始化，不把两组数值差异当作公平模型优劣比较。
 这些不是新头训练稳定性结果；新头实施后仍须在两步/100–200 iter 内重新测量，必要时调整
 深度权重或规划梯度尺度，并对两模型采用同一规则。
-[无九维状态逐相机/逐模块证据](../work_dirs/phase0/depth_audit.json)、
-[ego-query同样本梯度证据](../work_dirs/phase0/depth_ego_query.json)。
+[无九维状态逐相机/逐模块证据](../../work_dirs/phase0/depth_audit.json)、
+[ego-query同样本梯度证据](../../work_dirs/phase0/depth_ego_query.json)。
 
 ## 新损失的独立原型与合成轨迹单测
 
-代码：[phase0_geometry.py](../env/tests/phase0_geometry.py)。**没有注册到模型 registry、
+代码：[phase0_geometry.py](../../env/tests/phase0_geometry.py)。**没有注册到模型 registry、
 没有调用旧 `plan_loss_gt.py`，没有接入生产训练。** 原型输入已经是当前 ego 坐标下的
 累计轨迹、真实未来有效框和带有效性掩码的道路 SDF。
 
@@ -191,7 +191,7 @@ PPU float32 的代表结果（一步梯度下降为 `p−0.01·grad`；不是训
 
 CPU float64 与 PPU float32 执行21组同义测试；CPU另有碰撞/道路的独立有限差分 gradcheck，
 两项通过。刚体旋转一致性、停车朝向、mask中间断裂与无效尾部NaN均有断言。
-[完整数值与Pillow测试](../work_dirs/phase0/loss_tests.json)。
+[完整数值与Pillow测试](../../work_dirs/phase0/loss_tests.json)。
 
 证据边界：这些是合成几何函数测试，尚未验证真实地图栅格生成与新模型采样的整条梯度链。
 当前训练 `LoadGTMotion` 只有未来中心位移/mask，没有提供每步真实框朝向；接入时须从已有
@@ -234,11 +234,11 @@ R∈[0.5,3]保留0.2；R>3固定用0.1；R<0.5用0.5，校准一次锁定。
 
 | 图件 | 场景 | 伪GT数 |
 |---|---|---:|
-| [16348](../figure/fb_mmp/cache_16348.png) | scene-0598 | 6 |
-| [12566](../figure/fb_mmp/cache_12566.png) | scene-0451 | 6 |
-| [24913](../figure/fb_mmp/cache_24913.png) | scene-0997 | 6 |
-| [2754](../figure/fb_mmp/cache_2754.png) | scene-0127 | 6 |
-| [1564](../figure/fb_mmp/cache_1564.png) | scene-0054 | 6 |
+| [16348](../../figure/fb_mmp/cache_16348.png) | scene-0598 | 6 |
+| [12566](../../figure/fb_mmp/cache_12566.png) | scene-0451 | 6 |
+| [24913](../../figure/fb_mmp/cache_24913.png) | scene-0997 | 6 |
+| [2754](../../figure/fb_mmp/cache_2754.png) | scene-0127 | 6 |
+| [1564](../../figure/fb_mmp/cache_1564.png) | scene-0054 | 6 |
 
 门禁4：单卡每批8个真实训练样本，共2次AdamW更新；所有参与训练参数梯度存在且有限。
 共享视觉模块的R分别0.0243385/0.0163754；backbone R=0.0243982/0.0162044，neck R=0.0239852/0.0174397。
@@ -267,7 +267,7 @@ R∈[0.5,3]保留0.2；R>3固定用0.1；R<0.5用0.5，校准一次锁定。
 | loss_safety_cls | 0.921259 | 0.781019 |
 | loss_depth | 1.176995 | 1.022874 |
 
-[100步loss与进度图](../figure/fb_mmp/gate5_losses.png)。各步为不同顺序训练样本，回归/蒸馏并未单调下降，
+[100步loss与进度图](../../figure/fb_mmp/gate5_losses.png)。各步为不同顺序训练样本，回归/蒸馏并未单调下降，
 不把100步当作收敛或指标复现。道路项第30步达到88.85464，随后回落；所有值有限，梯度按35裁剪，
 裁剪前L2最大376.5408。选轨初期偏静止，后10步总预测距离/总GT距离为0.908545，第100步为1.113797；
 这不是验证集进度指标。保留正式训练中后期的60%进度硬止损。

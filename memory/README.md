@@ -6,6 +6,7 @@
 - [SERVER.md](SERVER.md)：服务器入口、路径、登录信息的私有记录位置。
 - [DECISIONS.md](DECISIONS.md)：当前仍有效的规则与稳定结论。
 - [ROADMAP.md](ROADMAP.md)：用户指定的研究方向。
+- [REPO_GUIDE.md](REPO_GUIDE.md)：仓库结构规范、报告/记忆治理标准与清理同步执行手册。
 
 任务结束前按实际变更原位更新对应文件，非必要不新建文档。STATUS 只记录
 最新已核查状态，不堆问答、历史快照或过期 ETA；规则放 DECISIONS，研究

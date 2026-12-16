@@ -813,35 +813,36 @@ GTRS 的 x/y 归因针对固定当前选轨索引后的生成轨迹坐标，不�
 
 ### 回放服务与连接
 
-服务器在项目根目录启动服务，用 `--model CONFIG WEIGHT_DIR` 注册每个兼容的配置和权重目录。
-同一 CONFIG 可重复注册不同目录，成为“训练版本”选项。首次注册的版本为默认。
-HTTP、调度及地图渲染只用 CPU。启动前需有项目节点保护库，`--devices` 仅允许物理 PPU 4–7。
+在本机项目根目录运行 [启动脚本](evaluation/start_evaluation.sh)，需要 Bash、Python 3、curl 和已配置密钥的 SSH。
 
 ```bash
-source env/ppu-env.sh
-export CUDA_VISIBLE_DEVICES="" DIRECTE2E_PHYSICAL_PPU_GUARD="4,5,6,7"
-export LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
-umask 077
-python -m env.evaluation.val_replay_server --devices 6,7 \
-  --socket work_dirs/val_replay/runtime/http.sock --out eval_results/val_replay \
-  --e2e-cache work_dirs/e2e/nuscenes_cache \
-  --navsim-manifest work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/val_manifest.json \
-  --navsim-cache work_dirs/navsim/v2a/cache \
-  --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v3_depth_filter \
-  --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v2 \
-  --model configs/e2e/nuscenes_gtrs_scorer.json work_dirs/e2e/nuscenes_gtrs_scorer_train \
-  --model configs/bev_next/bev_planner_fb_mmp.py work_dirs/fb_mmp/step5_fixed/train \
-  --model configs/bev_next/bev_planner.py work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908 \
-  --model configs/bev_next/bev_planner_ego_query.py work_dirs/bevplanner_b/ppu4_bs32_seed0_20261204_2118 \
-  --model configs/e2e/navsim_v4_kinematic.json work_dirs/e2e/navsim_v4_kinematic/train \
-  --model configs/e2e/navsim_v3_potential.json work_dirs/e2e/navsim_v3_potential/train \
-  --model configs/e2e/navsim_depth_listwise_scorer.json work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train \
-  --model configs/e2e/navsim_depth.json work_dirs/e2e/navsim_depth_train \
-  --model configs/e2e/navsim_base.json work_dirs/e2e/navsim_base_train \
-  --model configs/navsim/bev_planner_v2a.json work_dirs/navsim/v2a/full_train \
-  --preferred-weight navsim_v4_kinematic.json 'epoch_8.pth#ema' \
-  --preferred-weight navsim_v3_potential.json 'epoch_8.pth#ema' \
-  --preferred-weight navsim_depth_listwise_scorer.json 'best_ema.pth#ema'
+bash env/evaluation/start_evaluation.sh
+```
+
+脚本先检查本机模型目录，连接断开时通过 SSH 复用或启动服务器上的回放服务，再建立后台转发。
+只监听本机回环地址。终端关闭后仍可使用 [NAVSIM](http://127.0.0.1:18761/?dataset=NAVSIM)
+和 [nuScenes](http://127.0.0.1:18761/)。断线后重跑同一命令即可。若端口冲突，可用
+`EVALUATION_PORT=18762 bash env/evaluation/start_evaluation.sh`，按脚本输出的地址访问。
+脚本也可单独复制到本机运行。启动网页不会提交推理、训练或评分。
+
+只在服务器端启动或检查服务时运行以下命令，不用手动加载环境。
+
+```bash
+cd /ada/yjy/DirectE2E
+bash env/evaluation/start_evaluation.sh --server
+```
+
+脚本复用健康实例，启动时加锁。若已有进程监听但模型目录检查失败，保留原进程并报错。
+服务的 `http.sock`、`service.pid` 和 `service.log` 位于 `work_dirs/val_replay/runtime/`。
+HTTP、调度及地图渲染只用 CPU，推理默认使用物理 6、7，单日志使用首卡。
+在脚本的 `--model CONFIG WEIGHT_DIR` 注册列表里，同一 CONFIG 的不同训练目录对应多个训练版本，
+首个目录为默认。用 `--preferred-weight` 指定验证集选定的默认权重。
+
+服务已运行时，也可在本机手动建立转发。
+
+```bash
+ssh -fNT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -L 127.0.0.1:18761:/ada/yjy/DirectE2E/work_dirs/val_replay/runtime/http.sock -p 201 yjy@8.130.170.205
 ```
 
 nuScenes 独立补算单场景归因使用 `python -m env.evaluation.replay_attribution --job <任务目录> --scene <场景名>`。
@@ -851,10 +852,3 @@ nuScenes 独立补算单场景归因使用 `python -m env.evaluation.replay_attr
 再核对原选轨/候选/质量并原子保存归因。PPU 重复视觉前向存在微小数值波动，补算始终固定原保存的候选索引，
 选轨/全部候选/质量概率分别要求最大差 ≤0.005 m / 0.05 m / 0.002；超限拒绝写入。
 每帧保存实际误差及重新打分的索引，不能将补算称为逐位复现。服务启动的推理 worker 自动完成上述设备保护与实际节点核验。
-
-本机 SSH 转发断开时，可重新连接已有服务器进程：
-
-```bash
-ssh -fNT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-  -L 127.0.0.1:18761:/ada/yjy/DirectE2E/work_dirs/val_replay/runtime/http.sock -p 201 yjy@8.130.170.205
-```

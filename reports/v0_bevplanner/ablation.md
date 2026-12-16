@@ -92,9 +92,9 @@ seed0、FP32/TF32；选`scene-0797`，从首帧3799连续回放至3831，共33�
 新的干净对照须移除这两条跨曝光位姿输入、统一坐标口径后重新对称初始化/训练；
 当前生产管线尚未修复，Phase 0不能判为准入通过。
 
-证据：[逐帧/逐分支BEV统计](../work_dirs/phase0/zero_audit.json)、
-[旧预测复现与33帧汇总](../work_dirs/phase0/zero_paired_check.json)、
-[执行代码](../env/evaluation/phase0_audit.py)。完整选中帧BEV/投影数组在服务器
+证据：[逐帧/逐分支BEV统计](../../work_dirs/phase0/zero_audit.json)、
+[旧预测复现与33帧汇总](../../work_dirs/phase0/zero_paired_check.json)、
+[执行代码](../../env/evaluation/phase0_audit.py)。完整选中帧BEV/投影数组在服务器
 `work_dirs/phase0/zero/*.npz`，源码内容哈希与checkpoint哈希随JSON保存。
 
 ## 架构与基线对称性补充
@@ -148,9 +148,9 @@ seed0、FP32/TF32；选`scene-0797`，从首帧3799连续回放至3831，共33�
 和行驶指令仍然存在。当前两种配置虽然保存历史预测轨迹，但该记录不参与下一帧的轨迹生成计算；
 用于预测的时间/运动信息既包含上述历史BEV，也包含已经证实的跨曝光相机几何。
 
-实现依据：[图像预处理与行驶指令](../mmdet3d/datasets/pipelines/loading.py)、
-[BEV 生成与历史融合](../mmdet3d/models/fbbev/detectors/bev_planner.py)、
-[轨迹生成](../mmdet3d/models/fbbev/planner_head/naive_planner.py)。
+实现依据：[图像预处理与行驶指令](../../mmdet3d/datasets/pipelines/loading.py)、
+[BEV 生成与历史融合](../../mmdet3d/models/fbbev/detectors/bev_planner.py)、
+[轨迹生成](../../mmdet3d/models/fbbev/planner_head/naive_planner.py)。
 
 ## 配对方式、执行阶梯与评分
 
@@ -308,7 +308,7 @@ seed0、FP32/TF32；选`scene-0797`，从首帧3799连续回放至3831，共33�
 本项检验已经依赖状态输入的模型在状态严重失真时，保留的视觉信息能够维持多少性能。
 由于没有分别修改速度、转向等单项，不能从本项判断九个数值中哪个最关键。
 
-上述输入修改的实现集中在[配对消融评测程序](../env/evaluation/blind_test.py)。
+上述输入修改的实现集中在[配对消融评测程序](../../env/evaluation/blind_test.py)。
 
 ## 完整验证集结果与解释
 
@@ -410,7 +410,7 @@ PPU 热力图相对独立 CPU 结果的误差，`bev_planner.py` 纵向/横向�
 | `bev_planner_ego_query.py` | 纵向 | 0.15635 | 4.10849e-05 | 5.0045e-05 | 0.0443515 |
 | `bev_planner_ego_query.py` | 横向 | 0.0399199 | 7.82428e-06 | 9.36319e-06 | 0.0390508 |
 
-![两个模型在相同色标下的原始影响强度](../figure/bev_attribution/raw_comparison.png)
+![两个模型在相同色标下的原始影响强度](../../figure/bev_attribution/raw_comparison.png)
 
 图中上排对应 `bev_planner.py`，下排对应 `bev_planner_ego_query.py`；
 左列分析纵向预测，右列分析横向预测。每张小图的横坐标是前后距离，纵坐标是左右距离，单位均为米。
@@ -524,7 +524,7 @@ PPU 热力图相对独立 CPU 结果的误差，`bev_planner.py` 纵向/横向�
 它受输入表示和模型局部导数影响，不是全局因果贡献百分比；
 按单项数值平均也不能把不同输入表示变成可直接比较的驾驶能力。
 
-热力图、逐路相机遮挡、位置删除和平方强度的实现见[BEV 影响分析程序](../env/evaluation/bev_attribution.py)。
+热力图、逐路相机遮挡、位置删除和平方强度的实现见[BEV 影响分析程序](../../env/evaluation/bev_attribution.py)。
 
 ## 轨迹叠图的坐标与图件范围
 
@@ -549,19 +549,19 @@ BEV 图采用前相机时间戳对应的自车坐标系，轨迹来自 LiDAR 时
 逐帧记录保存预测轨迹、原帧身份、换图来源身份与有效未来标记。
 记录中的英文条件名称只是数据字段，正文以实际操作说明其含义。
 
-- 输入消融：[bev_planner.py 汇总](../eval_results/blind_test_audited/bev_planner/summary.json)、
-  [逐帧配对核查](../eval_results/blind_test_audited/bev_planner/paired_audit.json)、
-  [配置、权重及代码来源](../eval_results/blind_test_audited/bev_planner/provenance.json)。
-- 输入消融：[bev_planner_ego_query.py 汇总](../eval_results/blind_test_audited/bev_planner_ego_query/summary.json)、
-  [逐帧配对核查](../eval_results/blind_test_audited/bev_planner_ego_query/paired_audit.json)、
-  [配置、权重及代码来源](../eval_results/blind_test_audited/bev_planner_ego_query/provenance.json)。
+- 输入消融：[bev_planner.py 汇总](../../eval_results/blind_test_audited/bev_planner/summary.json)、
+  [逐帧配对核查](../../eval_results/blind_test_audited/bev_planner/paired_audit.json)、
+  [配置、权重及代码来源](../../eval_results/blind_test_audited/bev_planner/provenance.json)。
+- 输入消融：[bev_planner_ego_query.py 汇总](../../eval_results/blind_test_audited/bev_planner_ego_query/summary.json)、
+  [逐帧配对核查](../../eval_results/blind_test_audited/bev_planner_ego_query/paired_audit.json)、
+  [配置、权重及代码来源](../../eval_results/blind_test_audited/bev_planner_ego_query/provenance.json)。
 - 逐帧预测保存在上述两个模型目录各自的 `rank0/predictions.jsonl`、`rank1/predictions.jsonl`；
   逐帧综合评分在同目录的 `pdms3.jsonl`。
-- BEV 影响分析：[bev_planner.py 数值与抽样记录](../eval_results/bev_attribution/bev_planner/summary.json)、
-  [图件](../figure/bev_attribution/bev_planner/)。
-- BEV 影响分析：[bev_planner_ego_query.py 数值与抽样记录](../eval_results/bev_attribution/bev_planner_ego_query/summary.json)、
-  [图件](../figure/bev_attribution/bev_planner_ego_query/)。
-- 配置：[bev_planner.py](../configs/bev_next/bev_planner.py)、
-  [bev_planner_ego_query.py](../configs/bev_next/bev_planner_ego_query.py)。
-- 执行实现：[配对输入消融](../env/evaluation/blind_test.py)、
-  [BEV 影响分析与图件生成](../env/evaluation/bev_attribution.py)。
+- BEV 影响分析：[bev_planner.py 数值与抽样记录](../../eval_results/bev_attribution/bev_planner/summary.json)、
+  [图件](../../figure/bev_attribution/bev_planner/)。
+- BEV 影响分析：[bev_planner_ego_query.py 数值与抽样记录](../../eval_results/bev_attribution/bev_planner_ego_query/summary.json)、
+  [图件](../../figure/bev_attribution/bev_planner_ego_query/)。
+- 配置：[bev_planner.py](../../configs/bev_next/bev_planner.py)、
+  [bev_planner_ego_query.py](../../configs/bev_next/bev_planner_ego_query.py)。
+- 执行实现：[配对输入消融](../../env/evaluation/blind_test.py)、
+  [BEV 影响分析与图件生成](../../env/evaluation/bev_attribution.py)。

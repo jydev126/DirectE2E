@@ -85,7 +85,7 @@ Val loss 全帧 0.21723，完整未来帧 0.24360。
 | 训练 | 4 PPU × batch8，global batch32；4 workers/rank；879 iter/epoch；12 epoch / 10,548 iter |
 | 优化 | AdamW，LR 1e-4，backbone 倍率 0.1，WD .01，warmup500，cosine min ratio .001，clip35，EMA、SyncBN |
 | 随机与精度 | seed0；FP32，保留官方 allow_tf32 设置 |
-| 运行栈 | Torch `2.9.0+ali.10.ppu2.1.0.cu130`；4×PPU-ZW810E；环境见 [env](../env/README.md) |
+| 运行栈 | Torch `2.9.0+ali.10.ppu2.1.0.cu130`；4×PPU-ZW810E；环境见 [env](../../env/README.md) |
 
 R50 使用 [OpenMMLab nuImages 初始化](https://download.openmmlab.com/mmdetection3d/v0.1.0_models/nuimages_semseg/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth)，
 文件 308,515,644 bytes；318/318 backbone entries 严格匹配，官方
@@ -135,7 +135,7 @@ scene 分给四个独立 rank，每卡 batch1、workers2，保持场景历史。
 
 全部帧Val loss最低为epoch 10（0.30728）；各指标各自的最优epoch不一定相同。
 
-![修复后的训练与验证曲线](../figure/BEVPlanner_train_val.png)
+![修复后的训练与验证曲线](../../figure/BEVPlanner_train_val.png)
 
 完整数据和代码/权重哈希见`eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/val_curve/`；逐帧预测和日志保留在服务器同名目录。
 
@@ -177,7 +177,7 @@ iter10540 loss0.3020、grad norm1.5127。
 共1,054个10-step日志窗口。epoch按窗口终点iter分组，均值不是逐样本精确归约。
 epoch1/12平均loss为0.62148/0.29615，下降52.35%。
 
-![有效训练曲线](../figure/BEVPlanner_train_loss.png)
+![有效训练曲线](../../figure/BEVPlanner_train_loss.png)
 
 ## 修复后完整验证
 
@@ -217,7 +217,7 @@ mask 逐一相同，各有 150 个完整场景，每场景从首帧开始且在�
 EMA 在三个时长的车辆碰撞分别是 7/23/65 帧，路缘碰撞是 45/201/421 帧，
 汇总与结果文件一致。此次计数复核沿用原生碰撞判定，CCR 的栅格只含地图边界。
 [论文补充材料 B](https://openaccess.thecvf.com/content/CVPR2024/supplemental/Li_Is_Ego_Status_CVPR_2024_supplemental.pdf) ·
-[原生碰撞标签](../mmdet3d/datasets/pipelines/loading.py#L405)
+[原生碰撞标签](../../mmdet3d/datasets/pipelines/loading.py#L405)
 
 论文另按驾驶指令给出分组，可用来查看偏差出现的位置。[正文表 4、5](https://openaccess.thecvf.com/content/CVPR2024/papers/Li_Is_Ego_Status_All_You_Need_for_Open-Loop_End-to-End_Autonomous_CVPR_2024_paper.pdf#page=6)
 
@@ -356,10 +356,10 @@ Ego Query 的状态置零 L2 为 6.5303 m，而 BEV 置零为 0.3577 m；状态�
 静止，不能把同时降低的 CCR 解读为规划改善。所有结论限于这两份单种子权重和该评测协议。
 
 逐时距指标、绝对差、相对差、逐帧预测与 donor 配对均保存。
-[无状态模型汇总](../eval_results/blind_test_audited/bev_planner/summary.json)
-· [Ego Query 汇总](../eval_results/blind_test_audited/bev_planner_ego_query/summary.json)
-· [无状态逐帧审核](../eval_results/blind_test_audited/bev_planner/paired_audit.json)
-· [Ego Query 逐帧审核](../eval_results/blind_test_audited/bev_planner_ego_query/paired_audit.json)。
+[无状态模型汇总](../../eval_results/blind_test_audited/bev_planner/summary.json)
+· [Ego Query 汇总](../../eval_results/blind_test_audited/bev_planner_ego_query/summary.json)
+· [无状态逐帧审核](../../eval_results/blind_test_audited/bev_planner/paired_audit.json)
+· [Ego Query 逐帧审核](../../eval_results/blind_test_audited/bev_planner_ego_query/paired_audit.json)。
 
 ## 纵向与横向 BEV Input × Grad
 
@@ -373,7 +373,7 @@ Ego Query 的状态置零 L2 为 6.5303 m，而 BEV 置零为 0.3577 m；状态�
 `A[t,h,w] = ||Grad(F)[t,:,h,w] × F[:,h,w]||₂`，再取六个时距均值。
 相对图除以空间总量；原始图保持该幅值，所有模型/轴使用相同线性色标 `[0,0.001]`。
 相对图明确标记逐图 PowerNorm；所有标题写原始 q99/max，Ego Query 另写 Ego/BEV 能量比。
-[固定色标原始幅值对比](../figure/bev_attribution/raw_comparison.png)。
+[固定色标原始幅值对比](../../figure/bev_attribution/raw_comparison.png)。
 
 下表均是逐帧统计量的等权均值；q99/max 的均值与聚合原始图的 q99/max 不是同一统计量。
 
@@ -437,10 +437,10 @@ x/y 高相关是权重的真实特征，不能解读为清晰的纵横语义分�
 
 每个模型保存 20 张图（四例 × 两轴 × 相对/原始，加四张聚合图），以及每帧原始数组、
 黑图/LOO 数组、随机删除值和统计。
-[无状态汇总](../eval_results/bev_attribution/bev_planner/summary.json)
-· [Ego Query 汇总](../eval_results/bev_attribution/bev_planner_ego_query/summary.json)
-· [无状态图件](../figure/bev_attribution/bev_planner/)
-· [Ego Query 图件](../figure/bev_attribution/bev_planner_ego_query/)。
+[无状态汇总](../../eval_results/bev_attribution/bev_planner/summary.json)
+· [Ego Query 汇总](../../eval_results/bev_attribution/bev_planner_ego_query/summary.json)
+· [无状态图件](../../figure/bev_attribution/bev_planner/)
+· [Ego Query 图件](../../figure/bev_attribution/bev_planner_ego_query/)。
 
 ## 产物与复现入口
 
@@ -449,15 +449,15 @@ x/y 高相关是权重的真实特征，不能解读为清晰的纵横语义分�
 - 训练：`work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/`；
   原始日志 `20261203_190828.log.json`、`20261203_231309.log.json`，
   本地副本为 `original.log.json`、`resumed.log.json`；含checkpoint、TensorBoard、恢复内存日志。
-- [首100步记录](../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/first100.json)、
-  [逐epoch训练数据](../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/epoch_train.csv)、
-  [日志窗口](../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/train_windows.csv)。
+- [首100步记录](../../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/first100.json)、
+  [逐epoch训练数据](../../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/epoch_train.csv)、
+  [日志窗口](../../work_dirs/bevplanner/bevplanner_ppu4_bs32_seed0_20261203_1908/train_windows.csv)。
 - 修复后评测：`eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/`；
   远端含source.patch、代码/权重SHA256、rank日志和逐帧预测。
-  本地[raw汇总](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/curve_summary.json)、
-  [EMA汇总](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/curve_summary.json)、
-  [raw分组](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/scenario_metrics.csv)、
-  [EMA分组](../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/scenario_metrics.csv)
+  本地[raw汇总](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/curve_summary.json)、
+  [EMA汇总](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/curve_summary.json)、
+  [raw分组](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/raw/scenario_metrics.csv)、
+  [EMA分组](../../eval_results/bevplanner/ppu4_bs32_seed0_20261203_1908/geometry_fixed_20261204/ema/scenario_metrics.csv)
   与两份checkpoint各四rank逐帧预测、provenance及exit_status已保留。
 - 当前训练与恢复入口：`env/train.py`；评测：`env/evaluation/val_curve.py`；
   图件：`env/evaluation/plot_train.py`。

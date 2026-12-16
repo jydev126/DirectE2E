@@ -62,7 +62,7 @@
 
 中后期硬止损按实现从第3,516步检查连续100步窗口：若碰撞损失相对前100步下降，同时预测／GT总距离比低于0.6，则停止。核对全部检查窗口，进度比最低为 **0.8525**；末100步为 **0.8944**，未触发该条件。
 
-![连续训练曲线](../figure/fb_mmp/results/training.png)
+![连续训练曲线](../../figure/fb_mmp/results/training.png)
 
 ## 4. 深度几何验收
 
@@ -119,7 +119,7 @@ normal／image_zero／image_shuffle各自维护独立历史；bev_blind读取同
 
 归一化零图L2约为正常输入的3.22倍，图像打乱约2.40倍。零图与BEV零化的总距离比都降至约0.07；图像打乱仍行驶较远，但轨迹偏移和碰撞明显增加。这支持模型输出实际依赖视觉输入与最终BEV，不能由此直接认定已学会车辆、车道或道路拓扑。
 
-![配对Blind Test](../figure/fb_mmp/results/blind_test.png)
+![配对Blind Test](../../figure/fb_mmp/results/blind_test.png)
 
 移动子集固定为D_gt>2m（4,277帧），静止子集为D_gt≤2m（842帧）。距离是从原点起累计6段长度；末点位移为3s末点到原点的欧氏距离。移动平均比先逐帧相除再平均，和总距离比权重不同。
 
@@ -155,7 +155,7 @@ normal／image_zero／image_shuffle各自维护独立历史；bev_blind读取同
 | 跟车／减速 | 621 | 2.3051 | 4.1331 | 1.2346 | 76.5469 | 0.9651 |
 | 近路缘 | 2798 | 2.0525 | 2.1920 | 1.8466 | 82.0526 | 0.9394 |
 
-跟车／减速切片的L2与车辆CR高于整体；转弯切片的路缘CCR高于整体。高e_kin切片没有获得整体指标中同样的安全水平。各切片的全部Blind条件、分时长指标及移动／静止分组进度保存在[完整评分汇总](../eval_results/fb_mmp/step5_fixed/scores/summary.json)。
+跟车／减速切片的L2与车辆CR高于整体；转弯切片的路缘CCR高于整体。高e_kin切片没有获得整体指标中同样的安全水平。各切片的全部Blind条件、分时长指标及移动／静止分组进度保存在[完整评分汇总](../../eval_results/fb_mmp/step5_fixed/scores/summary.json)。
 
 | 交集计数 | 高 e_kin 非惯性 | 转弯 | 跟车／减速 | 近路缘 |
 | --- | ---: | ---: | ---: | ---: |
@@ -181,7 +181,7 @@ normal／image_zero／image_shuffle各自维护独立历史；bev_blind读取同
 
 固定色标为0至 **0.0022278160**，上限取所有样本／两轴q99的最大值。超色标幅值可饱和，但原始raw max与NPZ保留。所有24张图均带原始CAM_FRONT图像；示例采用入选列表的首帧1084，不按归因效果择优。
 
-![首个入选样本：原图与固定幅值归因](../figure/fb_mmp/attribution/1084.png)
+![首个入选样本：原图与固定幅值归因](../../figure/fb_mmp/attribution/1084.png)
 
 Top-5%删除的平均轨迹影响明显大于随机删除，支持模型确实使用这些BEV位置。局部采样模板本身会限制梯度支持范围，热图形状不能直接证明语义定位正确，也不作跨阶段梯度大小的非受控因果断言。
 
@@ -215,15 +215,15 @@ Final EMA与同一新模型未经规划训练的初始化各自完全冻结，`e
 
 | 内容 | 路径 |
 | --- | ---: |
-| 完成状态 | [pipeline_status.json](../work_dirs/fb_mmp/step5_fixed/pipeline_status.json) |
-| 源码／数据provenance | [训练provenance](../work_dirs/fb_mmp/step5_fixed/train/provenance.json) · [评测provenance](../eval_results/fb_mmp/step5_fixed/provenance.json) |
-| 完整性及派生训练统计 | [completion_verification.json](../eval_results/fb_mmp/step5_fixed/completion_verification.json) · [耗时依据](../eval_results/fb_mmp/step5_fixed/completion_timing.json) |
-| 逐步训练日志 | [rank0.jsonl](../work_dirs/fb_mmp/step5_fixed/train/rank0.jsonl)（同目录含其余rank） |
-| 完整评分／切片／进度 | [scores/summary.json](../eval_results/fb_mmp/step5_fixed/scores/summary.json)（同目录有4份逐帧评分） |
-| 配对逐帧轨迹 | [predictions/](../eval_results/fb_mmp/step5_fixed/predictions) |
-| 24帧原始幅值与删除对照 | [attribution/summary.json](../eval_results/fb_mmp/step5_fixed/attribution/summary.json) |
-| 冻结探针 | [Final EMA](../eval_results/fb_mmp/step5_fixed/probe_final/summary.json) · [初始化对照](../eval_results/fb_mmp/step5_fixed/probe_initial/summary.json) |
-| 曲线生成程序 | [plot_mmp_results.py](../env/evaluation/plot_mmp_results.py) |
+| 完成状态 | [pipeline_status.json](../../work_dirs/fb_mmp/step5_fixed/pipeline_status.json) |
+| 源码／数据provenance | [训练provenance](../../work_dirs/fb_mmp/step5_fixed/train/provenance.json) · [评测provenance](../../eval_results/fb_mmp/step5_fixed/provenance.json) |
+| 完整性及派生训练统计 | [completion_verification.json](../../eval_results/fb_mmp/step5_fixed/completion_verification.json) · [耗时依据](../../eval_results/fb_mmp/step5_fixed/completion_timing.json) |
+| 逐步训练日志 | [rank0.jsonl](../../work_dirs/fb_mmp/step5_fixed/train/rank0.jsonl)（同目录含其余rank） |
+| 完整评分／切片／进度 | [scores/summary.json](../../eval_results/fb_mmp/step5_fixed/scores/summary.json)（同目录有4份逐帧评分） |
+| 配对逐帧轨迹 | [predictions/](../../eval_results/fb_mmp/step5_fixed/predictions) |
+| 24帧原始幅值与删除对照 | [attribution/summary.json](../../eval_results/fb_mmp/step5_fixed/attribution/summary.json) |
+| 冻结探针 | [Final EMA](../../eval_results/fb_mmp/step5_fixed/probe_final/summary.json) · [初始化对照](../../eval_results/fb_mmp/step5_fixed/probe_initial/summary.json) |
+| 曲线生成程序 | [plot_mmp_results.py](../../env/evaluation/plot_mmp_results.py) |
 
 Final raw／EMA权重与完整源码tar保存在服务器 `/ada/yjy/DirectE2E/work_dirs/fb_mmp/step5_fixed/`；本地已取回全部评测数值、训练日志与图件，未复制体积较大的主模型checkpoint。
 
@@ -231,27 +231,27 @@ Final raw／EMA权重与完整源码tar保存在服务器 `/ada/yjy/DirectE2E/wo
 
 | 索引 | 场景 | 图件 |
 | --- | ---: | ---: |
-| 1084 | scene-0107 | [原图与x/y归因](../figure/fb_mmp/attribution/1084.png) |
-| 1169 | scene-0109 | [原图与x/y归因](../figure/fb_mmp/attribution/1169.png) |
-| 1273 | scene-0268 | [原图与x/y归因](../figure/fb_mmp/attribution/1273.png) |
-| 1402 | scene-0271 | [原图与x/y归因](../figure/fb_mmp/attribution/1402.png) |
-| 1467 | scene-0273 | [原图与x/y归因](../figure/fb_mmp/attribution/1467.png) |
-| 1881 | scene-0344 | [原图与x/y归因](../figure/fb_mmp/attribution/1881.png) |
-| 1917 | scene-0345 | [原图与x/y归因](../figure/fb_mmp/attribution/1917.png) |
-| 2086 | scene-0521 | [原图与x/y归因](../figure/fb_mmp/attribution/2086.png) |
-| 2296 | scene-0553 | [原图与x/y归因](../figure/fb_mmp/attribution/2296.png) |
-| 2877 | scene-0627 | [原图与x/y归因](../figure/fb_mmp/attribution/2877.png) |
-| 2933 | scene-0629 | [原图与x/y归因](../figure/fb_mmp/attribution/2933.png) |
-| 2944 | scene-0629 | [原图与x/y归因](../figure/fb_mmp/attribution/2944.png) |
-| 3018 | scene-0632 | [原图与x/y归因](../figure/fb_mmp/attribution/3018.png) |
-| 3087 | scene-0634 | [原图与x/y归因](../figure/fb_mmp/attribution/3087.png) |
-| 3424 | scene-0777 | [原图与x/y归因](../figure/fb_mmp/attribution/3424.png) |
-| 3483 | scene-0780 | [原图与x/y归因](../figure/fb_mmp/attribution/3483.png) |
-| 3531 | scene-0781 | [原图与x/y归因](../figure/fb_mmp/attribution/3531.png) |
-| 4504 | scene-0916 | [原图与x/y归因](../figure/fb_mmp/attribution/4504.png) |
-| 4555 | scene-0917 | [原图与x/y归因](../figure/fb_mmp/attribution/4555.png) |
-| 4651 | scene-0921 | [原图与x/y归因](../figure/fb_mmp/attribution/4651.png) |
-| 4827 | scene-0925 | [原图与x/y归因](../figure/fb_mmp/attribution/4827.png) |
-| 4834 | scene-0925 | [原图与x/y归因](../figure/fb_mmp/attribution/4834.png) |
-| 5606 | scene-1063 | [原图与x/y归因](../figure/fb_mmp/attribution/5606.png) |
-| 5862 | scene-1070 | [原图与x/y归因](../figure/fb_mmp/attribution/5862.png) |
+| 1084 | scene-0107 | [原图与x/y归因](../../figure/fb_mmp/attribution/1084.png) |
+| 1169 | scene-0109 | [原图与x/y归因](../../figure/fb_mmp/attribution/1169.png) |
+| 1273 | scene-0268 | [原图与x/y归因](../../figure/fb_mmp/attribution/1273.png) |
+| 1402 | scene-0271 | [原图与x/y归因](../../figure/fb_mmp/attribution/1402.png) |
+| 1467 | scene-0273 | [原图与x/y归因](../../figure/fb_mmp/attribution/1467.png) |
+| 1881 | scene-0344 | [原图与x/y归因](../../figure/fb_mmp/attribution/1881.png) |
+| 1917 | scene-0345 | [原图与x/y归因](../../figure/fb_mmp/attribution/1917.png) |
+| 2086 | scene-0521 | [原图与x/y归因](../../figure/fb_mmp/attribution/2086.png) |
+| 2296 | scene-0553 | [原图与x/y归因](../../figure/fb_mmp/attribution/2296.png) |
+| 2877 | scene-0627 | [原图与x/y归因](../../figure/fb_mmp/attribution/2877.png) |
+| 2933 | scene-0629 | [原图与x/y归因](../../figure/fb_mmp/attribution/2933.png) |
+| 2944 | scene-0629 | [原图与x/y归因](../../figure/fb_mmp/attribution/2944.png) |
+| 3018 | scene-0632 | [原图与x/y归因](../../figure/fb_mmp/attribution/3018.png) |
+| 3087 | scene-0634 | [原图与x/y归因](../../figure/fb_mmp/attribution/3087.png) |
+| 3424 | scene-0777 | [原图与x/y归因](../../figure/fb_mmp/attribution/3424.png) |
+| 3483 | scene-0780 | [原图与x/y归因](../../figure/fb_mmp/attribution/3483.png) |
+| 3531 | scene-0781 | [原图与x/y归因](../../figure/fb_mmp/attribution/3531.png) |
+| 4504 | scene-0916 | [原图与x/y归因](../../figure/fb_mmp/attribution/4504.png) |
+| 4555 | scene-0917 | [原图与x/y归因](../../figure/fb_mmp/attribution/4555.png) |
+| 4651 | scene-0921 | [原图与x/y归因](../../figure/fb_mmp/attribution/4651.png) |
+| 4827 | scene-0925 | [原图与x/y归因](../../figure/fb_mmp/attribution/4827.png) |
+| 4834 | scene-0925 | [原图与x/y归因](../../figure/fb_mmp/attribution/4834.png) |
+| 5606 | scene-1063 | [原图与x/y归因](../../figure/fb_mmp/attribution/5606.png) |
+| 5862 | scene-1070 | [原图与x/y归因](../../figure/fb_mmp/attribution/5862.png) |

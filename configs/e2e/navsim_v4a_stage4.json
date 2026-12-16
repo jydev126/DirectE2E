@@ -1,0 +1,7 @@
+{
+  "base": "configs/e2e/navsim_v4a.json",
+  "backbone_mode": "stage4_detach_depth",
+  "backbone_lr": 0.000005,
+  "work_dir": "work_dirs/e2e/navsim_v4a_stage4",
+  "eval_dir": "eval_results/e2e/navsim_v4a_stage4"
+}

@@ -103,7 +103,7 @@ yaw尾点token=`b755e6de023a50d0`、候选38、第8步（4.0s，间隔0.5s）；
 
 ADE分布仅作缓存审计：默认sigma=0.5m保持锁定，未据val统计自动调参，也不据此宣称该核宽最优。
 
-证据：[train审计](../eval_results/e2e/navsim_depth_listwise_scorer/train_audit.json)、[val审计](../eval_results/e2e/navsim_depth_listwise_scorer/val_audit.json)。全量两split使用同一identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`。
+证据：[train审计](../../eval_results/e2e/navsim_depth_listwise_scorer/train_audit.json)、[val审计](../../eval_results/e2e/navsim_depth_listwise_scorer/val_audit.json)。全量两split使用同一identity=`ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa`。
 全量缓存阶段已完成并获用户验收；Stage 2按最新授权开始实施。
 
 ## 全量资源与交付资产
@@ -122,7 +122,7 @@ metric载荷总计33.7508GiB，其中新102219条为33.5171GiB、只读旧1069�
 
 原全量审计逐个检查103288份metric载荷SHA。本轮交付复核810个raw/all64文件SHA、旧1069份metric SHA，以及新102219份缓存的存在性与identity/SHA sidecar；输入源码、manifest和八份rank完成记录一致，实际设备节点仅4–7、冻结底座grad全部None。核验范围为manifest所列资产；额外的全树残留扫描在慢速PFS上提前终止，`orphan_part_files=null`，不声称目录没有其它文件。完整索引内资产的覆盖与校验均已通过。
 
-[最终交付清单](../eval_results/e2e/navsim_depth_listwise_scorer/stage1_delivery.json)绑定全部审计、manifest、运行记录、分片和标准索引来源；[官方索引登记](../work_dirs/navsim/metric_cache_navtrain/registration.json)记录Loader验证。候选/标签/metric大文件保留服务器；本地已取回完整train/val审计、输入manifest、门控、身份与登记记录。
+[最终交付清单](../../eval_results/e2e/navsim_depth_listwise_scorer/stage1_delivery.json)绑定全部审计、manifest、运行记录、分片和标准索引来源；[官方索引登记](../../work_dirs/navsim/metric_cache_navtrain/registration.json)记录Loader验证。候选/标签/metric大文件保留服务器；本地已取回完整train/val审计、输入manifest、门控、身份与登记记录。
 
 ## Stage 2实现与门控（已通过）
 
@@ -152,7 +152,7 @@ L_sub使用无平滑BCEWithLogits（保留连续EP/NC中间值）；L_rank固定
 
 完整val双基线与计时均完成，18,179帧/214 logs，无重复/遗漏。100步EMA的val PDMS=0.642766491仅为warmup诊断（尚未完成500步warmup），不作为8epoch性能结论。门控图如下，原始逐步记录与门控JSON均在stage2_gate目录。
 
-![Stage 2 loss与梯度诊断](../figure/e2e/navsim_depth_listwise_scorer/stage2_gate.png)
+![Stage 2 loss与梯度诊断](../../figure/e2e/navsim_depth_listwise_scorer/stage2_gate.png)
 
 ### 完整val双基线及自动放行
 
@@ -197,7 +197,7 @@ Oracle−Selected断层由10.2968分变为9.6930分，缩减+0.6038分（PDMS×1
 
 单种子、单次正式终评；统计区间反映log采样波动，不覆盖训练种子方差。速度/转弯/静止切片及完整逐epoch数据见delivery.json。
 
-![完整val EMA曲线](../figure/e2e/navsim_depth_listwise_scorer/val_ema.png)
+![完整val EMA曲线](../../figure/e2e/navsim_depth_listwise_scorer/val_ema.png)
 
 ### 全量验证与训练实测
 
@@ -214,7 +214,7 @@ Oracle−Selected断层由10.2968分变为9.6930分，缩减+0.6038分（PDMS×1
 
 训练+逐轮验证实测9.2907小时（rank计时，启动单独计）；峰值allocated=3.4508GiB/卡。未改变500步warmup、8epoch cosine、AdamW lr=1e-4/wd=.01、clip=5或EMA decay=.999。
 
-![全量训练loss曲线](../figure/e2e/navsim_depth_listwise_scorer/training_losses.png)
+![全量训练loss曲线](../../figure/e2e/navsim_depth_listwise_scorer/training_losses.png)
 
 ### 速度、转弯与静止切片
 
@@ -247,8 +247,8 @@ Oracle−Selected断层由10.2968分变为9.6930分，缩减+0.6038分（PDMS×1
 
 四卡全程冻结state SHA一致、设备节点仅4–7。官方top-1的12,146条选中轨与原canonical逐字节一致，七项评分最大差2.980e-08。保存score的argmax与选轨100%一致；独立float64重算S最大差9.709e-07，高精度argmax近tie差异0帧，最坏score regret=0.000e+00。
 
-[独立审计清单与SHA](../eval_results/e2e/navsim_depth_listwise_scorer/navtest/delivery_audit.json)；[完整数值交付](../eval_results/e2e/navsim_depth_listwise_scorer/navtest/delivery.json)。
+[独立审计清单与SHA](../../eval_results/e2e/navsim_depth_listwise_scorer/navtest/delivery_audit.json)；[完整数值交付](../../eval_results/e2e/navsim_depth_listwise_scorer/navtest/delivery.json)。
 
 全流水线实测9.4948小时：训练及逐轮验证（含启动）9.3177小时，navtest推理进程569.19s，独立官方复算55.50s。状态complete；后续只读审计与文档整理不计入这段模型流水线耗时。
 
-交付入口：[锁定配置](../configs/e2e/navsim_depth_listwise_scorer.json)、[最优Scorer checkpoint](../work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/best_ema.pth)（加载ema键，冻结底座复用原depth epoch8 EMA）、[独立审计程序](../env/e2e/audit_navsim_listwise_stage3.py)。
+交付入口：[锁定配置](../../configs/e2e/navsim_depth_listwise_scorer.json)、[最优Scorer checkpoint](../../work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/best_ema.pth)（加载ema键，冻结底座复用原depth epoch8 EMA）、[独立审计程序](../../env/e2e/audit_navsim_listwise_stage3.py)。
