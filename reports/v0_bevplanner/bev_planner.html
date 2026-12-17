@@ -1,0 +1,2355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V0 · 从六路图像回归六步位移 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">样本与指令</a><a href="#s2">视觉与深度投影</a><a href="#s3">时序 BEV</a><a href="#s4">场景查询与损失</a><a href="#s5">核对模型依赖</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V0</span><em>nuScenes</em><strong>BEV-Planner</strong></div>
+
+<h1>从六路图像回归六步位移</h1>
+
+<p class="lead">一条驾驶指令指定一个轨迹分支。训练只比较该分支的逐步位移，监督信号要穿过场景注意力、时序融合和深度投影，才能到达相机主干。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>BEVPlanner.forward_train · 从序列槽到位移监督</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 1116" role="group" aria-label="BEVPlanner.forward_train · 从序列槽到位移监督" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 234 94 234 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M643 81 C643 110 276 94 276 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 81 C685 110 685 94 685 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M727 81 V94 H925 V224 H756 V236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M234 195 C234 224 162 208 162 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M276 195 C276 224 449 208 449 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M664 195 C664 224 204 208 204 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M706 195 C706 224 491 208 491 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M183 309 C183 338 213 322 213 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 309 C470 338 255 322 255 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 309 C756 338 297 322 297 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 423 C255 452 234 436 234 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 423 C685 452 276 436 276 464" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M255 537 C255 566 255 550 255 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 537 C685 566 685 550 685 578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 651 C255 680 449 664 449 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 651 C685 680 491 664 491 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 765 C470 794 255 778 255 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 879 C255 908 449 892 449 920" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 879 C685 908 491 892 491 920" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M470 993 C470 1022 470 1006 470 1034" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="序列采样器 · 写一个有状态的 batch sampler"><title>序列采样器 · 写一个有状态的 batch sampler</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">序列采样器</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">8 个独立场景槽</text></a><a href="#fn2" class="node I" aria-label="六摄和标定 · 把裁剪写进相机几何"><title>六摄和标定 · 把裁剪写进相机几何</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">六摄和标定</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">R · t · K · post · BDA</text></a><a href="#fn18" class="node M" aria-label="图像主干与 FPN · 分辨主干批维与相机维"><title>图像主干与 FPN · 分辨主干批维与相机维</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">图像主干与 FPN</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">48 × 256 × 16 × 44</text></a><a href="#fn20" class="node M" aria-label="get_mlp_input · 逐列复原深度网络的条件向量"><title>get_mlp_input · 逐列复原深度网络的条件向量</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">get_mlp_input</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#00594f">48 × 27 → 两套 SE</text></a><a href="#fn15" class="node M" aria-label="上下文分支 C · 从共享特征分出语义与深度概率"><title>上下文分支 C · 从共享特征分出语义与深度概率</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">上下文分支 C</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">6 × 80 × 16 × 44</text></a><a href="#fn15" class="node M" aria-label="深度分支 P · 从共享特征分出语义与深度概率"><title>深度分支 P · 从共享特征分出语义与深度概率</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">深度分支 P</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">每个像素块 118 桶</text></a><a href="#fn5" class="node I" aria-label="视锥坐标 · 从一个像素反推米制位置"><title>视锥坐标 · 从一个像素反推米制位置</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">视锥坐标</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#1f4763">逆增强 → K⁻¹ → 自车系</text></a><a href="#fn7" class="node M" aria-label="LSS · voxel_pooling_v2 · 理解深度为什么能被训练"><title>LSS · voxel_pooling_v2 · 理解深度为什么能被训练</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">LSS · voxel_pooling_v2</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#00594f">Σ P · C → 80 × 128²</text></a><a href="#fn34" class="node D" aria-label="历史缓存 · 追踪 do_history 第一次变为真的时刻"><title>历史缓存 · 追踪 do_history 第一次变为真的时刻</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">历史缓存</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#77460b">4 × 80 × 128² · 截断</text></a><a href="#fn17" class="node M" aria-label="fuse_history · 检查缓存写回发生在哪个时间点"><title>fuse_history · 检查缓存写回发生在哪个时间点</title><rect x="100.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">fuse_history</text><text x="255" y="519" font-size="14" text-anchor="middle" fill="#00594f">5 × 81 → 5 × 80 → 80</text></a><a href="#fn16" class="node I" aria-label="驾驶命令 · 在 forward 里区分预测值、缓存和坐标转换"><title>驾驶命令 · 在 forward 里区分预测值、缓存和坐标转换</title><rect x="530.0" y="466" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">驾驶命令</text><text x="685" y="519" font-size="14" text-anchor="middle" fill="#1f4763">三类独热向量</text></a><a href="#fn9" class="node M" aria-label="BEV 编码器与 FPN · 将多尺度鸟瞰图还原为记忆序列"><title>BEV 编码器与 FPN · 将多尺度鸟瞰图还原为记忆序列</title><rect x="100.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">BEV 编码器与 FPN</text><text x="255" y="633" font-size="14" text-anchor="middle" fill="#00594f">16,384 × 256 记忆</text></a><a href="#fn21" class="node M" aria-label="查询向量与 MLN · 跟进 self.ego_info，复写条件归一化"><title>查询向量与 MLN · 跟进 self.ego_info，复写条件归一化</title><rect x="530.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">查询向量与 MLN</text><text x="685" y="633" font-size="14" text-anchor="middle" fill="#00594f">γ(cmd) · LN(q) + β(cmd)</text></a><a href="#fn25" class="node M" aria-label="ego_img_decoder · 进入 CustomTransformerDecoder 核对真正的返回值"><title>ego_img_decoder · 进入 CustomTransformerDecoder 核对真正的返回值</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ego_img_decoder</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#00594f">交叉注意力 · 8 头 + FFN</text></a><a href="#fn26" class="node M" aria-label="ego_fut_decoder · 在初始化处找到 36 个输出值的布局"><title>ego_fut_decoder · 在初始化处找到 36 个输出值的布局</title><rect x="100.0" y="808" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ego_fut_decoder</text><text x="255" y="861" font-size="14" text-anchor="middle" fill="#00594f">256 → 256 → 256 → 36</text></a><a href="#fn11" class="node I" aria-label="未来位置与有效位 · 从有效误差一直推到解码器参数"><title>未来位置与有效位 · 从有效误差一直推到解码器参数</title><rect x="530.0" y="808" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">未来位置与有效位</text><text x="685" y="861" font-size="14" text-anchor="middle" fill="#1f4763">6 × 2 → 差分标签</text></a><a href="#fn11" class="node L" aria-label="NaivePlannerHead.loss · 从有效误差一直推到解码器参数"><title>NaivePlannerHead.loss · 从有效误差一直推到解码器参数</title><rect x="315.0" y="922" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="950" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">NaivePlannerHead.loss</text><text x="470" y="975" font-size="14" text-anchor="middle" fill="#603887">命令 × 有效位 · 5 倍 L1</text></a><a href="#fn12" class="node O" aria-label="优化器与 EMA · 完成一次更新并保存可评测的权重"><title>优化器与 EMA · 完成一次更新并保存可评测的权重</title><rect x="315.0" y="1036" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="1064" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">优化器与 EMA</text><text x="470" y="1089" font-size="14" text-anchor="middle" fill="#cee9f4">同步 → 裁剪 → 更新</text></a></svg>
+</div>
+<figcaption>从上往下读一次更新。张量省略批维，只有标明 48 张图片的节点把相机与本卡样本合并。缓存读上一批，当前单帧 BEV 写入下一批的队列。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;序列采样器&lt;br/&gt;8 个独立场景槽&quot;]
+    b[&quot;六摄和标定&lt;br/&gt;R · t · K · post · BDA&quot;]
+    c[&quot;图像主干与 FPN&lt;br/&gt;48 × 256 × 16 × 44&quot;]
+    d[&quot;get_mlp_input&lt;br/&gt;48 × 27 → 两套 SE&quot;]
+    e[&quot;上下文分支 C&lt;br/&gt;6 × 80 × 16 × 44&quot;]
+    f[&quot;深度分支 P&lt;br/&gt;每个像素块 118 桶&quot;]
+    g[&quot;视锥坐标&lt;br/&gt;逆增强 → K⁻¹ → 自车系&quot;]
+    h[&quot;LSS · voxel_pooling_v2&lt;br/&gt;Σ P · C → 80 × 128²&quot;]
+    i[&quot;历史缓存&lt;br/&gt;4 × 80 × 128² · 截断&quot;]
+    j[&quot;fuse_history&lt;br/&gt;5 × 81 → 5 × 80 → 80&quot;]
+    k[&quot;驾驶命令&lt;br/&gt;三类独热向量&quot;]
+    l[&quot;BEV 编码器与 FPN&lt;br/&gt;16,384 × 256 记忆&quot;]
+    m[&quot;查询向量与 MLN&lt;br/&gt;γ(cmd) · LN(q) + β(cmd)&quot;]
+    n[&quot;ego_img_decoder&lt;br/&gt;交叉注意力 · 8 头 + FFN&quot;]
+    o[&quot;ego_fut_decoder&lt;br/&gt;256 → 256 → 256 → 36&quot;]
+    p[&quot;未来位置与有效位&lt;br/&gt;6 × 2 → 差分标签&quot;]
+    q[&quot;NaivePlannerHead.loss&lt;br/&gt;命令 × 有效位 · 5 倍 L1&quot;]
+    r[&quot;优化器与 EMA&lt;br/&gt;同步 → 裁剪 → 更新&quot;]
+    a --&gt; c
+    b --&gt; c
+    b --&gt; d
+    b --&gt; g
+    c --&gt; e
+    c --&gt; f
+    d --&gt; e
+    d --&gt; f
+    e --&gt; h
+    f --&gt; h
+    g --&gt; h
+    h --&gt; j
+    i -.-&gt; j
+    j --&gt; l
+    k --&gt; m
+    l --&gt; n
+    m --&gt; n
+    n --&gt; o
+    o --&gt; q
+    p --&gt; q
+    q --&gt; r</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>回归误差更新当前帧整条视觉链。历史缓存跨步截断，深度分布通过投影权重接收间接梯度。没有独立深度、检测、地图或碰撞损失。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><b>起点 · 官方 BEV-Planner</b></div>
+<p>以 NVlabs BEV-Planner 的无显式状态配置为起点。视觉主干从 nuImages 初始化，规划器独立训练。后续各页用这里的模块名标明继承关系。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/bev_next/bev_planner.py">configs/bev_next/bev_planner.py</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn27"><span>01</span><div><b>从训练启动脚本定位实际执行的 Python 文件</b><code>main</code></div>
+</a><a href="#fn28"><span>02</span><div><b>沿批大小反推一次迭代和一个名义轮次</b><code>configure_training_batch</code></div>
+</a><a href="#fn29"><span>03</span><div><b>区分注册表构造与训练入口</b><code>main</code></div>
+</a><a href="#fn30"><span>04</span><div><b>从 train_model 跳到 train_detector</b><code>train_model</code></div>
+</a><a href="#fn31"><span>05</span><div><b>注册数据加载器、优化器与迭代钩子</b><code>train_detector</code></div>
+</a><a href="#fn37"><span>06</span><div><b>从 build_mmdet_dataloader 解开批采样器的别名</b><code>build_dataloader</code></div>
+</a><a href="#fn32"><span>07</span><div><b>区分权重加载、恢复进度和恢复在线状态</b><code>train_detector</code></div>
+</a><a href="#fn1"><span>08</span><div><b>写一个有状态的 batch sampler</b><code>InfiniteGroupEachSampleInBatchSampler.__iter__</code></div>
+</a><a href="#fn2"><span>09</span><div><b>把裁剪写进相机几何</b><code>PrepareImageInputs.sample_augmentation</code></div>
+</a><a href="#fn33"><span>10</span><div><b>沿 Python 方法解析找到 forward_train 的实现</b><code>Base3DDetector.forward</code></div>
+</a><a href="#fn13"><span>11</span><div><b>从 forward_train 找到真正参与的规划分支</b><code>BEVPlanner.forward_train</code></div>
+</a><a href="#fn19"><span>12</span><div><b>跟踪字典如何跨过检测器边界</b><code>BEVPlanner.extract_feat</code></div>
+</a><a href="#fn14"><span>13</span><div><b>拆开 extract_feat 中的相机分支</b><code>BEVPlanner.extract_img_bev_feat</code></div>
+</a><a href="#fn18"><span>14</span><div><b>分辨主干批维与相机维</b><code>BEVPlanner.image_encoder</code></div>
+</a><a href="#fn23"><span>15</span><div><b>进入 CustomFPN 追踪两级特征相加</b><code>CustomFPN.forward</code></div>
+</a><a href="#fn3"><span>16</span><div><b>复原相机条件化的两条支路</b><code>CM_DepthNet.__init__</code></div>
+</a><a href="#fn20"><span>17</span><div><b>逐列复原深度网络的条件向量</b><code>CM_DepthNet.get_mlp_input</code></div>
+</a><a href="#fn15"><span>18</span><div><b>从共享特征分出语义与深度概率</b><code>CM_DepthNet.forward</code></div>
+</a><a href="#fn22"><span>19</span><div><b>沿 forward → view_transform → view_transform_core 追踪参数</b><code>LSSViewTransformerFunction.view_transform_core</code></div>
+</a><a href="#fn4"><span>20</span><div><b>创建视锥时确定每根射线</b><code>LSSViewTransformerFunction.create_frustum</code></div>
+</a><a href="#fn5"><span>21</span><div><b>从一个像素反推米制位置</b><code>LSSViewTransformerFunction.get_lidar_coor</code></div>
+</a><a href="#fn6"><span>22</span><div><b>不展开 80 维视锥也能聚合</b><code>LSSViewTransformerFunction.voxel_pooling_prepare_v2</code></div>
+</a><a href="#fn7"><span>23</span><div><b>理解深度为什么能被训练</b><code>LSSViewTransformerFunction.voxel_pooling_v2</code></div>
+</a><a href="#fn8"><span>24</span><div><b>逐步维护历史队列</b><code>BEVPlanner.fuse_history</code></div>
+</a><a href="#fn17"><span>25</span><div><b>检查缓存写回发生在哪个时间点</b><code>BEVPlanner.fuse_history</code></div>
+</a><a href="#fn24"><span>26</span><div><b>定位 BEV 编码器与列表包装</b><code>BEVPlanner.bev_encoder</code></div>
+</a><a href="#fn9"><span>27</span><div><b>将多尺度鸟瞰图还原为记忆序列</b><code>FPN_LSS.__init__</code></div>
+</a><a href="#fn26"><span>28</span><div><b>在初始化处找到 36 个输出值的布局</b><code>NaivePlannerHead._init_layers</code></div>
+</a><a href="#fn16"><span>29</span><div><b>在 forward 里区分预测值、缓存和坐标转换</b><code>NaivePlannerHead.forward</code></div>
+</a><a href="#fn35"><span>30</span><div><b>辨认轨迹缓存与历史 BEV 的区别</b><code>NaivePlannerHead.pre_update_memory</code></div>
+</a><a href="#fn21"><span>31</span><div><b>跟进 self.ego_info，复写条件归一化</b><code>MLN.__init__</code></div>
+</a><a href="#fn10"><span>32</span><div><b>把注意力写成矩阵乘法</b><code>NaivePlannerHead.__init__</code></div>
+</a><a href="#fn25"><span>33</span><div><b>进入 CustomTransformerDecoder 核对真正的返回值</b><code>CustomTransformerDecoder.forward</code></div>
+</a><a href="#fn11"><span>34</span><div><b>从有效误差一直推到解码器参数</b><code>NaivePlannerHead.loss</code></div>
+</a><a href="#fn34"><span>35</span><div><b>追踪 do_history 第一次变为真的时刻</b><code>SequentialControlHook.set_temporal_flag_v2</code></div>
+</a><a href="#fn36"><span>36</span><div><b>跟进 EMA 钩子的初始化、更新和落盘</b><code>MEGVIIEMAHook.before_run</code></div>
+</a><a href="#fn12"><span>37</span><div><b>完成一次更新并保存可评测的权重</b><code>ModelEMA.update</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">img, R, t, K, post_R, post_t, bda = img_inputs[:7]
+cam = (R, t, K, post_R, post_t, bda)
+feat, _ = image_encoder(img)
+C, P = depth_net(feat, depth_net.get_mlp_input(*cam))
+current = forward_projection(cam, C, P)
+memory = bev_encoder(fuse_history(current, img_metas, bda))[0]
+kv = memory.flatten(2).transpose(1, 2)
+q = ego_info(query.repeat(B, 1), cmd).unsqueeze(1)
+q = ego_img_decoder(query=q, key=kv, value=kv)
+disp = ego_fut_decoder(q).reshape(B, 3, 6, 2)
+mask = cmd[:, :, None, None] * valid[:, None, :, None]
+loss = 5 * (mask * abs(disp - diff_from_zero(gt)[:, None])).mean()
+backward_clip_step_ema(loss, clip=35)</pre><p class="note">先写 image_encoder 到单帧 current 并用合成射线核对格号，再接缓存。最后只让一条命令和一个有效步非零，排查回归输出顺序。这里用 diff_from_zero 表示在时间轴前补零再差分。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>样本与指令</h2>
+<p>数据来自 nuScenes v1.0-trainval。按场景分组并顺序取帧，使同一批槽保留相邻时刻。训练按配置把每场景划为 4 段来增加样本多样性，评测按完整场景重置历史。无目标帧仍参与。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>图像</td><td>[B,6,3,256,704]</td><td>前左、前、前右、后左、后、后右。原图 900×1600，训练缩放 0.38–0.55、裁剪、可水平翻转。旋转为 0，BEV 增强为单位变换。</td></tr>
+<tr><td>归一化</td><td>均值 [123.675,116.28,103.53]，标准差 [58.395,57.12,57.375]</td><td>沿用 PIL 读图与 mmcv 的 to_rgb 通道处理。训练 GridMask 概率 0.7，遮挡比例参数 0.5，迫使编码器利用上下文。</td></tr>
+<tr><td>几何</td><td>每摄 R[3,3]、t[3]、K[3,3] 及图像后变换</td><td>投影时先撤销图像增强，再按深度反投影。旧外参含曝光时刻间的自车位姿差，仍可能编码运动。</td></tr>
+<tr><td>监督</td><td>位置 [B,6,2]，有效位 [B,6]，指令 [B,3]</td><td>3 秒按 0.5 秒采样。末点横向坐标 ≥2 m 选通道 0，≤−2 m 选 1，其余选 2。训练和评测都使用这条由未来派生的条件。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>视觉与深度投影</h2>
+<p>将相机并入批维共享 R50。只载入二维检测预训练权重中的 backbone 共 318 项。卷积层参与训练，主干 BN 固定参数与运行统计。多尺度融合后每个像素块同时预测外观和深度。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>LSS 内部 · 从相机射线到分段求和</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 660" role="group" aria-label="LSS 内部 · 从相机射线到分段求和" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 449 94 449 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 81 C685 110 491 94 491 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M428 195 C428 224 183 208 183 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M470 195 C470 224 470 208 470 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M512 195 C512 224 756 208 756 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M183 309 C183 338 183 322 183 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M470 309 C470 338 470 322 470 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M756 309 C756 338 756 322 756 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M183 423 C183 452 428 436 428 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 423 C470 452 470 436 470 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M756 423 C756 452 512 436 512 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 537 C470 566 470 550 470 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn4" class="node I" aria-label="create_frustum · 创建视锥时确定每根射线"><title>create_frustum · 创建视锥时确定每根射线</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">create_frustum</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">118 × 16 × 44 × 3</text></a><a href="#fn5" class="node I" aria-label="六路相机参数 · 从一个像素反推米制位置"><title>六路相机参数 · 从一个像素反推米制位置</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">六路相机参数</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">逆增强 · 内外参 · BDA</text></a><a href="#fn5" class="node I" aria-label="get_lidar_coor · 从一个像素反推米制位置"><title>get_lidar_coor · 从一个像素反推米制位置</title><rect x="315.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">get_lidar_coor</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#1f4763">每个假设一个 xyz</text></a><a href="#fn6" class="node I" aria-label="ranks_depth · 不展开 80 维视锥也能聚合"><title>ranks_depth · 不展开 80 维视锥也能聚合</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">ranks_depth</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#1f4763">每个假设唯一</text></a><a href="#fn6" class="node I" aria-label="ranks_bev · 不展开 80 维视锥也能聚合"><title>ranks_bev · 不展开 80 维视锥也能聚合</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">ranks_bev</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#1f4763">先量化，再筛选与排序</text></a><a href="#fn6" class="node I" aria-label="ranks_feat · 不展开 80 维视锥也能聚合"><title>ranks_feat · 不展开 80 维视锥也能聚合</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">ranks_feat</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#1f4763">同像素共享地址</text></a><a href="#fn15" class="node M" aria-label="深度 softmax · 从共享特征分出语义与深度概率"><title>深度 softmax · 从共享特征分出语义与深度概率</title><rect x="50.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">深度 softmax</text><text x="183" y="405" font-size="14" text-anchor="middle" fill="#00594f">取 P[d]</text></a><a href="#fn6" class="node I" aria-label="intervals · 不展开 80 维视锥也能聚合"><title>intervals · 不展开 80 维视锥也能聚合</title><rect x="337.0" y="352" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">intervals</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#1f4763">相同格号的起点和长度</text></a><a href="#fn15" class="node M" aria-label="上下文 1×1 · 从共享特征分出语义与深度概率"><title>上下文 1×1 · 从共享特征分出语义与深度概率</title><rect x="623.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">上下文 1×1</text><text x="756" y="405" font-size="14" text-anchor="middle" fill="#00594f">取 C[u,:]</text></a><a href="#fn7" class="node M" aria-label="bev_pool_v2 · 理解深度为什么能被训练"><title>bev_pool_v2 · 理解深度为什么能被训练</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">bev_pool_v2</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">逐格求和 P[d] × C[u,:]</text></a><a href="#fn8" class="node M" aria-label="当前 BEV · 逐步维护历史队列"><title>当前 BEV · 逐步维护历史队列</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前 BEV</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">单高度层 · 80 × 128²</text></a></svg>
+</div>
+<figcaption>这里将索引与数值读取分开画。排序决定访存，深度和上下文来自同一个 CM_DepthNet。切换反向视图可核对两张特征表的梯度。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;create_frustum&lt;br/&gt;118 × 16 × 44 × 3&quot;]
+    b[&quot;六路相机参数&lt;br/&gt;逆增强 · 内外参 · BDA&quot;]
+    c[&quot;get_lidar_coor&lt;br/&gt;每个假设一个 xyz&quot;]
+    d[&quot;ranks_depth&lt;br/&gt;每个假设唯一&quot;]
+    e[&quot;ranks_bev&lt;br/&gt;先量化，再筛选与排序&quot;]
+    f[&quot;ranks_feat&lt;br/&gt;同像素共享地址&quot;]
+    g[&quot;深度 softmax&lt;br/&gt;取 P[d]&quot;]
+    h[&quot;intervals&lt;br/&gt;相同格号的起点和长度&quot;]
+    i[&quot;上下文 1×1&lt;br/&gt;取 C[u,:]&quot;]
+    j[&quot;bev_pool_v2&lt;br/&gt;逐格求和 P[d] × C[u,:]&quot;]
+    k[&quot;当前 BEV&lt;br/&gt;单高度层 · 80 × 128²&quot;]
+    a --&gt; c
+    b --&gt; c
+    c --&gt; d
+    c --&gt; e
+    c --&gt; f
+    d --&gt; g
+    e --&gt; h
+    f --&gt; i
+    g --&gt; j
+    h --&gt; j
+    i --&gt; j
+    j --&gt; k</pre></details>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>R50 → CustomFPN</td><td>C4 [6B,1024,16,44]，C5 [6B,2048,8,22]</td><td>out_indices=(2,3)。深层上采样后融合，取步长 16 的 256 通道特征，256/16=16，704/16=44。</td></tr>
+<tr><td>CM_DepthNet</td><td>相机条件 [B,6,27]，两路 MLP + SE</td><td>内参、增强和外参调制共享特征。上下文经 1×1 卷积得 80 维，深度分支用残差块与 ASPP（中间 96），关闭 DCN。</td></tr>
+<tr><td>深度概率</td><td>[B,6,118,16,44]</td><td>[1,60) m 按 0.5 m 离散为 118 桶，沿桶 softmax。虽然深度头有权重字段，顶层 use_depth_supervision=False。</td></tr>
+<tr><td>LSS 聚合</td><td>[B,80,128,128]</td><td>x、y 均为 [−51.2,51.2) m，格宽 0.8 m。z 为 [−5,3) m 的单层。每个有效体素对深度概率乘上下文求和。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="eq"><div>F(g) = Σ{相机 n、像素 u、深度 d 落在格 g} P(d | n,u) · C(n,u)</div>
+ <div>每帧 6 × 16 × 44 × 118 = 498,432 个投影假设，按整数格号过滤越界点。</div>
+</div>
+</section>
+<section id="s3"><h2><em>03</em>时序 BEV</h2>
+<p>序列首帧复制当前 BEV 填满四个历史槽，时差清零。后续逐步推进时差并丢弃最老一帧。配置 <code>do_history=False</code> 是初始值，SequentialControlHook 在第 0 步结束后开启历史。<code>align_prev_bev=False</code> 关闭显式自车运动对齐。</p>
+<figure><strong>时序卷积前的五个槽位</strong><div class="strip"><div style="flex:1"><b>当前</b><span>80 + 1</span></div>
+<div style="flex:1"><b>−0.5 s</b><span>80 + 1</span></div>
+<div style="flex:1"><b>−1.0 s</b><span>80 + 1</span></div>
+<div style="flex:1"><b>−1.5 s</b><span>80 + 1</span></div>
+<div style="flex:1"><b>−2.0 s</b><span>80 + 1</span></div>
+</div>
+<figcaption>稳定连续帧示意。每槽额外一维是帧龄乘 0.5 秒，并非附加的图像特征。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>逐帧投影</td><td>81 → 80，1×1 + SyncBN + ReLU</td><td>同一卷积编码各时刻外观与帧龄。</td></tr>
+<tr><td>跨帧压缩</td><td>5×80 → 80，1×1 + SyncBN + ReLU</td><td>顶层虽定义 160，模型未传入该字段，实际回落到 single_bev_num_channels=80。</td></tr>
+<tr><td>空间编码</td><td>160@64²、320@32²、640@16²</td><td>CustomResNet 逐级扩大感受野。FPN_LSS 拼接浅层与上采样深层共 800 通道，恢复 [B,256,128,128]。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s4"><h2><em>04</em>场景查询与损失</h2>
+<p>单个可学查询先经无仿射 LayerNorm。三维指令经 Linear 与 ReLU 生成 256 维条件，再经两条线性层生成 γ 和 β。γ 初始为 1，β 初始为 0，使指令分支从恒等调制开始。</p>
+<div class="eq"><div>q = γ(cmd) ⊙ LN(q₀) + β(cmd)</div>
+ <div>Δp = MLP(Decoder(q, flatten(BEV))) → [B,3,6,2]</div>
+ <div>L = 5 · mean(cmdₖ · validₜ · abs(Δpₖₜ − ΔGTₜ))</div>
+</div>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>注意力</td><td>单层 8 头，每头 32 维；FFN 1024</td><td>[B,1,256] 查询 [B,16384,256]。cross-attn → norm → FFN → norm，注意力、投影与 FFN dropout 均 0.1。无额外位置编码。</td></tr>
+<tr><td>解码</td><td>256 → 256 → 256 → 36</td><td>前两层后接 ReLU。36=3 指令×6 步×2 坐标。关闭地图分支时，历史预测轨迹虽被记录，未送进回归。</td></tr>
+<tr><td>归约</td><td>先取相邻位置差，首步相对原点</td><td>GT 复制到三个分支，掩码扩至 x、y。沿用 L1Loss 的 mean，未传单独有效项分母。推理按指令取一支并 cumsum 恢复位置。</td></tr>
+</tbody>
+</table>
+</div>
+<figure><strong>一帧训练样本的回归掩码</strong><div class="matrix" style="--n:6"><div></div>
+<div>0.5 s</div>
+<div>1 s</div>
+<div>1.5 s</div>
+<div>2 s</div>
+<div>2.5 s</div>
+<div>3 s</div>
+<div>分支 0</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>分支 1</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>分支 2</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>示例为直行且只有 2 秒标注。每个勾覆盖 x 和 y 两个误差，其他位置权重为零。</figcaption>
+</figure>
+</section>
+<section id="s5"><h2><em>05</em>核对模型依赖</h2>
+<p>在同一组 5,119 个完整未来样本上固定最终 EMA。置换图像和清空最终 BEV 影响不同，解释无状态基线时要保留相机几何条件。</p>
+<figure><strong>消融后的三时距平均 L2 · m</strong><div class="bars"><div><span>正常输入</span><i><b style="width:14.944%"></b></i><s>0.5678</s></div>
+<div><span>换场景图像</span><i><b style="width:15.821%"></b></i><s>0.6011</s></div>
+<div><span>黑图</span><i><b style="width:55.056%"></b></i><s>2.0918</s></div>
+<div><span>清空 BEV</span><i><b style="width:100.000%"></b></i><s>3.7994</s></div>
+</div>
+<figcaption>来源为 baseline.md 的配对 Blind Test。保留几何的图像干预仍能留下运动线索。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>为何尾帧的监督量会变小</strong><label><span>有效步数</span><input aria-label="有效步数" type="range" min="0" max="6" step="1" value="4"><b>4</b></label>
+<label><span>每步 x 误差（m）</span><input aria-label="每步 x 误差（m）" type="range" min="-1" max="1" step="0.05" value="0.4"><b>0.4</b></label>
+<label><span>每步 y 误差（m）</span><input aria-label="每步 y 误差（m）" type="range" min="-1" max="1" step="0.05" value="0"><b>0</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。取 B=1，选中的分支在每个有效步具有相同的位移误差。注意均值分母固定。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ show('非零权重槽位',2*a,'/ 36');show('L1 绝对误差和',fmt(a*(Math.abs(b)+Math.abs(c))));show('5 × 误差和 / 36 =',fmt(5*a*(Math.abs(b)+Math.abs(c))/36));show('每个有效 x 输出梯度',fmt(a?Math.sign(b)*5/36:0));show('累计偏移末值（m）',fmt(a*b,2),fmt(a*c,2))
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn27"><h3><em>01</em>从训练启动脚本定位实际执行的 Python 文件</h3>
+<div class="signature">main()</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn28" title="沿批大小反推一次迭代和一个名义轮次">configure_training_batch() ↓</a></div>
+<p>当前入口从用户配置与覆盖项解析出 cfg，交给 configure_training_batch 计算本卡样本数。snapshot_config 把解析结果固化到运行目录。torch.distributed.run 启动多个进程，每个进程执行 tools/train.py，并且读取同一份 resolved_config.py。</p>
+<div class="explain">这里跨过了一次进程边界。给启动器的 main 打断点只能看到参数，跟踪前向需要进入训练子进程。核对正式运行的最终参数应先看已解析的配置。</div>
+<details><summary>对照实现　train.py · L38–86</summary>
+<div class="file"><a href="../../env/train.py">env/train.py</a></div>
+<pre><i>  38</i>     os.chdir(ROOT)
+<i>  39</i>     cfg = load_config(args.config, args.cfg_options)
+<i>  40</i>     try:
+<i>  41</i>         <a class="call" href="#fn28" title="沿批大小反推一次迭代和一个名义轮次">configure_training_batch</a>(cfg, len(devices))
+<i>  42</i>     except ValueError as error:
+<i>  43</i>         parser.error(str(error))
+<i>  44</i>     print(f&#x27;Batch: {len(devices)} devices x {cfg.data.samples_per_gpu} samples; &#x27;
+<i>  45</i>           f&#x27;max_iters={cfg.runner.max_iters}&#x27;, flush=True)
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i>  80</i>         config = attempt / &#x27;resolved_config.py&#x27;
+<i>  81</i>         config_hash = snapshot_config(cfg, config)
+<i>  82</i>         command = [sys.executable, &#x27;-m&#x27;, &#x27;torch.distributed.run&#x27;, &#x27;--standalone&#x27;,
+<i>  83</i>                    f&#x27;--nproc_per_node={len(devices)}&#x27;, str(ROOT / &#x27;tools/train.py&#x27;), str(config),
+<i>  84</i>                    &#x27;--launcher&#x27;, &#x27;pytorch&#x27;, &#x27;--seed&#x27;, str(args.seed), &#x27;--work-dir&#x27;, str(args.work_dir)]
+<i>  85</i>         if args.no_validate:
+<i>  86</i>             command.append(&#x27;--no-validate&#x27;)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn28">→ 沿批大小反推一次迭代和一个名义轮次</a></div>
+</div>
+<div class="unit" id="fn28"><h3><em>02</em>沿批大小反推一次迭代和一个名义轮次</h3>
+<div class="signature">configure_training_batch(cfg, world_size)</div>
+<p>检查 global_batch_size 能否整除设备数，求每卡样本并写回 data.samples_per_gpu。每轮步数由训练样本数整除全局批大小得到。若与原配置不同，按整轮倍数同步改写最大迭代数、保存间隔、评测间隔以及 EMA 间隔。</p>
+<div class="explain">28,130=879×32+2。无限采样器不会因为走到第 879 次更新就重建场景队列。这里的轮次只规定训练时钟，不能据此认定每轮恰好遍历了每个索引一次。</div>
+<details><summary>对照实现　runtime.py · L39–69</summary>
+<div class="file"><a href="../../env/runtime.py">env/runtime.py</a></div>
+<pre><i>  39</i> def configure_training_batch(cfg, world_size):
+<i>  40</i>     &quot;&quot;&quot;Resolve a hardware-independent global batch and its epoch schedule.&quot;&quot;&quot;
+<i>  41</i>     if &#x27;global_batch_size&#x27; not in cfg:
+<i>  42</i>         return  # Other upstream configs retain their explicit per-device batch.
+<i>  43</i>     batch = cfg.global_batch_size
+<i>  44</i>     if type(world_size) is not int or world_size &lt;= 0:
+<i>  45</i>         raise ValueError(&#x27;world_size must be a positive integer&#x27;)
+<i>  46</i>     if type(batch) is not int or batch &lt;= 0 or batch % world_size:
+<i>  47</i>         raise ValueError(&#x27;global_batch_size must be positive and divisible by the selected device count&#x27;)
+<i>  48</i>     per_device = batch // world_size
+<i>  49</i>     selected = cfg.data.get(&#x27;samples_per_gpu&#x27;)
+<i>  50</i>     if selected is not None and (type(selected) is not int or selected != per_device):
+<i>  51</i>         raise ValueError(&#x27;data.samples_per_gpu * device count must equal global_batch_size; &#x27;
+<i>  52</i>                          &#x27;use data.samples_per_gpu=None for automatic allocation&#x27;)
+<i>  53</i>
+<i>  54</i>     old_steps = cfg.num_iters_per_epoch
+<i>  55</i>     steps = cfg.num_train_samples // batch
+<i>  56</i>     if steps &lt; 1:
+<i>  57</i>         raise ValueError(&#x27;global_batch_size exceeds the training sample count&#x27;)
+<i>  58</i>     if steps != old_steps:
+<i>  59</i>         # Preserve epoch boundaries when CLI overrides change the global batch.
+<i>  60</i>         schedules = [(cfg.runner, &#x27;max_iters&#x27;), (cfg.checkpoint_config, &#x27;interval&#x27;),
+<i>  61</i>                      (cfg.evaluation, &#x27;interval&#x27;)]
+<i>  62</i>         schedules += [(hook, &#x27;interval&#x27;) for hook in cfg.get(&#x27;custom_hooks&#x27;, [])
+<i>  63</i>                       if hook[&#x27;type&#x27;] == &#x27;MEGVIIEMAHook&#x27;]
+<i>  64</i>         if any(schedule[field] % old_steps for schedule, field in schedules):
+<i>  65</i>             raise ValueError(&#x27;Changing global_batch_size requires epoch-aligned iteration intervals&#x27;)
+<i>  66</i>         for schedule, field in schedules:
+<i>  67</i>             schedule[field] = schedule[field] // old_steps * steps
+<i>  68</i>         cfg.num_iters_per_epoch = steps
+<i>  69</i>     cfg.data.samples_per_gpu = per_device</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn27">← 从训练启动脚本定位实际执行的 Python 文件</a><a href="#fn29">→ 区分注册表构造与训练入口</a></div>
+</div>
+<div class="unit" id="fn29"><h3><em>03</em>区分注册表构造与训练入口</h3>
+<div class="signature">main()</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn30" title="从 train_model 跳到 train_detector">train_model() ↓</a></div>
+<p>build_model 从 cfg.model.type 找到 BEVPlanner。初始化权重后由 build_dataset 解释训练流水线。把数据集对象、模型和 cfg 交给 train_model。这里还没有取第一个样本，模型的子模块由构造函数和注册表决定。</p>
+<div class="explain">检查传入的对象。模型只在这里构造一次，datasets 是含训练数据集的列表，数据加载器稍后才会按进程创建。入口设置 TF32 算子开关，它与在网络里使用 FP16 参数含义不同。</div>
+<details><summary>对照实现　train.py · L247–320</summary>
+<div class="file"><a href="../../tools/train.py">tools/train.py</a></div>
+<pre><i> 247</i>     model = build_model(
+<i> 248</i>         cfg.model,
+<i> 249</i>         train_cfg=cfg.get(&#x27;train_cfg&#x27;),
+<i> 250</i>         test_cfg=cfg.get(&#x27;test_cfg&#x27;))
+<i> 251</i>     model.init_weights()
+<i> 252</i>
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 284</i>     logger.info(f&#x27;Model:\n{model}&#x27;)
+<i> 285</i>     datasets = [build_dataset(cfg.data.train)]
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 310</i>     model.CLASSES = datasets[0].CLASSES
+<i> 311</i>     torch.backends.cuda.matmul.allow_tf32 = True
+<i> 312</i>     torch.backends.cudnn.allow_tf32 = True
+<i> 313</i>     <a class="call" href="#fn30" title="从 train_model 跳到 train_detector">train_model</a>(
+<i> 314</i>         model,
+<i> 315</i>         datasets,
+<i> 316</i>         cfg,
+<i> 317</i>         distributed=distributed,
+<i> 318</i>         validate=(not args.no_validate),
+<i> 319</i>         timestamp=timestamp,
+<i> 320</i>         meta=meta)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn28">← 沿批大小反推一次迭代和一个名义轮次</a><a href="#fn30">→ 从 train_model 跳到 train_detector</a></div>
+</div>
+<div class="unit" id="fn30"><h3><em>04</em>从 train_model 跳到 train_detector</h3>
+<div class="signature">train_model(model, dataset, cfg, distributed=False, validate=False, timestamp=None, meta=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn31" title="注册数据加载器、优化器与迭代钩子">train_detector() ↓</a></div>
+<p>分派依据是顶层模型类型。BEVPlanner 走 train_detector，因为它沿用检测器的 runner 接口。此时名字里的 detector 只描述执行接口，是否构造检测损失要继续看 forward_train 中的条件分支。</p>
+<div class="explain">跟踪 train_detector 的实参会看到同一份模型和数据集以及 distributed、validate 等运行设置。不能按函数名判断模型接收了哪些监督。</div>
+<details><summary>对照实现　train.py · L342–371</summary>
+<div class="file"><a href="../../mmdet3d/apis/train.py">mmdet3d/apis/train.py</a></div>
+<pre><i> 342</i> def train_model(model,
+<i> 343</i>                 dataset,
+<i> 344</i>                 cfg,
+<i> 345</i>                 distributed=False,
+<i> 346</i>                 validate=False,
+<i> 347</i>                 timestamp=None,
+<i> 348</i>                 meta=None):
+<i> 349</i>     &quot;&quot;&quot;A function wrapper for launching model training according to cfg.
+<i> 350</i>
+<i> 351</i>     Because we need different eval_hook in runner. Should be deprecated in the
+<i> 352</i>     future.
+<i> 353</i>     &quot;&quot;&quot;
+<i> 354</i>     if cfg.model.type in [&#x27;EncoderDecoder3D&#x27;]:
+<i> 355</i>         train_segmentor(
+<i> 356</i>             model,
+<i> 357</i>             dataset,
+<i> 358</i>             cfg,
+<i> 359</i>             distributed=distributed,
+<i> 360</i>             validate=validate,
+<i> 361</i>             timestamp=timestamp,
+<i> 362</i>             meta=meta)
+<i> 363</i>     else:
+<i> 364</i>         <a class="call" href="#fn31" title="注册数据加载器、优化器与迭代钩子">train_detector</a>(
+<i> 365</i>             model,
+<i> 366</i>             dataset,
+<i> 367</i>             cfg,
+<i> 368</i>             distributed=distributed,
+<i> 369</i>             validate=validate,
+<i> 370</i>             timestamp=timestamp,
+<i> 371</i>             meta=meta)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn29">← 区分注册表构造与训练入口</a><a href="#fn31">→ 注册数据加载器、优化器与迭代钩子</a></div>
+</div>
+<div class="unit" id="fn31"><h3><em>05</em>注册数据加载器、优化器与迭代钩子</h3>
+<div class="signature">train_detector(model, dataset, cfg, distributed=False, validate=False, timestamp=None, meta=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn37" title="从 build_mmdet_dataloader 解开批采样器的别名">build_mmdet_dataloader() ↓</a></div>
+<p>把 runner_type 传给数据加载器构造函数，绑定每卡样本数、种子和分布式设置。模型套上 MMDistributedDataParallel，再按 cfg.optimizer 构造优化器。build_runner 将模型与优化器放入同一上下文，register_training_hooks 挂接学习率、优化、保存、日志和自定义钩子。</p>
+<div class="explain">forward_train 的职责到返回损失字典为止。框架训练步骤负责整理标量，优化钩子接管清梯度、反向、裁剪和 step。复写成裸 PyTorch 循环时必须把这部分补上，保留 runner 时不能再手工执行一次。</div>
+<details><summary>对照实现　train.py · L208–282</summary>
+<div class="file"><a href="../../mmdet3d/apis/train.py">mmdet3d/apis/train.py</a></div>
+<pre><i> 208</i>     runner_type = &#x27;EpochBasedRunner&#x27; if &#x27;runner&#x27; not in cfg else cfg.runner[
+<i> 209</i>         &#x27;type&#x27;]
+<i> 210</i>     data_loaders = [
+<i> 211</i>         <a class="call" href="#fn37" title="从 build_mmdet_dataloader 解开批采样器的别名">build_mmdet_dataloader</a>(
+<i> 212</i>             ds,
+<i> 213</i>             cfg.data.samples_per_gpu,
+<i> 214</i>             cfg.data.workers_per_gpu,
+<i> 215</i>             # `num_gpus` will be ignored if distributed
+<i> 216</i>             num_gpus=len(cfg.gpu_ids),
+<i> 217</i>             dist=distributed,
+<i> 218</i>             seed=cfg.seed,
+<i> 219</i>             runner_type=runner_type,
+<i> 220</i>             persistent_workers=cfg.data.get(&#x27;persistent_workers&#x27;, False))
+<i> 221</i>         for ds in dataset
+<i> 222</i>     ]
+<i> 223</i>
+<i> 224</i>     # put model on gpus
+<i> 225</i>     if distributed:
+<i> 226</i>         find_unused_parameters = cfg.get(&#x27;find_unused_parameters&#x27;, False)
+<i> 227</i>         # Sets the `find_unused_parameters` parameter in
+<i> 228</i>         # torch.nn.parallel.DistributedDataParallel
+<i> 229</i>         model = MMDistributedDataParallel(
+<i> 230</i>             model.cuda(),
+<i> 231</i>             device_ids=[torch.cuda.current_device()],
+<i> 232</i>             broadcast_buffers=False,
+<i> 233</i>             find_unused_parameters=find_unused_parameters)
+<i> 234</i>     else:
+<i> 235</i>         model = MMDataParallel(
+<i> 236</i>             model.cuda(cfg.gpu_ids[0]), device_ids=cfg.gpu_ids)
+<i> 237</i>
+<i> 238</i>     # build runner
+<i> 239</i>     optimizer = build_optimizer(model, cfg.optimizer)
+<i> 240</i>
+<i> 241</i>     if &#x27;runner&#x27; not in cfg:
+<i> 242</i>         cfg.runner = {
+<i> 243</i>             &#x27;type&#x27;: &#x27;EpochBasedRunner&#x27;,
+<i> 244</i>             &#x27;max_epochs&#x27;: cfg.total_epochs
+<i> 245</i>         }
+<i> 246</i>         warnings.warn(
+<i> 247</i>             &#x27;config is now expected to have a `runner` section, &#x27;
+<i> 248</i>             &#x27;please set `runner` in your config.&#x27;, UserWarning)
+<i> 249</i>     else:
+<i> 250</i>         if &#x27;total_epochs&#x27; in cfg:
+<i> 251</i>             assert cfg.total_epochs == cfg.runner.max_epochs
+<i> 252</i>
+<i> 253</i>     runner = build_runner(
+<i> 254</i>         cfg.runner,
+<i> 255</i>         default_args=dict(
+<i> 256</i>             model=model,
+<i> 257</i>             optimizer=optimizer,
+<i> 258</i>             work_dir=cfg.work_dir,
+<i> 259</i>             logger=logger,
+<i> 260</i>             meta=meta))
+<i> 261</i>
+<i> 262</i>     # an ugly workaround to make .log and .log.json filenames the same
+<i> 263</i>     runner.timestamp = timestamp
+<i> 264</i>
+<i> 265</i>     # fp16 setting
+<i> 266</i>     fp16_cfg = cfg.get(&#x27;fp16&#x27;, None)
+<i> 267</i>     if fp16_cfg is not None:
+<i> 268</i>         optimizer_config = Fp16OptimizerHook(
+<i> 269</i>             **cfg.optimizer_config, **fp16_cfg, distributed=distributed)
+<i> 270</i>     elif distributed and &#x27;type&#x27; not in cfg.optimizer_config:
+<i> 271</i>         optimizer_config = OptimizerHook(**cfg.optimizer_config)
+<i> 272</i>     else:
+<i> 273</i>         optimizer_config = cfg.optimizer_config
+<i> 274</i>
+<i> 275</i>     # register hooks
+<i> 276</i>     runner.register_training_hooks(
+<i> 277</i>         cfg.lr_config,
+<i> 278</i>         optimizer_config,
+<i> 279</i>         cfg.checkpoint_config,
+<i> 280</i>         cfg.log_config,
+<i> 281</i>         cfg.get(&#x27;momentum_config&#x27;, None),
+<i> 282</i>         custom_hooks_config=cfg.get(&#x27;custom_hooks&#x27;, None))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn30">← 从 train_model 跳到 train_detector</a><a href="#fn37">→ 从 build_mmdet_dataloader 解开批采样器的别名</a></div>
+</div>
+<div class="unit" id="fn37"><h3><em>06</em>从 build_mmdet_dataloader 解开批采样器的别名</h3>
+<div class="signature">build_dataloader(dataset, samples_per_gpu, workers_per_gpu, num_gpus=1, dist=True, shuffle=True, seed=None, runner_type=&#x27;EpochBasedRunner&#x27;, val=False, **kwargs)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn1" title="写一个有状态的 batch sampler">InfiniteGroupEachSampleInBatchSampler() ↓</a></div>
+<p>训练 API 用 build_mmdet_dataloader 引用数据集包的 build_dataloader。分布式分支以本卡 samples_per_gpu 为 batch_size。IterBasedRunner 分支先把这个值交给 InfiniteGroupEachSampleInBatchSampler，再把局部 batch_size 变量改为 1 并清空普通 sampler。</p>
+<div class="explain">看到末尾的 1 不能推断每卡只有一张图。批采样器已经取得原来的 8，每次产出一个内含八个样本索引的列表。每个样本内部再装六路相机。</div>
+<details><summary>对照实现　builder.py · L88–115</summary>
+<div class="file"><a href="../../mmdet3d/datasets/builder.py">mmdet3d/datasets/builder.py</a></div>
+<pre><i>  88</i>     rank, world_size = get_dist_info()
+<i>  89</i>
+<i>  90</i>     if dist:
+<i>  91</i>         # When model is :obj:`DistributedDataParallel`,
+<i>  92</i>         # `batch_size` of :obj:`dataloader` is the
+<i>  93</i>         # number of training samples on each GPU.
+<i>  94</i>         batch_size = samples_per_gpu
+<i>  95</i>         num_workers = workers_per_gpu
+<i>  96</i>     else:
+<i>  97</i>         # When model is obj:`DataParallel`
+<i>  98</i>         # the batch size is samples on all the GPUS
+<i>  99</i>         batch_size = num_gpus * samples_per_gpu
+<i> 100</i>         num_workers = num_gpus * workers_per_gpu
+<i> 101</i>     if val:
+<i> 102</i>         # runner_type = &#x27;EpochBasedRunner&#x27;
+<i> 103</i>         assert not shuffle
+<i> 104</i>     if runner_type == &#x27;IterBasedRunner&#x27;:
+<i> 105</i>         # TODO: original has more options, but I&#x27;m not using them
+<i> 106</i>         # https://github.com/open-mmlab/mmdetection/blob/3b72b12fe9b14de906d1363982b9fba05e7d47c1/mmdet/datasets/builder.py#L145-L157
+<i> 107</i>
+<i> 108</i>         batch_sampler = <a class="call" href="#fn1" title="写一个有状态的 batch sampler">InfiniteGroupEachSampleInBatchSampler</a>(
+<i> 109</i>             dataset,
+<i> 110</i>             batch_size,
+<i> 111</i>             world_size,
+<i> 112</i>             rank,
+<i> 113</i>             seed=seed)
+<i> 114</i>         batch_size = 1
+<i> 115</i>         sampler = None</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn31">← 注册数据加载器、优化器与迭代钩子</a><a href="#fn32">→ 区分权重加载、恢复进度和恢复在线状态</a></div>
+</div>
+<div class="unit" id="fn32"><h3><em>07</em>区分权重加载、恢复进度和恢复在线状态</h3>
+<div class="signature">train_detector(model, dataset, cfg, distributed=False, validate=False, timestamp=None, meta=None)</div>
+<p>这里展示当前代码路径。resume 调回优化器和迭代计数，启用恢复采样进度时逐批推进 batch_sampler 而不解码图像。load_from 仅加载权重。两者在 runner.run 汇合，随后框架经训练步骤进入模型 forward。</p>
+<div class="explain">恢复采样器的索引次序无法重建上一批算出的历史 BEV，也不能重现每次裁剪的随机状态。下方训练设置单独记录本次实验实际恢复到哪一步。</div>
+<details><summary>对照实现　train.py · L323–339</summary>
+<div class="file"><a href="../../mmdet3d/apis/train.py">mmdet3d/apis/train.py</a></div>
+<pre><i> 323</i>     if cfg.resume_from:
+<i> 324</i>         runner.resume(cfg.resume_from, map_location=&#x27;cpu&#x27;)
+<i> 325</i>         if runner_type == &#x27;IterBasedRunner&#x27; and cfg.get(&#x27;resume_sampler_progress&#x27;, False):
+<i> 326</i>             # Reconstruct the deterministic group sampler at the completed
+<i> 327</i>             # optimizer-step boundary without decoding skipped samples.
+<i> 328</i>             for loader in data_loaders:
+<i> 329</i>                 sampler_iter = iter(loader.batch_sampler)
+<i> 330</i>                 for _ in range(runner.iter):
+<i> 331</i>                     next(sampler_iter)
+<i> 332</i>             logger.info(&#x27;Restored infinite scene sampler after %d completed batches.&#x27;, runner.iter)
+<i> 333</i>             core_model = runner.model.module
+<i> 334</i>             if hasattr(core_model, &#x27;do_history&#x27;):
+<i> 335</i>                 core_model.do_history = True
+<i> 336</i>                 logger.info(&#x27;Online history state starts fresh after resume (not checkpointed).&#x27;)
+<i> 337</i>     elif cfg.load_from:
+<i> 338</i>         runner.load_checkpoint(cfg.load_from)
+<i> 339</i>     runner.run(data_loaders, cfg.workflow)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn37">← 从 build_mmdet_dataloader 解开批采样器的别名</a><a href="#fn1">→ 写一个有状态的 batch sampler</a></div>
+</div>
+<div class="unit" id="fn1"><h3><em>08</em>写一个有状态的 batch sampler</h3>
+<div class="signature">InfiniteGroupEachSampleInBatchSampler.__iter__(self)<br>InfiniteGroupEachSampleInBatchSampler._infinite_group_indices(self)<br>InfiniteGroupEachSampleInBatchSampler._group_indices_per_global_sample_idx(global_sample_idx)</div>
+<p>设 rank 0 的一个槽依次读 A0、A1、A2。槽内 buffer 只在耗尽时更换序列，每步从队首弹一帧。全局槽序号决定在无限分组流里的起点，步长是 global batch。一个更新中 B=8，对应八条独立短序列，图像编码器一次实际看 48 张图。</p>
+<div class="explain">把 slot 误当成 8 个连续时刻会让缓存跨场景串用。检查未标记 start_of_sequence 的槽，其序列 ID 必须与上步一致。879 只是名义轮长，不能据此断言每轮恰好逐帧遍历。</div>
+<details><summary>对照实现　infinite_group_each_sample_in_batch_sampler.py · L98–125</summary>
+<div class="file"><a href="../../mmdet3d/datasets/samplers/infinite_group_each_sample_in_batch_sampler.py">mmdet3d/datasets/samplers/infinite_group_each_sample_in_batch_sampler.py</a></div>
+<pre><i>  98</i>
+<i>  99</i>     def _infinite_group_indices(self):
+<i> 100</i>         g = torch.Generator()
+<i> 101</i>         g.manual_seed(self.seed)
+<i> 102</i>         while True:
+<i> 103</i>             yield from torch.randperm(self.groups_num, generator=g).tolist()
+<i> 104</i>
+<i> 105</i>     def _group_indices_per_global_sample_idx(self, global_sample_idx):
+<i> 106</i>         yield from itertools.islice(self._infinite_group_indices(),
+<i> 107</i>                                     global_sample_idx,
+<i> 108</i>                                     None,
+<i> 109</i>                                     self.global_batch_size)
+<i> 110</i>
+<i> 111</i>     def __iter__(self):
+<i> 112</i>         while True:
+<i> 113</i>             curr_batch = []
+<i> 114</i>             for local_sample_idx in range(self.batch_size):
+<i> 115</i>                 if len(self.buffer_per_local_sample[local_sample_idx]) == 0:
+<i> 116</i>                     # Finished current group, refill with next group
+<i> 117</i>                     new_group_idx = next(self.group_indices_per_global_sample_idx[local_sample_idx])
+<i> 118</i>                     self.buffer_per_local_sample[local_sample_idx] = \
+<i> 119</i>                         copy.deepcopy(
+<i> 120</i>                             self.group_idx_to_sample_idxs[new_group_idx])
+<i> 121</i>
+<i> 122</i>                 curr_batch.append(self.buffer_per_local_sample[local_sample_idx].pop(0))
+<i> 123</i>
+<i> 124</i>             yield curr_batch
+<i> 125</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn32">← 区分权重加载、恢复进度和恢复在线状态</a><a href="#fn2">→ 把裁剪写进相机几何</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>09</em>把裁剪写进相机几何</h3>
+<div class="signature">PrepareImageInputs.sample_augmentation(H, W, flip=None, scale=None)<br>PrepareImageInputs.get_sensor2ego_transformation(cam_info, key_info, cam_name, ego_cam=None)</div>
+<p>取一次无翻转训练样本，比例 0.5 时 1600×900 变为 800×450。裁到 704×256，顶端要去 194 行。若横向起点 48，原中心 (800,450) 在旧连续坐标约定下落在 (352,31)。图和后变换矩阵必须共用这次随机抽样。</p>
+<div class="explain">单测应给同一个点先增强再逆变换，检查回到原像素。验证取 max(256/900,704/1600)=0.44，和训练抽样分开。</div>
+<details><summary>对照实现　loading.py · L1485–1521</summary>
+<div class="file"><a href="../../mmdet3d/datasets/pipelines/loading.py">mmdet3d/datasets/pipelines/loading.py</a></div>
+<pre><i>1485</i>     def sample_augmentation(self, H, W, flip=None, scale=None):
+<i>1486</i>         fH, fW = self.data_config[&#x27;input_size&#x27;]
+<i>1487</i>         H, W = self.data_config[&#x27;src_size&#x27;]
+<i>1488</i>         if self.is_train:
+<i>1489</i>             # resize = float(fW) / float(W)
+<i>1490</i>             # resize += np.random.uniform(*self.data_config[&#x27;resize&#x27;])
+<i>1491</i>             resize = np.random.uniform(*self.data_config[&quot;resize&quot;])
+<i>1492</i>             resize_dims = (int(W * resize), int(H * resize))
+<i>1493</i>             newW, newH = resize_dims
+<i>1494</i>             crop_h = int((1 - np.random.uniform(*self.data_config[&#x27;crop_h&#x27;])) *
+<i>1495</i>                          newH) - fH
+<i>1496</i>             crop_w = int(np.random.uniform(0, max(0, newW - fW)))
+<i>1497</i>             crop = (crop_w, crop_h, crop_w + fW, crop_h + fH)
+<i>1498</i>             flip = self.data_config[&#x27;flip&#x27;] and np.random.choice([0, 1])
+<i>1499</i>             rotate = np.random.uniform(*self.data_config[&#x27;rot&#x27;])
+<i>1500</i>         else:
+<i>1501</i>             # resize = float(fW) / float(W)
+<i>1502</i>             resize = max(fH / H, fW / W)
+<i>1503</i>             # resize += self.data_config.get(&#x27;resize_test&#x27;, 0.0)
+<i>1504</i>             if scale is not None:
+<i>1505</i>                 resize = scale
+<i>1506</i>             resize_dims = (int(W * resize), int(H * resize))
+<i>1507</i>             newW, newH = resize_dims
+<i>1508</i>             crop_h = int((1 - np.mean(self.data_config[&#x27;crop_h&#x27;])) * newH) - fH
+<i>1509</i>             crop_w = int(max(0, newW - fW) / 2)
+<i>1510</i>             crop = (crop_w, crop_h, crop_w + fW, crop_h + fH)
+<i>1511</i>             flip = False if flip is None else flip
+<i>1512</i>             rotate = 0
+<i>1513</i>         return resize, resize_dims, crop, flip, rotate
+<i>1514</i>
+<i>1515</i>     def get_sensor2ego_transformation(self,
+<i>1516</i>                                       cam_info,
+<i>1517</i>                                       key_info,
+<i>1518</i>                                       cam_name,
+<i>1519</i>                                       ego_cam=None):
+<i>1520</i>         if ego_cam is None:
+<i>1521</i>             ego_cam = cam_name</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 写一个有状态的 batch sampler</a><a href="#fn33">→ 沿 Python 方法解析找到 forward_train 的实现</a></div>
+</div>
+<div class="unit" id="fn33"><h3><em>10</em>沿 Python 方法解析找到 forward_train 的实现</h3>
+<div class="signature">Base3DDetector.forward(return_loss=True, **kwargs)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn13" title="从 forward_train 找到真正参与的规划分支">self.forward_train() ↓</a></div>
+<p>BEVPlanner 继承 CenterPoint，再经 MVXTwoStageDetector 继承 Base3DDetector。训练调用没有改写 return_loss=True 时，这个 forward 执行 self.forward_train(**kwargs)。self 是最外层 BEVPlanner 实例，因此执行该子类覆盖的方法。</p>
+<div class="explain">将 batch 对照到关键字。图像包按 img_inputs 绑定，其他字段可能经 kwargs 取出。模型处于 train 模式控制模块行为，return_loss 决定入口，二者是不同开关。</div>
+<details><summary>对照实现　base.py · L48–62</summary>
+<div class="file"><a href="../../mmdet3d/models/detectors/base.py">mmdet3d/models/detectors/base.py</a></div>
+<pre><i>  48</i>     def forward(self, return_loss=True, **kwargs):
+<i>  49</i>         &quot;&quot;&quot;Calls either forward_train or forward_test depending on whether
+<i>  50</i>         return_loss=True.
+<i>  51</i>
+<i>  52</i>         Note this setting will change the expected inputs. When
+<i>  53</i>         `return_loss=True`, img and img_metas are single-nested (i.e.
+<i>  54</i>         torch.Tensor and list[dict]), and when `resturn_loss=False`, img and
+<i>  55</i>         img_metas should be double nested (i.e.  list[torch.Tensor],
+<i>  56</i>         list[list[dict]]), with the outer list indicating test time
+<i>  57</i>         augmentations.
+<i>  58</i>         &quot;&quot;&quot;
+<i>  59</i>         if return_loss:
+<i>  60</i>             return <a class="call" href="#fn13" title="从 forward_train 找到真正参与的规划分支">self.forward_train</a>(**kwargs)
+<i>  61</i>         else:
+<i>  62</i>             return self.forward_test(**kwargs)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 把裁剪写进相机几何</a><a href="#fn13">→ 从 forward_train 找到真正参与的规划分支</a></div>
+</div>
+<div class="unit" id="fn13"><h3><em>11</em>从 forward_train 找到真正参与的规划分支</h3>
+<div class="signature">BEVPlanner.forward_train(points=None, img_metas=None, gt_bboxes_3d=None, gt_labels_3d=None, gt_labels=None, gt_bboxes=None, img_inputs=None, proposals=None, gt_bboxes_ignore=None, **kwargs)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn19" title="跟踪字典如何跨过检测器边界">self.extract_feat() ↓</a><a class="call" href="#fn16" title="在 forward 里区分预测值、缓存和坐标转换">self.planner_head() ↓</a><a class="call" href="#fn11" title="从有效误差一直推到解码器参数">self.planner_head.loss() ↓</a></div>
+<p>入口接收框架分发到本卡的 img_inputs、img_metas 和若干标签列表。前半段 extract_feat 返回字典，后半段检查 planner_head 是否挂载。将视觉字典、九维状态、命令、历史和未来轨迹传给规划头，得到 preds_plan_dicts。再单独给 loss 传未来、命令、掩码和预测。</p>
+<div class="explain">地图头未挂载时，第 570 行把 preds_map_dicts 置为 [None]，取末项后传入的是空值。同名输入出现在函数签名中并不说明它进入了预测。追踪返回值要看 ego_fut_preds 最终依赖哪些算子。关闭的检测、地图与运动头没有对应的优化项。</div>
+<details><summary>对照实现　bev_planner.py · L537–624</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 537</i>         results= <a class="call" href="#fn19" title="跟踪字典如何跨过检测器边界">self.extract_feat</a>(
+<i> 538</i>             points, img=img_inputs, img_metas=img_metas, **kwargs)
+<i> 539</i>         losses = dict()
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 567</i>         if self.with_specific_component(&#x27;map_head&#x27;):
+<i> 568</i>             loss_map_dict, preds_map_dicts = self.map_head.forward(results, img_metas,  kwargs[&#x27;map_gt_bboxes_3d&#x27;], kwargs[&#x27;map_gt_labels_3d&#x27;], return_loss=True)
+<i> 569</i>             losses.update(loss_map_dict)
+<i> 570</i>         else: preds_map_dicts = [None] # dummy
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 604</i>         if self.with_specific_component(&#x27;planner_head&#x27;):
+<i> 605</i>             preds_plan_dicts = <a class="call" href="#fn16" title="在 forward 里区分预测值、缓存和坐标转换">self.planner_head</a>(
+<i> 606</i>                 results,
+<i> 607</i>                 kwargs[&#x27;gt_ego_lcf_feat&#x27;],
+<i> 608</i>                 kwargs[&#x27;gt_ego_fut_cmd&#x27;],
+<i> 609</i>                 kwargs[&#x27;gt_ego_his_trajs&#x27;],
+<i> 610</i>                 kwargs[&#x27;gt_ego_fut_trajs&#x27;],
+<i> 611</i>                 img_metas=img_metas,
+<i> 612</i>                 map_results=preds_map_dicts[-1]
+<i> 613</i>             )
+<i> 614</i>             losses.update(
+<i> 615</i>                 <a class="call" href="#fn11" title="从有效误差一直推到解码器参数">self.planner_head.loss</a>(
+<i> 616</i>                     kwargs[&#x27;gt_ego_fut_trajs&#x27;],
+<i> 617</i>                     kwargs[&#x27;gt_ego_fut_cmd&#x27;],
+<i> 618</i>                     kwargs[&#x27;gt_ego_fut_masks&#x27;],
+<i> 619</i>                     preds_plan_dicts,
+<i> 620</i>                     img_metas,
+<i> 621</i>                 )
+<i> 622</i>             )
+<i> 623</i>
+<i> 624</i>         return losses</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn33">← 沿 Python 方法解析找到 forward_train 的实现</a><a href="#fn19">→ 跟踪字典如何跨过检测器边界</a></div>
+</div>
+<div class="unit" id="fn19"><h3><em>12</em>跟踪字典如何跨过检测器边界</h3>
+<div class="signature">BEVPlanner.extract_feat(points, img, img_metas, **kwargs)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="拆开 extract_feat 中的相机分支">self.extract_img_bev_feat() ↓</a></div>
+<p>训练入口调用 extract_feat，将原名 img_inputs 改为形参 img，元信息仍用 img_metas。results 从空字典开始，按已注册模块和有效输入决定调用哪些提取器。视觉路径通过 update 写入四个键，后续规划头直接读同一份特征。</p>
+<div class="explain">可以在 extract_img_bev_feat 返回和 planner_head 调用前核对 results 的键以及 img_bev_feat[0] 的形状。点云形参在通用接口里出现，当前规划路径没有激活对应编码器。</div>
+<details><summary>对照实现　bev_planner.py · L490–498</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 490</i>     def extract_feat(self, points, img, img_metas, **kwargs):
+<i> 491</i>         &quot;&quot;&quot;Extract features from images and points.&quot;&quot;&quot;
+<i> 492</i>         results={}
+<i> 493</i>         if img is not None and self.with_specific_component(&#x27;image_encoder&#x27;):
+<i> 494</i>             results.update(<a class="call" href="#fn14" title="拆开 extract_feat 中的相机分支">self.extract_img_bev_feat</a>(img, img_metas, **kwargs))
+<i> 495</i>         if points is not None and self.with_specific_component(&#x27;pts_voxel_encoder&#x27;):
+<i> 496</i>             results.update(self.extract_lidar_bev_feat(points, img, img_metas))
+<i> 497</i>
+<i> 498</i>         return results</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn13">← 从 forward_train 找到真正参与的规划分支</a><a href="#fn14">→ 拆开 extract_feat 中的相机分支</a></div>
+</div>
+<div class="unit" id="fn14"><h3><em>13</em>拆开 extract_feat 中的相机分支</h3>
+<div class="signature">BEVPlanner.extract_img_bev_feat(img, img_metas, **kwargs)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn18" title="分辨主干批维与相机维">self.image_encoder() ↓</a><a class="call" href="#fn20" title="逐列复原深度网络的条件向量">self.depth_net.get_mlp_input() ↓</a><a class="call" href="#fn15" title="从共享特征分出语义与深度概率">self.depth_net() ↓</a><a class="call" href="#fn22" title="沿 forward → view_transform → view_transform_core 追踪参数">self.forward_projection() ↓</a><a class="call" href="#fn8" title="逐步维护历史队列">self.fuse_history() ↓</a><a class="call" href="#fn24" title="定位 BEV 编码器与列表包装">self.bev_encoder() ↓</a></div>
+<p>img[0] 是图像。img[1:7] 按 R、t、K、post_rot、post_tran、bda 传递。image_encoder 返回用于投影的特征和多尺度分支，前者交给 depth_net，几何参数既构成它的条件又交给 forward_projection。V0 继续调用 fuse_history 和 bev_encoder。返回字典的 img_bev_feat 始终包成列表。</p>
+<div class="explain">若直接拿结果列表做 flatten，先会遇到类型错误。img_bev_feat[0] 取唯一的输出尺度，形状仍为 [B,256,128,128]，没有丢掉第 0 以外的样本。</div>
+<details><summary>对照实现　bev_planner.py · L413–474</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 413</i>     def extract_img_bev_feat(self, img, img_metas, **kwargs):
+<i> 414</i>         &quot;&quot;&quot;Extract features of images.&quot;&quot;&quot;
+<i> 415</i>
+<i> 416</i>         return_map = {}
+<i> 417</i>
+<i> 418</i>         context, mlvl_context = <a class="call" href="#fn18" title="分辨主干批维与相机维">self.image_encoder</a>(img[0])
+<i> 419</i>
+<i> 420</i>         cam_params = img[1:7]
+<i> 421</i>         if self.with_specific_component(&#x27;depth_net&#x27;):
+<i> 422</i>             mlp_input = <a class="call" href="#fn20" title="逐列复原深度网络的条件向量">self.depth_net.get_mlp_input</a>(*cam_params)
+<i> 423</i>             context, depth = <a class="call" href="#fn15" title="从共享特征分出语义与深度概率">self.depth_net</a>(context, mlp_input)
+<i> 424</i>         else:
+<i> 425</i>             depth=None
+<i> 426</i>
+<i> 427</i>
+<i> 428</i>         if self.with_specific_component(&#x27;forward_projection&#x27;):
+<i> 429</i>             bev_feat = <a class="call" href="#fn22" title="沿 forward → view_transform → view_transform_core 追踪参数">self.forward_projection</a>(cam_params, context, depth, **kwargs)
+<i> 430</i>         else:
+<i> 431</i>             bev_feat = None
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 458</i>         # Fuse History
+<i> 459</i>         if self.fuse_history_bev:
+<i> 460</i>             bev_feat = <a class="call" href="#fn8" title="逐步维护历史队列">self.fuse_history</a>(bev_feat, img_metas, img[6])
+<i> 461</i>
+<i> 462</i>         if self.with_ego_status:
+<i> 463</i>             can_bus_info = torch.cat(kwargs[&#x27;can_bus_info&#x27;])
+<i> 464</i>             bev_feat = bev_feat + self.can_bus_mlp(can_bus_info)[:, :, None, None]
+<i> 465</i>
+<i> 466</i>         bev_feat = <a class="call" href="#fn24" title="定位 BEV 编码器与列表包装">self.bev_encoder</a>(bev_feat)
+<i> 467</i>
+<i> 468</i>
+<i> 469</i>         return_map[&#x27;context&#x27;] = mlvl_context if self.yolox_use_ml_feats else context
+<i> 470</i>         return_map[&#x27;depth&#x27;] = depth
+<i> 471</i>         return_map[&#x27;cam_params&#x27;] = cam_params
+<i> 472</i>         return_map[&#x27;img_bev_feat&#x27;] = bev_feat
+<i> 473</i>
+<i> 474</i>         return return_map</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn19">← 跟踪字典如何跨过检测器边界</a><a href="#fn18">→ 分辨主干批维与相机维</a></div>
+</div>
+<div class="unit" id="fn18"><h3><em>14</em>分辨主干批维与相机维</h3>
+<div class="signature">BEVPlanner.image_encoder(img)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn23" title="进入 CustomFPN 追踪两级特征相加">self.img_neck() ↓</a></div>
+<p>把 [8,6,3,256,704] 按连续的 B、N 两维展开。R50 将 48 张图作为独立图像处理，返回两个尺度。CustomFPN 把它们变成单张 [48,256,16,44]。恢复 [8,6,256,16,44] 后，同一对象既作为 context 返回，又装进列表供多尺度接口使用。</p>
+<div class="explain">第 b 个样本的第 n 台相机始终对应行 6b+n。若先交换两个轴再 reshape，程序仍能跑通，深度网络却会把错误相机的特征和标定一一配对。本配置使用张量返回分支。</div>
+<details><summary>对照实现　bev_planner.py · L203–227</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 203</i>     def image_encoder(self, img):
+<i> 204</i>         &quot;&quot;&quot;
+<i> 205</i>         Return (single_scale_context, multi_scale_context:[List])
+<i> 206</i>
+<i> 207</i>         single scale_context are counsumed by forward projection
+<i> 208</i>         multi_scale_context are consumed by some perception heads like yolox
+<i> 209</i>         &quot;&quot;&quot;
+<i> 210</i>         imgs = img
+<i> 211</i>         B, N, C, imH, imW = imgs.shape
+<i> 212</i>         imgs = imgs.view(B * N, C, imH, imW)
+<i> 213</i>         if self.use_grid_mask:
+<i> 214</i>             imgs = self.grid_mask(imgs)
+<i> 215</i>         x = self.img_backbone(imgs)
+<i> 216</i>
+<i> 217</i>         if self.with_img_neck:
+<i> 218</i>             x_list = <a class="call" href="#fn23" title="进入 CustomFPN 追踪两级特征相加">self.img_neck</a>(x)
+<i> 219</i>             if type(x_list) in [list, tuple]:
+<i> 220</i>                 x_list = list(x_list)
+<i> 221</i>                 for i, x in enumerate(x_list):
+<i> 222</i>                     _, output_dim, ouput_H, output_W = x.shape
+<i> 223</i>                     x_list[i] = x.view(B, N, output_dim, ouput_H, output_W)
+<i> 224</i>                 return x_list[1], x_list
+<i> 225</i>             else:
+<i> 226</i>                 _, output_dim, ouput_H, output_W = x_list.shape
+<i> 227</i>                 return x_list.view(B, N, output_dim, ouput_H, output_W), [x_list.view(B, N, output_dim, ouput_H, output_W)]</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn14">← 拆开 extract_feat 中的相机分支</a><a href="#fn23">→ 进入 CustomFPN 追踪两级特征相加</a></div>
+</div>
+<div class="unit" id="fn23"><h3><em>15</em>进入 CustomFPN 追踪两级特征相加</h3>
+<div class="signature">CustomFPN.forward(inputs)</div>
+<p>C4 的形状是 [6B,1024,16,44]，C5 是 [6B,2048,8,22]。各自过侧向卷积降到 256 通道。把深层输出插值到浅层的 16×44，再逐元素相加。out_ids=[0] 对融合层做一次输出卷积，num_outs=1 不增加额外尺度。</p>
+<div class="explain">若用通道拼接，下一层的输入就变为 512，和已定义的卷积不兼容。函数最后取 outs[0]，它已经是所有图像共用的一整个四维张量。</div>
+<details><summary>对照实现　fpn.py · L157–206</summary>
+<div class="file"><a href="../../mmdet3d/models/necks/fpn.py">mmdet3d/models/necks/fpn.py</a></div>
+<pre><i> 157</i>     def forward(self, inputs):
+<i> 158</i>         &quot;&quot;&quot;Forward function.&quot;&quot;&quot;
+<i> 159</i>         assert len(inputs) == len(self.in_channels)
+<i> 160</i>
+<i> 161</i>         # build laterals
+<i> 162</i>         laterals = [
+<i> 163</i>             lateral_conv(inputs[i + self.start_level])
+<i> 164</i>             for i, lateral_conv in enumerate(self.lateral_convs)
+<i> 165</i>         ]
+<i> 166</i>
+<i> 167</i>         # build top-down path
+<i> 168</i>         used_backbone_levels = len(laterals)
+<i> 169</i>         for i in range(used_backbone_levels - 1, 0, -1):
+<i> 170</i>             # In some cases, fixing `scale factor` (e.g. 2) is preferred, but
+<i> 171</i>             #  it cannot co-exist with `size` in `F.interpolate`.
+<i> 172</i>             if &#x27;scale_factor&#x27; in self.upsample_cfg:
+<i> 173</i>                 laterals[i - 1] += F.interpolate(laterals[i],
+<i> 174</i>                                                  **self.upsample_cfg)
+<i> 175</i>             else:
+<i> 176</i>                 prev_shape = laterals[i - 1].shape[2:]
+<i> 177</i>                 laterals[i - 1] += F.interpolate(
+<i> 178</i>                     laterals[i], size=prev_shape, **self.upsample_cfg)
+<i> 179</i>
+<i> 180</i>         # build outputs
+<i> 181</i>         # part 1: from original levels
+<i> 182</i>         outs = [self.fpn_convs[i](laterals[i]) for i in self.out_ids]
+<i> 183</i>         # part 2: add extra levels
+<i> 184</i>         if self.num_outs &gt; len(outs):
+<i> 185</i>             # use max pool to get more levels on top of outputs
+<i> 186</i>             # (e.g., Faster R-CNN, Mask R-CNN)
+<i> 187</i>             if not self.add_extra_convs:
+<i> 188</i>                 for i in range(self.num_outs - used_backbone_levels):
+<i> 189</i>                     outs.append(F.max_pool2d(outs[-1], 1, stride=2))
+<i> 190</i>             # add conv layers on top of original feature maps (RetinaNet)
+<i> 191</i>             else:
+<i> 192</i>                 if self.add_extra_convs == &#x27;on_input&#x27;:
+<i> 193</i>                     extra_source = inputs[self.backbone_end_level - 1]
+<i> 194</i>                 elif self.add_extra_convs == &#x27;on_lateral&#x27;:
+<i> 195</i>                     extra_source = laterals[-1]
+<i> 196</i>                 elif self.add_extra_convs == &#x27;on_output&#x27;:
+<i> 197</i>                     extra_source = outs[-1]
+<i> 198</i>                 else:
+<i> 199</i>                     raise NotImplementedError
+<i> 200</i>                 outs.append(self.fpn_convs[used_backbone_levels](extra_source))
+<i> 201</i>                 for i in range(used_backbone_levels + 1, self.num_outs):
+<i> 202</i>                     if self.relu_before_extra_convs:
+<i> 203</i>                         outs.append(self.fpn_convs[i](F.relu(outs[-1])))
+<i> 204</i>                     else:
+<i> 205</i>                         outs.append(self.fpn_convs[i](outs[-1]))
+<i> 206</i>         return outs[0]</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn18">← 分辨主干批维与相机维</a><a href="#fn3">→ 复原相机条件化的两条支路</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>16</em>复原相机条件化的两条支路</h3>
+<div class="signature">CM_DepthNet.__init__(in_channels=512, context_channels=64, depth_channels=118, mid_channels=512, use_dcn=True, downsample=16, grid_config=None, loss_depth_weight=3.0, with_cp=False, se_depth_map=False, sid=False, bias=0.0, input_size=None, aspp_mid_channels=-1, use_aspp=True)</div>
+<p>R50 的 C4 保留空间，C5 引入更深语义。FPN 输出每张 [256,16,44]。DepthNet 先以 3×3 卷积升到默认的 512 通道。条件向量由 fx、fy、cx、cy 共 4 项，图像仿射 6 项，BEV 增强 5 项，逐行展开的 [R|t] 12 项串成。对 48 条相机记录做 BN1d，再各走一个 MLP，输出 [48,512,1,1]，广播调制整张特征。</p>
+<div class="explain">上下文支路用 1×1 读出 80 维。深度支路经三个 BasicBlock、ASPP 和 1×1 输出 118 维。只在深度轴归一，检查每个 (b,n,h,w) 的 118 项和为 1。两个头共用输入特征，各自有一套门参数。</div>
+<details><summary>对照实现　depth_net.py · L263–337</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/modules/depth_net.py">mmdet3d/models/fbbev/modules/depth_net.py</a></div>
+<pre><i> 263</i>     def __init__(self,
+<i> 264</i>                  in_channels=512,
+<i> 265</i>                  context_channels=64,
+<i> 266</i>                  depth_channels=118,
+<i> 267</i>                  mid_channels=512,
+<i> 268</i>                  use_dcn=True,
+<i> 269</i>                  downsample=16,
+<i> 270</i>                  grid_config=None,
+<i> 271</i>                  loss_depth_weight=3.0,
+<i> 272</i>                  with_cp=False,
+<i> 273</i>                  se_depth_map=False,
+<i> 274</i>                  sid=False,
+<i> 275</i>                  bias=0.0,
+<i> 276</i>                  input_size=None,
+<i> 277</i>                  aspp_mid_channels=-1,
+<i> 278</i>                  use_aspp=True):
+<i> 279</i>         super(CM_DepthNet, self).__init__()
+<i> 280</i>         self.fp16_enable=False
+<i> 281</i>         self.sid=sid
+<i> 282</i>         self.with_cp = with_cp
+<i> 283</i>         self.downsample = downsample
+<i> 284</i>         self.grid_config = grid_config
+<i> 285</i>         self.loss_depth_weight = loss_depth_weight
+<i> 286</i>         self.reduce_conv = nn.Sequential(
+<i> 287</i>             nn.Conv2d(
+<i> 288</i>                 in_channels, mid_channels, kernel_size=3, stride=1, padding=1),
+<i> 289</i>             nn.BatchNorm2d(mid_channels),
+<i> 290</i>             nn.ReLU(inplace=True),
+<i> 291</i>         )
+<i> 292</i>         self.context_channels = context_channels
+<i> 293</i>         self.depth_channels = depth_channels
+<i> 294</i>         self.se_depth_map = se_depth_map
+<i> 295</i>         self.context_conv = nn.Conv2d(
+<i> 296</i>             mid_channels, context_channels, kernel_size=1, stride=1, padding=0)
+<i> 297</i>         self.bn = nn.BatchNorm1d(27)
+<i> 298</i>         self.depth_mlp = Mlp(27, mid_channels, mid_channels)
+<i> 299</i>         self.depth_se = SELayer(mid_channels)  # NOTE: add camera-aware
+<i> 300</i>         self.context_mlp = Mlp(27, mid_channels, mid_channels)
+<i> 301</i>         self.context_se = SELayer(mid_channels)  # NOTE: add camera-aware
+<i> 302</i>         depth_conv_input_channels = mid_channels
+<i> 303</i>         downsample = None
+<i> 304</i>
+<i> 305</i>         depth_conv_list = [
+<i> 306</i>            BasicBlock(depth_conv_input_channels, mid_channels,
+<i> 307</i>                                       downsample=downsample),
+<i> 308</i>             BasicBlock(mid_channels, mid_channels),
+<i> 309</i>             BasicBlock(mid_channels, mid_channels),
+<i> 310</i>         ]
+<i> 311</i>         if use_aspp:
+<i> 312</i>             if aspp_mid_channels &lt; 0:
+<i> 313</i>                 aspp_mid_channels = mid_channels
+<i> 314</i>             depth_conv_list.append(ASPP(mid_channels, aspp_mid_channels))
+<i> 315</i>         if use_dcn:
+<i> 316</i>             depth_conv_list.append(
+<i> 317</i>                 build_conv_layer(
+<i> 318</i>                     cfg=dict(
+<i> 319</i>                         type=&#x27;DCN&#x27;,
+<i> 320</i>                         in_channels=mid_channels,
+<i> 321</i>                         out_channels=mid_channels,
+<i> 322</i>                         kernel_size=3,
+<i> 323</i>                         padding=1,
+<i> 324</i>                         groups=4,
+<i> 325</i>                         im2col_step=128,
+<i> 326</i>                     )))
+<i> 327</i>         depth_conv_list.append(
+<i> 328</i>             nn.Conv2d(
+<i> 329</i>                 mid_channels,
+<i> 330</i>                 depth_channels,
+<i> 331</i>                 kernel_size=1,
+<i> 332</i>                 stride=1,
+<i> 333</i>                 padding=0))
+<i> 334</i>         self.depth_conv = nn.Sequential(*depth_conv_list)
+<i> 335</i>
+<i> 336</i>
+<i> 337</i>   </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn23">← 进入 CustomFPN 追踪两级特征相加</a><a href="#fn20">→ 逐列复原深度网络的条件向量</a></div>
+</div>
+<div class="unit" id="fn20"><h3><em>17</em>逐列复原深度网络的条件向量</h3>
+<div class="signature">CM_DepthNet.get_mlp_input(rot, tran, intrin, post_rot, post_tran, bda)</div>
+<p>四个内参按 fx、fy、cx、cy 排列。两行图像仿射各写入两个线性系数和一个平移量。BEV 增强矩阵取左上 2×2 以及右下角，共五项。最后把 R 与列向量 t 横拼后逐行展平，得到 4+6+5+12=27。BDA 在相机维复制，外参按相机独立写入。</p>
+<div class="explain">用单位旋转、平移 (1,2,3) 检查零起始的第 18、22、26 列，分别应为 1、2、3。若最后三列直接填平移，维数正确也会破坏与权重的对齐。</div>
+<details><summary>对照实现　depth_net.py · L372–396</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/modules/depth_net.py">mmdet3d/models/fbbev/modules/depth_net.py</a></div>
+<pre><i> 372</i>     def get_mlp_input(self, rot, tran, intrin, post_rot, post_tran, bda):
+<i> 373</i>         B, N, _, _ = rot.shape
+<i> 374</i>         bda = bda.view(B, 1, 3, 3).repeat(1, N, 1, 1)
+<i> 375</i>         mlp_input = torch.stack([
+<i> 376</i>             intrin[:, :, 0, 0],
+<i> 377</i>             intrin[:, :, 1, 1],
+<i> 378</i>             intrin[:, :, 0, 2],
+<i> 379</i>             intrin[:, :, 1, 2],
+<i> 380</i>             post_rot[:, :, 0, 0],
+<i> 381</i>             post_rot[:, :, 0, 1],
+<i> 382</i>             post_tran[:, :, 0],
+<i> 383</i>             post_rot[:, :, 1, 0],
+<i> 384</i>             post_rot[:, :, 1, 1],
+<i> 385</i>             post_tran[:, :, 1],
+<i> 386</i>             bda[:, :, 0, 0],
+<i> 387</i>             bda[:, :, 0, 1],
+<i> 388</i>             bda[:, :, 1, 0],
+<i> 389</i>             bda[:, :, 1, 1],
+<i> 390</i>             bda[:, :, 2, 2],
+<i> 391</i>         ],
+<i> 392</i>                                 dim=-1)
+<i> 393</i>         sensor2ego = torch.cat([rot, tran.reshape(B, N, 3, 1)],
+<i> 394</i>                                dim=-1).reshape(B, N, -1)
+<i> 395</i>         mlp_input = torch.cat([mlp_input, sensor2ego], dim=-1)
+<i> 396</i>         return mlp_input</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 复原相机条件化的两条支路</a><a href="#fn15">→ 从共享特征分出语义与深度概率</a></div>
+</div>
+<div class="unit" id="fn15"><h3><em>18</em>从共享特征分出语义与深度概率</h3>
+<div class="signature">CM_DepthNet.forward(x, mlp_input)</div>
+<p>特征临时并入 6B 张图。第一支把条件投为上下文用的激励向量，门控 512 个通道再降到 80。第二支从同一共享特征重新计算门，输出 [6B,118,16,44]。softmax 在维 1 执行，此时相机仍在批维。返回元组时恢复相机维。</p>
+<div class="explain">交换返回元组会使 LSS 中像素索引与深度索引失配。检查每个像素有 80 个内容通道，深度概率之和约为 1，恢复相机维后的求和维度应改成 2。</div>
+<details><summary>对照实现　depth_net.py · L339–369</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/modules/depth_net.py">mmdet3d/models/fbbev/modules/depth_net.py</a></div>
+<pre><i> 339</i>     def forward(self, x, mlp_input):
+<i> 340</i>
+<i> 341</i>         # if not  x.requires_grad:
+<i> 342</i>         x = x.to(torch.float32) # FIX distill type error
+<i> 343</i>         mlp_input = self.bn(mlp_input.reshape(-1, mlp_input.shape[-1]))
+<i> 344</i>         B, N, C, H, W = x.shape
+<i> 345</i>         x = x.view(B * N, C, H, W)
+<i> 346</i>         if self.with_cp and x.requires_grad:
+<i> 347</i>             x = cp.checkpoint(self.reduce_conv, x)
+<i> 348</i>         else:
+<i> 349</i>             x = self.reduce_conv(x)
+<i> 350</i>         context_se = self.context_mlp(mlp_input)[..., None, None]
+<i> 351</i>         if self.with_cp and x.requires_grad:
+<i> 352</i>             context = cp.checkpoint(self.context_se, x, context_se)
+<i> 353</i>         else:
+<i> 354</i>             context = self.context_se(x, context_se)
+<i> 355</i>         context = self.context_conv(context)
+<i> 356</i>         depth_se = self.depth_mlp(mlp_input)[..., None, None]
+<i> 357</i>         depth = self.depth_se(x, depth_se)
+<i> 358</i>
+<i> 359</i>
+<i> 360</i>
+<i> 361</i>         if self.with_cp and depth.requires_grad:
+<i> 362</i>             depth = cp.checkpoint(self.depth_conv, depth)
+<i> 363</i>         else:
+<i> 364</i>             depth = self.depth_conv(depth)
+<i> 365</i>         depth = depth.softmax(dim=1)
+<i> 366</i>         context = context.view(B, N,  self.context_channels, H, W)
+<i> 367</i>         depth = depth.view(B, N, self.depth_channels, H, W)
+<i> 368</i>
+<i> 369</i>         return context, depth</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn20">← 逐列复原深度网络的条件向量</a><a href="#fn22">→ 沿 forward → view_transform → view_transform_core 追踪参数</a></div>
+</div>
+<div class="unit" id="fn22"><h3><em>19</em>沿 forward → view_transform → view_transform_core 追踪参数</h3>
+<div class="signature">LSSViewTransformerFunction.view_transform_core(cam_params, depth, tran_feat)<br>LSSViewTransformerFunction.forward(cam_params, context, depth, **kwargs)<br>LSSViewTransformerFunction.view_transform(cam_params, depth, tran_feat)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn5" title="从一个像素反推米制位置">self.get_lidar_coor() ↓</a><a class="call" href="#fn7" title="理解深度为什么能被训练">self.voxel_pooling_v2() ↓</a></div>
+<p>外层约定是标定、内容、概率。forward 在调用内层时调换后两项，内层形参依次为 cam_params、depth 和 tran_feat。训练按每批标定调用 get_lidar_coor，再将坐标、118 桶概率和 80 维特征交给 voxel_pooling_v2。</p>
+<div class="explain">视锥像素与深度轴可预先生成。相机几何会随裁剪与翻转变化，复用上批格号会把内容累积到错误的 BEV 格。用相同图像配两组 post_tran 就能检查这个错误。</div>
+<details><summary>对照实现　view_transformer.py · L284–325</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py">mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py</a></div>
+<pre><i> 284</i>     def view_transform_core(self, cam_params, depth, tran_feat):
+<i> 285</i>
+<i> 286</i>
+<i> 287</i>         # Lift-Splat
+<i> 288</i>         if self.accelerate:
+<i> 289</i>             feat = tran_feat # tran_feat.view(B, N, self.out_channels, H, W)
+<i> 290</i>             feat = feat.permute(0, 1, 3, 4, 2)
+<i> 291</i>             depth = depth #.view(B, N, self.D, H, W)
+<i> 292</i>             bev_feat_shape = (depth.shape[0], int(self.grid_size[2]),
+<i> 293</i>                               int(self.grid_size[1]), int(self.grid_size[0]),
+<i> 294</i>                               feat.shape[-1])  # (B, Z, Y, X, C)
+<i> 295</i>             bev_feat = bev_pool_v2(depth, feat, self.ranks_depth,
+<i> 296</i>                                    self.ranks_feat, self.ranks_bev,
+<i> 297</i>                                    bev_feat_shape, self.interval_starts,
+<i> 298</i>                                    self.interval_lengths)
+<i> 299</i>
+<i> 300</i>             bev_feat = bev_feat.squeeze(2)
+<i> 301</i>         else:
+<i> 302</i>             coor = <a class="call" href="#fn5" title="从一个像素反推米制位置">self.get_lidar_coor</a>(*cam_params)
+<i> 303</i>             bev_feat = <a class="call" href="#fn7" title="理解深度为什么能被训练">self.voxel_pooling_v2</a>(
+<i> 304</i>                 coor, depth,
+<i> 305</i>                 tran_feat)
+<i> 306</i>         return bev_feat
+<i> 307</i>
+<i> 308</i>     def view_transform(self, cam_params, depth, tran_feat):
+<i> 309</i>         if self.accelerate:
+<i> 310</i>             self.pre_compute(cam_params)
+<i> 311</i>
+<i> 312</i>         return self.view_transform_core(cam_params, depth, tran_feat)
+<i> 313</i>
+<i> 314</i>     def forward(self, cam_params, context, depth,  **kwargs):
+<i> 315</i>         &quot;&quot;&quot;Transform image-view feature into bird-eye-view feature.
+<i> 316</i>
+<i> 317</i>         Args:
+<i> 318</i>             cam_params (list(torch.tensor)): of (rots, trans,
+<i> 319</i>                 intrins, post_rots, post_trans)
+<i> 320</i>
+<i> 321</i>         Returns:
+<i> 322</i>             torch.tensor: Bird-eye-view feature in shape (B, C, H_BEV, W_BEV)
+<i> 323</i>         &quot;&quot;&quot;
+<i> 324</i>
+<i> 325</i>         return self.view_transform(cam_params, depth, context)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn15">← 从共享特征分出语义与深度概率</a><a href="#fn4">→ 创建视锥时确定每根射线</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>20</em>创建视锥时确定每根射线</h3>
+<div class="signature">LSSViewTransformerFunction.create_frustum(depth_cfg, input_size, downsample)</div>
+<p>先得到 [118,16,44,3] 的 (u,v,d)。索引 (k,i,j) 对应 (703j/43,255i/15,1+0.5k)。这里用两个端点等距插值，第一根射线过 (0,0)，最后一根过 (703,255)。把模板广播到 B 和相机维，标定各自独立。</p>
+<div class="explain">不要直接替换为 16j+7.5。二者射线会不同，即使输出形状完全相同。</div>
+<details><summary>对照实现　view_transformer.py · L98–109</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py">mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py</a></div>
+<pre><i>  98</i>         H_in, W_in = input_size
+<i>  99</i>         H_feat, W_feat = H_in // downsample, W_in // downsample
+<i> 100</i>         d = torch.arange(*depth_cfg, dtype=torch.float)\
+<i> 101</i>             .view(-1, 1, 1).expand(-1, H_feat, W_feat)
+<i> 102</i>         self.D = d.shape[0]
+<i> 103</i>         x = torch.linspace(0, W_in - 1, W_feat,  dtype=torch.float)\
+<i> 104</i>             .view(1, 1, W_feat).expand(self.D, H_feat, W_feat)
+<i> 105</i>         y = torch.linspace(0, H_in - 1, H_feat,  dtype=torch.float)\
+<i> 106</i>             .view(1, H_feat, 1).expand(self.D, H_feat, W_feat)
+<i> 107</i>
+<i> 108</i>         # D x H x W x 3
+<i> 109</i>         self.frustum = torch.stack((x, y, d), -1)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn22">← 沿 forward → view_transform → view_transform_core 追踪参数</a><a href="#fn5">→ 从一个像素反推米制位置</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>21</em>从一个像素反推米制位置</h3>
+<div class="signature">LSSViewTransformerFunction.get_lidar_coor(rots, trans, cam2imgs, post_rots, post_trans, bda)</div>
+<p>对 [u,v,d] 先减后平移，再左乘后旋转的逆。还原后取 [u₀d,v₀d,d] 左乘 K⁻¹，再乘 R、加 t，最后左乘 BDA。若内参主点为 (352,128)，焦距均为 400，撤销增强后像素 (392,128)、d=10，则相机点恰为 (1,0,10) m。</p>
+<div class="explain">矩阵作用对象是列向量。若用行向量批处理需转置矩阵。几何层输出 [8,6,118,16,44,3]，其最后三维是空间坐标，尚未乘视觉特征。</div>
+<details><summary>对照实现　view_transformer.py · L149–168</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py">mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py</a></div>
+<pre><i> 149</i>             return points.reshape(B, N, *shape).to(rots.dtype).contiguous()
+<i> 150</i>
+<i> 151</i>         # post-transformation
+<i> 152</i>         # B x N x D x H x W x 3
+<i> 153</i>
+<i> 154</i>         points = self.frustum.to(rots) - post_trans.view(B, N, 1, 1, 1, 3)
+<i> 155</i>         points = torch.inverse(post_rots).view(B, N, 1, 1, 1, 3, 3)\
+<i> 156</i>             .matmul(points.unsqueeze(-1))
+<i> 157</i>
+<i> 158</i>         # cam_to_ego
+<i> 159</i>         points = torch.cat(
+<i> 160</i>             (points[..., :2, :] * points[..., 2:3, :], points[..., 2:3, :]), 5)
+<i> 161</i>         combine = rots.matmul(torch.inverse(cam2imgs))
+<i> 162</i>         points = combine.view(B, N, 1, 1, 1, 3, 3).matmul(points).squeeze(-1)
+<i> 163</i>         points += trans.view(B, N, 1, 1, 1, 3)
+<i> 164</i>         # Explicit batch dimensions avoid the PPU singleton-broadcast matmul
+<i> 165</i>         # path, which corrupts batch-1 geometry. Same transform for every point.
+<i> 166</i>         point_shape = points.shape
+<i> 167</i>         points = torch.bmm(bda, points.reshape(B, -1, 3).transpose(1, 2))
+<i> 168</i>         points = points.transpose(1, 2).reshape(point_shape).contiguous()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 创建视锥时确定每根射线</a><a href="#fn6">→ 不展开 80 维视锥也能聚合</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>22</em>不展开 80 维视锥也能聚合</h3>
+<div class="signature">LSSViewTransformerFunction.voxel_pooling_prepare_v2(coor)</div>
+<p>每个投影假设有三个扁平索引。r_depth 逐假设唯一，r_feat 同一像素的 118 个深度共享，r_bev=((b·Z+z)·Y+y)·X+x。按 r_bev 排序时另外两个索引跟着同一置换。取每个新值的首位置，并用相邻首位置作差得到区间长度。</p>
+<div class="explain">例子中格号 [9,4,9,9] 排成 [4,9,9,9]，起点 [0,1]、长度 [1,3]。V0 归一坐标后用 long 截断，−0.2 会变成 0，负侧边界与 floor 有差别。</div>
+<details><summary>对照实现　view_transformer.py · L231–276</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py">mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py</a></div>
+<pre><i> 231</i>         B, N, D, H, W, _ = coor.shape
+<i> 232</i>         num_points = B * N * D * H * W
+<i> 233</i>         # record the index of selected points for acceleration purpose
+<i> 234</i>         ranks_depth = torch.range(
+<i> 235</i>             0, num_points - 1, dtype=torch.int, device=coor.device)
+<i> 236</i>         ranks_feat = torch.range(
+<i> 237</i>             0, num_points // D - 1, dtype=torch.int, device=coor.device)
+<i> 238</i>         ranks_feat = ranks_feat.reshape(B, N, 1, H, W)
+<i> 239</i>         ranks_feat = ranks_feat.expand(B, N, D, H, W).flatten()
+<i> 240</i>         # convert coordinate into the voxel space
+<i> 241</i>         coor = ((coor - self.grid_lower_bound.to(coor)) /
+<i> 242</i>                 self.grid_interval.to(coor))
+<i> 243</i>         coor = coor.long().view(num_points, 3)
+<i> 244</i>         batch_idx = torch.range(0, B - 1).reshape(B, 1). \
+<i> 245</i>             expand(B, num_points // B).reshape(num_points, 1).to(coor)
+<i> 246</i>         coor = torch.cat((coor, batch_idx), 1)
+<i> 247</i>
+<i> 248</i>         # filter out points that are outside box
+<i> 249</i>         kept = (coor[:, 0] &gt;= 0) &amp; (coor[:, 0] &lt; self.grid_size[0]) &amp; \
+<i> 250</i>                (coor[:, 1] &gt;= 0) &amp; (coor[:, 1] &lt; self.grid_size[1]) &amp; \
+<i> 251</i>                (coor[:, 2] &gt;= 0) &amp; (coor[:, 2] &lt; self.grid_size[2])
+<i> 252</i>         if len(kept) == 0:
+<i> 253</i>             return None, None, None, None, None
+<i> 254</i>         coor, ranks_depth, ranks_feat = \
+<i> 255</i>             coor[kept], ranks_depth[kept], ranks_feat[kept]
+<i> 256</i>         # get tensors from the same voxel next to each other
+<i> 257</i>         ranks_bev = coor[:, 3] * (
+<i> 258</i>             self.grid_size[2] * self.grid_size[1] * self.grid_size[0])
+<i> 259</i>         ranks_bev += coor[:, 2] * (self.grid_size[1] * self.grid_size[0])
+<i> 260</i>         ranks_bev += coor[:, 1] * self.grid_size[0] + coor[:, 0]
+<i> 261</i>         order = ranks_bev.argsort()
+<i> 262</i>         ranks_bev, ranks_depth, ranks_feat = \
+<i> 263</i>             ranks_bev[order], ranks_depth[order], ranks_feat[order]
+<i> 264</i>
+<i> 265</i>         kept = torch.ones(
+<i> 266</i>             ranks_bev.shape[0], device=ranks_bev.device, dtype=torch.bool)
+<i> 267</i>         kept[1:] = ranks_bev[1:] != ranks_bev[:-1]
+<i> 268</i>         interval_starts = torch.where(kept)[0].int()
+<i> 269</i>         if len(interval_starts) == 0:
+<i> 270</i>             return None, None, None, None, None
+<i> 271</i>         interval_lengths = torch.zeros_like(interval_starts)
+<i> 272</i>         interval_lengths[:-1] = interval_starts[1:] - interval_starts[:-1]
+<i> 273</i>         interval_lengths[-1] = ranks_bev.shape[0] - interval_starts[-1]
+<i> 274</i>         return ranks_bev.int().contiguous(), ranks_depth.int().contiguous(
+<i> 275</i>         ), ranks_feat.int().contiguous(), interval_starts.int().contiguous(
+<i> 276</i>         ), interval_lengths.int().contiguous()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 从一个像素反推米制位置</a><a href="#fn7">→ 理解深度为什么能被训练</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>23</em>理解深度为什么能被训练</h3>
+<div class="signature">LSSViewTransformerFunction.voxel_pooling_v2(coor, depth, feat)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn6" title="不展开 80 维视锥也能聚合">self.voxel_pooling_prepare_v2() ↓</a></div>
+<p>一个格收到同一通道的两项，C₁=2、C₂=4，投影概率 0.3、0.5，格值为 2.6。若上游梯度为 g，则对两个特征的梯度为 0.3g、0.5g，对两个概率为 2g、4g。深度 softmax 的雅可比又会把信号分配给同像素其他桶。</p>
+<div class="explain">所有落入同一格的假设先求和，不除点数。索引取整不承担标定学习。若同一像素所有深度桶收到完全相同的概率梯度，则经过 softmax 后该像素的深度 logit 梯度恰为零。</div>
+<details><summary>对照实现　view_transformer.py · L192–216</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py">mmdet3d/models/fbbev/view_transformation/forward_projection/view_transformer.py</a></div>
+<pre><i> 192</i>     def voxel_pooling_v2(self, coor, depth, feat):
+<i> 193</i>         ranks_bev, ranks_depth, ranks_feat, \
+<i> 194</i>             interval_starts, interval_lengths = \
+<i> 195</i>             <a class="call" href="#fn6" title="不展开 80 维视锥也能聚合">self.voxel_pooling_prepare_v2</a>(coor)
+<i> 196</i>         if ranks_feat is None:
+<i> 197</i>             print(&#x27;warning ---&gt; no points within the predefined &#x27;
+<i> 198</i>                   &#x27;bev receptive field&#x27;)
+<i> 199</i>             dummy = torch.zeros(size=[
+<i> 200</i>                 feat.shape[0], feat.shape[2],
+<i> 201</i>                 int(self.grid_size[2]),
+<i> 202</i>                 int(self.grid_size[0]),
+<i> 203</i>                 int(self.grid_size[1])
+<i> 204</i>             ]).to(feat)
+<i> 205</i>             dummy = torch.cat(dummy.unbind(dim=2), 1)
+<i> 206</i>             return dummy
+<i> 207</i>         feat = feat.permute(0, 1, 3, 4, 2)
+<i> 208</i>         bev_feat_shape = (depth.shape[0], int(self.grid_size[2]),
+<i> 209</i>                           int(self.grid_size[1]), int(self.grid_size[0]),
+<i> 210</i>                           feat.shape[-1])  # (B, Z, Y, X, C)
+<i> 211</i>         bev_feat = bev_pool_v2(depth, feat, ranks_depth, ranks_feat, ranks_bev,
+<i> 212</i>                                bev_feat_shape, interval_starts,
+<i> 213</i>                                interval_lengths)
+<i> 214</i>         # collapse Z
+<i> 215</i>         bev_feat = torch.cat(bev_feat.unbind(dim=2), 1)
+<i> 216</i>         return bev_feat</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 不展开 80 维视锥也能聚合</a><a href="#fn8">→ 逐步维护历史队列</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>24</em>逐步维护历史队列</h3>
+<div class="signature">BEVPlanner.fuse_history(curr_bev, img_metas, bda)</div>
+<p>稳定训练中新段第一帧 A 的融合输入为 [A,A,A,A,A]，下一帧 B 变为 [B,A,A,A,A]，第三帧是 [C,B,A,A,A]。A 的复制槽都以零帧龄开始，因此第三帧的秒数是 [0,0.5,1,1,1]。在批内只替换新段所在的行。</p>
+<div class="explain">缓存更新使用融合前的 400 通道，截掉最老 80 通道并 detach().clone()。否则会把已经融合的结果递归写入，改变时间跨度。首个训练迭代末尾 do_history 尚未开启时缓存会丢弃。</div>
+<details><summary>对照实现　bev_planner.py · L269–306</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 269</i>         if self.history_bev is None:
+<i> 270</i>             self.history_bev = curr_bev.clone()
+<i> 271</i>             self.history_seq_ids = seq_ids.clone()
+<i> 272</i>             self.history_forward_augs = forward_augs.clone()
+<i> 273</i>
+<i> 274</i>             # Repeat the first frame feature to be history
+<i> 275</i>             if voxel_feat:
+<i> 276</i>                 self.history_bev = curr_bev.repeat(1, self.history_cat_num, 1, 1, 1)
+<i> 277</i>             else:
+<i> 278</i>                 self.history_bev = curr_bev.repeat(1, self.history_cat_num, 1, 1)
+<i> 279</i>             # All 0s, representing current timestep.
+<i> 280</i>             self.history_sweep_time = curr_bev.new_zeros(curr_bev.shape[0], self.history_cat_num)
+<i> 281</i>
+<i> 282</i>
+<i> 283</i>         self.history_bev = self.history_bev.detach()
+<i> 284</i>
+<i> 285</i>         assert self.history_bev.dtype == torch.float32
+<i> 286</i>
+<i> 287</i>         ## Deal with the new sequences
+<i> 288</i>         # First, sanity check. For every non-start of sequence, history id and seq id should be same.
+<i> 289</i>
+<i> 290</i>         assert (self.history_seq_ids != seq_ids)[~start_of_sequence].sum() == 0, \
+<i> 291</i>                 &quot;{}, {}, {}&quot;.format(self.history_seq_ids, seq_ids, start_of_sequence)
+<i> 292</i>
+<i> 293</i>         ## Replace all the new sequences&#x27; positions in history with the curr_bev information
+<i> 294</i>         self.history_sweep_time += 1 # new timestep, everything in history gets pushed back one.
+<i> 295</i>         if start_of_sequence.sum()&gt;0:
+<i> 296</i>             if voxel_feat:
+<i> 297</i>                 self.history_bev[start_of_sequence] = curr_bev[start_of_sequence].repeat(1, self.history_cat_num, 1, 1, 1)
+<i> 298</i>             else:
+<i> 299</i>                 self.history_bev[start_of_sequence] = curr_bev[start_of_sequence].repeat(1, self.history_cat_num, 1, 1)
+<i> 300</i>
+<i> 301</i>             self.history_sweep_time[start_of_sequence] = 0 # zero the new sequence timestep starts
+<i> 302</i>             self.history_seq_ids[start_of_sequence] = seq_ids[start_of_sequence]
+<i> 303</i>             self.history_forward_augs[start_of_sequence] = forward_augs[start_of_sequence]
+<i> 304</i>
+<i> 305</i>         ## Get grid idxs &amp; grid2bev first.
+<i> 306</i>         if voxel_feat:</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 理解深度为什么能被训练</a><a href="#fn17">→ 检查缓存写回发生在哪个时间点</a></div>
+</div>
+<div class="unit" id="fn17"><h3><em>25</em>检查缓存写回发生在哪个时间点</h3>
+<div class="signature">BEVPlanner.fuse_history(curr_bev, img_metas, bda)</div>
+<p>每个时刻的 BEV 先与对应帧龄拼接，合并时间和样本供同一层卷积处理。恢复 B 后把五个时刻沿通道维拼接并压缩。跨批保留的是前一份未压缩的空间内容。已有历史不会沿上一轮优化器的参数版本继续反传。</p>
+<div class="explain">检查顺序 A、B、C，时序层的输入沿槽位包含当前帧一次，缓存为下一批准备最新四份。若把压缩后的 80 通道 tile 四次写回，网络不再能分别访问四个时刻。</div>
+<details><summary>对照实现　bev_planner.py · L373–410</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 373</i>
+<i> 374</i>         if voxel_feat:
+<i> 375</i>             sampled_history_bev = sampled_history_bev.reshape(n, mc, z, h, w)
+<i> 376</i>             curr_bev = curr_bev.reshape(n, c_, z, h, w)
+<i> 377</i>         feats_cat = torch.cat([curr_bev, sampled_history_bev], dim=1) # B x (1 + T) * 80 x H x W or B x (1 + T) * 80 xZ x H x W
+<i> 378</i>
+<i> 379</i>         # Reshape and concatenate features and timestep
+<i> 380</i>         feats_to_return = feats_cat.reshape(
+<i> 381</i>                 feats_cat.shape[0], self.history_cat_num + 1, self.single_bev_num_channels, *feats_cat.shape[2:]) # B x (1 + T) x 80 x H x W
+<i> 382</i>         if voxel_feat:
+<i> 383</i>             feats_to_return = torch.cat(
+<i> 384</i>             [feats_to_return, self.history_sweep_time[:, :, None, None, None, None].repeat(
+<i> 385</i>                 1, 1, 1, *feats_to_return.shape[3:]) * self.history_cam_sweep_freq
+<i> 386</i>             ], dim=2) # B x (1 + T) x 81 x Z x H x W
+<i> 387</i>         else:
+<i> 388</i>             feats_to_return = torch.cat(
+<i> 389</i>             [feats_to_return, self.history_sweep_time[:, :, None, None, None].repeat(
+<i> 390</i>                 1, 1, 1, feats_to_return.shape[3], feats_to_return.shape[4]) * self.history_cam_sweep_freq
+<i> 391</i>             ], dim=2) # B x (1 + T) x 81 x H x W
+<i> 392</i>
+<i> 393</i>         # Time conv
+<i> 394</i>         feats_to_return = self.history_keyframe_time_conv(
+<i> 395</i>             feats_to_return.reshape(-1, *feats_to_return.shape[2:])).reshape(
+<i> 396</i>                 feats_to_return.shape[0], feats_to_return.shape[1], -1, *feats_to_return.shape[3:]) # B x (1 + T) x 80 xZ x H x W
+<i> 397</i>
+<i> 398</i>         # Cat keyframes &amp; conv
+<i> 399</i>         feats_to_return = self.history_keyframe_cat_conv(
+<i> 400</i>             feats_to_return.reshape(
+<i> 401</i>                 feats_to_return.shape[0], -1, *feats_to_return.shape[3:])) # B x C x H x W or B x C x Z x H x W
+<i> 402</i>
+<i> 403</i>         self.history_bev = feats_cat[:, :-self.single_bev_num_channels, ...].detach().clone()
+<i> 404</i>         self.history_sweep_time = self.history_sweep_time[:, :-1]
+<i> 405</i>         self.history_forward_augs = forward_augs.clone()
+<i> 406</i>         if voxel_feat:
+<i> 407</i>             feats_to_return = feats_to_return.permute(0, 1, 3, 4, 2)
+<i> 408</i>         if not self.do_history:
+<i> 409</i>             self.history_bev = None
+<i> 410</i>         return feats_to_return.clone()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 逐步维护历史队列</a><a href="#fn24">→ 定位 BEV 编码器与列表包装</a></div>
+</div>
+<div class="unit" id="fn24"><h3><em>26</em>定位 BEV 编码器与列表包装</h3>
+<div class="signature">BEVPlanner.bev_encoder(x)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn9" title="将多尺度鸟瞰图还原为记忆序列">self.img_bev_encoder_neck() ↓</a></div>
+<p>融合后的张量先送入 img_bev_encoder_backbone，三个 stage 的输出由 img_bev_encoder_neck 选取并对齐。此处有 force_fp32 装饰器，具体转换取决于框架半精度开关。若 neck 返回单张量，函数在返回前将它包成一元素列表。</p>
+<div class="explain">在进入规划器前验证 len(img_bev_feat)=1。单独测试 FPN_LSS 时直接得到四维张量，因此不要在单独测试时误取张量的 [0]。</div>
+<details><summary>对照实现　bev_planner.py · L230–241</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/detectors/bev_planner.py">mmdet3d/models/fbbev/detectors/bev_planner.py</a></div>
+<pre><i> 230</i>     @force_fp32()
+<i> 231</i>     def bev_encoder(self, x):
+<i> 232</i>         if self.with_specific_component(&#x27;img_bev_encoder_backbone&#x27;):
+<i> 233</i>             x = self.img_bev_encoder_backbone(x)
+<i> 234</i>
+<i> 235</i>         if self.with_specific_component(&#x27;img_bev_encoder_neck&#x27;):
+<i> 236</i>             x = <a class="call" href="#fn9" title="将多尺度鸟瞰图还原为记忆序列">self.img_bev_encoder_neck</a>(x)
+<i> 237</i>
+<i> 238</i>         if type(x) not in [list, tuple]:
+<i> 239</i>              x = [x]
+<i> 240</i>
+<i> 241</i>         return x</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn17">← 检查缓存写回发生在哪个时间点</a><a href="#fn9">→ 将多尺度鸟瞰图还原为记忆序列</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>27</em>将多尺度鸟瞰图还原为记忆序列</h3>
+<div class="signature">FPN_LSS.__init__(in_channels, out_channels, scale_factor=4, input_feature_index=(0, 2), norm_cfg=dict(type=&#x27;BN&#x27;), extra_upsample=2, lateral=None, with_cp=False, use_input_conv=False)<br>FPN_LSS.forward(feats)</div>
+<p>三个 stage 各两个 BasicBlock，首块 stride 2。取 stage 0 与 stage 2，后者放大四倍拼成 [8,800,64,64]。两次 3×3 卷积 800→512→512，再双线性放大两倍，3×3 降至 256，1×1 保持 256。</p>
+<div class="explain">flatten(2).transpose(1,2) 后 token 号是 y·128+x。拿出 token 129 应和原特征 [行1,列1] 一致。先 reshape 成 [B,16384,256] 会把通道顺序打乱。</div>
+<details><summary>对照实现　lss_fpn.py · L40–113</summary>
+<div class="file"><a href="../../mmdet3d/models/necks/lss_fpn.py">mmdet3d/models/necks/lss_fpn.py</a></div>
+<pre><i>  40</i>             nn.ReLU(inplace=True),
+<i>  41</i>         ) if use_input_conv else None
+<i>  42</i>         if use_input_conv:
+<i>  43</i>             in_channels = out_channels * channels_factor
+<i>  44</i>         self.conv = nn.Sequential(
+<i>  45</i>             nn.Conv2d(
+<i>  46</i>                 in_channels,
+<i>  47</i>                 out_channels * channels_factor,
+<i>  48</i>                 kernel_size=3,
+<i>  49</i>                 padding=1,
+<i>  50</i>                 bias=False),
+<i>  51</i>             build_norm_layer(
+<i>  52</i>                 norm_cfg, out_channels * channels_factor, postfix=0)[1],
+<i>  53</i>             nn.ReLU(inplace=True),
+<i>  54</i>             nn.Conv2d(
+<i>  55</i>                 out_channels * channels_factor,
+<i>  56</i>                 out_channels * channels_factor,
+<i>  57</i>                 kernel_size=3,
+<i>  58</i>                 padding=1,
+<i>  59</i>                 bias=False),
+<i>  60</i>             build_norm_layer(
+<i>  61</i>                 norm_cfg, out_channels * channels_factor, postfix=0)[1],
+<i>  62</i>             nn.ReLU(inplace=True),
+<i>  63</i>         )
+<i>  64</i>         if self.extra_upsample:
+<i>  65</i>             self.up2 = nn.Sequential(
+<i>  66</i>                 nn.Upsample(
+<i>  67</i>                     scale_factor=extra_upsample,
+<i>  68</i>                     mode=&#x27;bilinear&#x27;,
+<i>  69</i>                     align_corners=True),
+<i>  70</i>                 nn.Conv2d(
+<i>  71</i>                     out_channels * channels_factor,
+<i>  72</i>                     out_channels,
+<i>  73</i>                     kernel_size=3,
+<i>  74</i>                     padding=1,
+<i>  75</i>                     bias=False),
+<i>  76</i>                 build_norm_layer(norm_cfg, out_channels, postfix=0)[1],
+<i>  77</i>                 nn.ReLU(inplace=True),
+<i>  78</i>                 nn.Conv2d(
+<i>  79</i>                     out_channels, out_channels, kernel_size=1, padding=0),
+<i>  80</i>             )
+<i>  81</i>         self.lateral = lateral is not None
+<i>  82</i>         if self.lateral:
+<i>  83</i>             self.lateral_conv = nn.Sequential(
+<i>  84</i>                 nn.Conv2d(
+<i>  85</i>                     lateral, lateral, kernel_size=1, padding=0, bias=False),
+<i>  86</i>                 build_norm_layer(norm_cfg, lateral, postfix=0)[1],
+<i>  87</i>                 nn.ReLU(inplace=True),
+<i>  88</i>             )
+<i>  89</i>
+<i>  90</i>     def forward(self, feats):
+<i>  91</i>         x2, x1 = feats[self.input_feature_index[0]], \
+<i>  92</i>                  feats[self.input_feature_index[1]]
+<i>  93</i>         if self.with_cp:
+<i>  94</i>             if self.lateral:
+<i>  95</i>                 x2 = cp.checkpoint(self.lateral_conv, x2)
+<i>  96</i>             x1 = F.interpolate(x1, size=x2.shape[2:])
+<i>  97</i>             x = torch.cat([x2, x1], dim=1)
+<i>  98</i>             if self.input_conv is not None:
+<i>  99</i>                 x = cp.checkpoint(self.input_conv, x)
+<i> 100</i>             x = cp.checkpoint(self.conv, x)
+<i> 101</i>             if self.extra_upsample:
+<i> 102</i>                 x = cp.checkpoint(self.up2, x)
+<i> 103</i>         else:
+<i> 104</i>             if self.lateral:
+<i> 105</i>                 x2 = self.lateral_conv(x2)
+<i> 106</i>             x1 = F.interpolate(x1, size=x2.shape[2:])
+<i> 107</i>             x = torch.cat([x2, x1], dim=1)
+<i> 108</i>             if self.input_conv is not None:
+<i> 109</i>                 x = self.input_conv(x)
+<i> 110</i>             x = self.conv(x)
+<i> 111</i>             if self.extra_upsample:
+<i> 112</i>                 x = self.up2(x)
+<i> 113</i>         return x</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn24">← 定位 BEV 编码器与列表包装</a><a href="#fn26">→ 在初始化处找到 36 个输出值的布局</a></div>
+</div>
+<div class="unit" id="fn26"><h3><em>28</em>在初始化处找到 36 个输出值的布局</h3>
+<div class="signature">NaivePlannerHead._init_layers(self)</div>
+<p>_init_layers 按 num_reg_fcs 循环，第一层输入宽度由融合位置决定。V0 使用 256 维查询，两个 Linear 后各接 ReLU。最后的 Linear 输出 3·6·2=36 个标量。query_feat_embedding 则只保存一个可学习的 256 维初始查询。</p>
+<div class="explain">reshape 前的平铺编号是 12·m+2·t+c。第 2 支、第 1 步、y 坐标对应零起始编号 27。只对这个位置置 1，可以核对指令选轨与帧维是否交换。</div>
+<details><summary>对照实现　naive_planner.py · L188–205</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 188</i>         ego_fut_decoder = []
+<i> 189</i>         ego_fut_dec_in_dim = self.embed_dims
+<i> 190</i>         if self.with_ego_status:
+<i> 191</i>             if self.ego_status_fusion == &#x27;late&#x27;:
+<i> 192</i>                 ego_fut_dec_in_dim += 9
+<i> 193</i>             elif self.ego_status_fusion == &#x27;query&#x27;:
+<i> 194</i>                 self.ego_status_encoder = nn.Linear(9, self.embed_dims)
+<i> 195</i>
+<i> 196</i>         for i in range(self.num_reg_fcs):
+<i> 197</i>             if i ==0:
+<i> 198</i>                 ego_fut_decoder.append(Linear(ego_fut_dec_in_dim, self.embed_dims))
+<i> 199</i>             else:
+<i> 200</i>                 ego_fut_decoder.append(Linear(self.embed_dims, self.embed_dims))
+<i> 201</i>             ego_fut_decoder.append(nn.ReLU())
+<i> 202</i>         ego_fut_decoder.append(Linear(self.embed_dims, self.ego_fut_mode*self.fut_steps*2))
+<i> 203</i>         self.ego_fut_decoder = nn.Sequential(*ego_fut_decoder)
+<i> 204</i>
+<i> 205</i>         self.query_feat_embedding = nn.Embedding(self.num_query, self.embed_dims)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn9">← 将多尺度鸟瞰图还原为记忆序列</a><a href="#fn16">→ 在 forward 里区分预测值、缓存和坐标转换</a></div>
+</div>
+<div class="unit" id="fn16"><h3><em>29</em>在 forward 里区分预测值、缓存和坐标转换</h3>
+<div class="signature">NaivePlannerHead.forward(results, gt_ego_lcf_feat, gt_ego_fut_cmd, gt_ego_his_traj=None, gt_ego_fut_trajs=None, img_metas=None, map_results=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn35" title="辨认轨迹缓存与历史 BEV 的区别">self.pre_update_memory() ↓</a><a class="call" href="#fn21" title="跟进 self.ego_info，复写条件归一化">self.ego_info() ↓</a><a class="call" href="#fn25" title="进入 CustomTransformerDecoder 核对真正的返回值">self.ego_img_decoder() ↓</a><a class="call" href="#fn26" title="在初始化处找到 36 个输出值的布局">self.ego_fut_decoder() ↓</a><a class="call" href="#fn35" title="辨认轨迹缓存与历史 BEV 的区别">self.post_update_memory() ↓</a></div>
+<p>前两维状态乘 0.5、1.0 到 3.0 秒得到速度外推，交给 pre_update_memory。init_ego_traj 仅用于地图分支。当前配置采用 else 中的 ego_img_decoder，取场景作 K、V。回归头给出三支增量。post_update_memory 只用命令选中的轨迹。</p>
+<div class="explain">返回的 ego_fut_preds 是三支位移。ego_trajs_in_global 则选支、累加、前补零、补 z 并变换到全局，长度增加到 7。训练的 L1 要读取前一个字段。</div>
+<details><summary>对照实现　naive_planner.py · L248–328</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 248</i>         img_context = results[&#x27;img_bev_feat&#x27;][0].flatten(-2, -1).permute(0, 2, 1)
+<i> 249</i>
+<i> 250</i>         gt_ego_lcf_feat = torch.stack(gt_ego_lcf_feat).to(img_context.device)
+<i> 251</i>         gt_ego_fut_cmd = torch.stack(gt_ego_fut_cmd).to(img_context.device)
+<i> 252</i>
+<i> 253</i>         start_of_sequence = torch.FloatTensor([
+<i> 254</i>             single_img_metas[&#x27;start_of_sequence&#x27;]
+<i> 255</i>             for single_img_metas in img_metas]).to(img_context.device)
+<i> 256</i>
+<i> 257</i>         timestamp = torch.FloatTensor([
+<i> 258</i>             single_img_metas[&#x27;timestamp&#x27;]
+<i> 259</i>             for single_img_metas in img_metas]).to(img_context.device)
+<i> 260</i>
+<i> 261</i>         ego_pose_inv = torch.stack([
+<i> 262</i>             single_img_metas[&#x27;ego_pose_inv&#x27;]
+<i> 263</i>             for single_img_metas in img_metas], 0).to(img_context.device)
+<i> 264</i>
+<i> 265</i>         ego_pose = torch.stack([
+<i> 266</i>             single_img_metas[&#x27;ego_pose&#x27;]
+<i> 267</i>             for single_img_metas in img_metas], 0).to(img_context.device)
+<i> 268</i>
+<i> 269</i>         data = dict(
+<i> 270</i>             start_of_sequence = start_of_sequence,
+<i> 271</i>             timestamp = timestamp,
+<i> 272</i>             ego_pose_inv = ego_pose_inv,
+<i> 273</i>             ego_pose = ego_pose,
+<i> 274</i>         )
+<i> 275</i>
+<i> 276</i>         fut_traj_from_velo = gt_ego_lcf_feat[:, :2].unsqueeze(1).repeat(1, self.fut_steps, 1) * torch.arange(1, self.fut_steps+1)[None,:, None].to(img_context.device) * 0.5
+<i> 277</i>
+<i> 278</i>         <a class="call" href="#fn35" title="辨认轨迹缓存与历史 BEV 的区别">self.pre_update_memory</a>(data, fut_traj_from_velo)
+<i> 279</i>         bs = img_context.size(0)
+<i> 280</i>         ego_query = self.query_feat_embedding.weight.repeat(bs, 1)
+<i> 281</i>         ego_query = <a class="call" href="#fn21" title="跟进 self.ego_info，复写条件归一化">self.ego_info</a>(ego_query, gt_ego_fut_cmd.to(ego_query.dtype))
+<i> 282</i>         if self.with_ego_status and self.ego_status_fusion == &#x27;query&#x27;:
+<i> 283</i>             ego_query = ego_query + self.ego_status_encoder(gt_ego_lcf_feat.to(ego_query))
+<i> 284</i>         ego_query = ego_query.unsqueeze(1)
+<i> 285</i>
+<i> 286</i>         init_ego_traj =  self.memory_traj[:, 0:1]
+<i> 287</i>
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 304</i>             ego_query =<a class="call" href="#fn25" title="进入 CustomTransformerDecoder 核对真正的返回值">self.ego_img_decoder</a>(
+<i> 305</i>                 query = ego_query,
+<i> 306</i>                 key = img_context,
+<i> 307</i>                 val = img_context,
+<i> 308</i>                 )
+<i> 309</i>         if self.with_ego_status and self.ego_status_fusion == &#x27;late&#x27;:
+<i> 310</i>             ego_query = torch.cat([ego_query[:, 0], gt_ego_lcf_feat], -1)
+<i> 311</i>         outputs_ego_trajs = <a class="call" href="#fn26" title="在初始化处找到 36 个输出值的布局">self.ego_fut_decoder</a>(ego_query)
+<i> 312</i>         outputs_ego_trajs = outputs_ego_trajs.reshape(outputs_ego_trajs.shape[0],
+<i> 313</i>                                                       self.ego_fut_mode, self.fut_steps, 2)
+<i> 314</i>
+<i> 315</i>
+<i> 316</i>         <a class="call" href="#fn35" title="辨认轨迹缓存与历史 BEV 的区别">self.post_update_memory</a>(data, torch.cumsum(outputs_ego_trajs[gt_ego_fut_cmd==1], 1)[:, None], ego_query)
+<i> 317</i>
+<i> 318</i>
+<i> 319</i>         ego_trajs = torch.cumsum(outputs_ego_trajs[gt_ego_fut_cmd==1], 1)
+<i> 320</i>         ego_trajs = torch.cat([torch.zeros_like(ego_trajs[:,:1]), ego_trajs], 1)
+<i> 321</i>         ego_trajs = torch.cat([ego_trajs, torch.zeros_like(ego_trajs[..., :1])], -1)
+<i> 322</i>         ego_trajs_in_global = transform_reference_points(ego_trajs, data[&#x27;ego_pose&#x27;], reverse=False)[..., :2]
+<i> 323</i>
+<i> 324</i>         return dict(
+<i> 325</i>             ego_fut_preds=outputs_ego_trajs,
+<i> 326</i>             ego_trajs_in_global = ego_trajs_in_global,
+<i> 327</i>             data=data
+<i> 328</i>         )</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn26">← 在初始化处找到 36 个输出值的布局</a><a href="#fn35">→ 辨认轨迹缓存与历史 BEV 的区别</a></div>
+</div>
+<div class="unit" id="fn35"><h3><em>30</em>辨认轨迹缓存与历史 BEV 的区别</h3>
+<div class="signature">NaivePlannerHead.pre_update_memory(data, fut_traj_from_velo)<br>NaivePlannerHead.post_update_memory(data, ego_fut_trajs, ego_embeds)</div>
+<p>pre_update_memory 在场景开始时清理预测轨迹，把已有全局坐标乘当前 ego_pose_inv 转到自车系。post_update_memory 在槽首追加已选路径，补零高度并乘当前 ego_pose 写回全局。它保存的是轨迹点，与 fuse_history 的视觉特征完全分开。</p>
+<div class="explain">新槽用 fut_traj_from_velo 生成形状后乘零。地图头关闭时 init_ego_traj 没有送给场景查询。即使观察到缓存更新，也不能据此断定预测依赖该缓存。</div>
+<details><summary>对照实现　naive_planner.py · L163–182</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 163</i>     def pre_update_memory(self, data, fut_traj_from_velo):
+<i> 164</i>
+<i> 165</i>         x = 1-data[&#x27;start_of_sequence&#x27;] # original prev_exist, so we need do `not`
+<i> 166</i>         B = x.size(0)
+<i> 167</i>         # refresh the memory when the scene changes
+<i> 168</i>         if self.memory_traj is None:
+<i> 169</i>             self.memory_traj =  fut_traj_from_velo.unsqueeze(1).repeat(1, self.memory_len, 1, 1) * 0
+<i> 170</i>             # self.memory_ego_embed = x.new_zeros(B, self.memory_len, self.embed_dims * 2)
+<i> 171</i>         else:
+<i> 172</i>             self.memory_traj = transform_reference_points(self.memory_traj, data[&#x27;ego_pose_inv&#x27;], reverse=False)[..., :2]
+<i> 173</i>             self.memory_traj = memory_refresh(self.memory_traj[:, :self.memory_len], x)
+<i> 174</i>             for i in range(B):
+<i> 175</i>                 if not x[i]: self.memory_traj[i, 0] = fut_traj_from_velo[i] * 0
+<i> 176</i>
+<i> 177</i>             # self.memory_ego_embed = memory_refresh(self.memory_ego_embed[:, :self.memory_len], x)
+<i> 178</i>
+<i> 179</i>     def post_update_memory(self, data, ego_fut_trajs, ego_embeds):
+<i> 180</i>         self.memory_traj = torch.cat([ego_fut_trajs, self.memory_traj], dim=1)
+<i> 181</i>         self.memory_traj = torch.cat([self.memory_traj, torch.zeros_like(self.memory_traj[..., :1])], -1)
+<i> 182</i>         self.memory_traj = transform_reference_points(self.memory_traj, data[&#x27;ego_pose&#x27;], reverse=False)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn16">← 在 forward 里区分预测值、缓存和坐标转换</a><a href="#fn21">→ 跟进 self.ego_info，复写条件归一化</a></div>
+</div>
+<div class="unit" id="fn21"><h3><em>31</em>跟进 self.ego_info，复写条件归一化</h3>
+<div class="signature">MLN.__init__(c_dim, f_dim=256, use_ln=True)<br>MLN.forward(x, c)<br>MLN.init_weight(self)</div>
+<p>MLN(3) 有两路输入。先对查询最后的 256 维做无仿射 LayerNorm。命令通过 Linear(3,256) 和 ReLU，分成两个 256→256 投影，逐通道计算 γ·LN(q)+β。这里的仿射量由每个样本的命令生成。</p>
+<div class="explain">单独构造 MLN 后，γ 和 β 的权重全零，偏置分别为 1 和 0。此时前向恰为 LN(q)。第一次反向，γ、β 两个输出层可以学习，经过它们回到 reduce 的梯度为零。检查加载权重后的行为时须重新读取参数。</div>
+<details><summary>对照实现　naive_planner.py · L475–505</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 475</i>     def __init__(self, c_dim, f_dim=256, use_ln=True):
+<i> 476</i>         super().__init__()
+<i> 477</i>         self.c_dim = c_dim
+<i> 478</i>         self.f_dim = f_dim
+<i> 479</i>         self.use_ln = use_ln
+<i> 480</i>
+<i> 481</i>         self.reduce = nn.Sequential(
+<i> 482</i>             nn.Linear(c_dim, f_dim),
+<i> 483</i>             nn.ReLU(),
+<i> 484</i>         )
+<i> 485</i>         self.gamma = nn.Linear(f_dim, f_dim)
+<i> 486</i>         self.beta = nn.Linear(f_dim, f_dim)
+<i> 487</i>         if self.use_ln:
+<i> 488</i>             self.ln = nn.LayerNorm(f_dim, elementwise_affine=False)
+<i> 489</i>         self.init_weight()
+<i> 490</i>
+<i> 491</i>     def init_weight(self):
+<i> 492</i>         nn.init.zeros_(self.gamma.weight)
+<i> 493</i>         nn.init.zeros_(self.beta.weight)
+<i> 494</i>         nn.init.ones_(self.gamma.bias)
+<i> 495</i>         nn.init.zeros_(self.beta.bias)
+<i> 496</i>
+<i> 497</i>     def forward(self, x, c):
+<i> 498</i>         if self.use_ln:
+<i> 499</i>             x = self.ln(x)
+<i> 500</i>         c = self.reduce(c)
+<i> 501</i>         gamma = self.gamma(c)
+<i> 502</i>         beta = self.beta(c)
+<i> 503</i>         out = gamma * x + beta
+<i> 504</i>
+<i> 505</i>         return out</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn35">← 辨认轨迹缓存与历史 BEV 的区别</a><a href="#fn10">→ 把注意力写成矩阵乘法</a></div>
+</div>
+<div class="unit" id="fn10"><h3><em>32</em>把注意力写成矩阵乘法</h3>
+<div class="signature">NaivePlannerHead.__init__(in_channels=256, stride=[16], embed_dims=256, num_query=1, num_reg_fcs=2, memory_len=12, topk_proposals=4, num_propagated=0, with_dn=True, with_ego_pos=True, match_with_velo=True, match_costs=None, transformer=None, sync_cls_avg_factor=False, code_weights=None, bbox_coder=None, init_cfg=None, normedlinear=False, point_cloud_range=[-51.2, -51.2, -5.0, 51.2, 51.2, 3.0], loss_plan_reg=dict(type=&#x27;L1Loss&#x27;, loss_weight=5.0), loss_plan_col=dict(type=&#x27;PlanCollisionLoss&#x27;, loss_weight=5.0), with_ego_status=False, ego_status_fusion=&#x27;late&#x27;, dist_func_type=&#x27;MDE&#x27;, use_map_info=False, **kwargs)</div>
+<p>每头 Q 为 [8,1,32]，K、V 为 [8,16384,32]。softmax(QKᵀ/√32) 在最后一维归一，乘 V 得一个向量。八头合并回 256，经过残差与后置 LN，再以 256→1024→256 的 FFN 做第二个残差。MLN 的指令映射先于所有注意力。</p>
+<div class="explain">若 K 和 V 以同一个置换重排且未加额外位置编码，eval 时注意力汇总不变。空间关系要靠前面的卷积或特征本身携带。</div>
+<details><summary>对照实现　naive_planner.py · L109–125</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 109</i>         ego_img_decoder = dict(
+<i> 110</i>                     type=&#x27;CustomTransformerDecoder&#x27;,
+<i> 111</i>                     num_layers=1,
+<i> 112</i>                     return_intermediate=False,
+<i> 113</i>                     transformerlayers=dict(
+<i> 114</i>                         type=&#x27;BaseTransformerLayer&#x27;,
+<i> 115</i>                         batch_first=True,
+<i> 116</i>                         attn_cfgs=dict(
+<i> 117</i>                             type=&#x27;MultiheadAttention&#x27;,
+<i> 118</i>                             embed_dims=256,
+<i> 119</i>                             num_heads=8,
+<i> 120</i>                             attn_drop=0.1,
+<i> 121</i>                             proj_drop=0.1,
+<i> 122</i>                         ),
+<i> 123</i>                         feedforward_channels=1024,
+<i> 124</i>                         ffn_dropout=0.1,
+<i> 125</i>                         operation_order=(&#x27;cross_attn&#x27;, &#x27;norm&#x27;, &#x27;ffn&#x27;, &#x27;norm&#x27;)))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn21">← 跟进 self.ego_info，复写条件归一化</a><a href="#fn25">→ 进入 CustomTransformerDecoder 核对真正的返回值</a></div>
+</div>
+<div class="unit" id="fn25"><h3><em>33</em>进入 CustomTransformerDecoder 核对真正的返回值</h3>
+<div class="signature">CustomTransformerDecoder.forward(query, key=None, value=None, query_pos=None, key_pos=None, attn_masks=None, key_padding_mask=None, *args, **kwargs)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn10" title="把注意力写成矩阵乘法">layer() ↓</a></div>
+<p>规划头传入 query、key 和名为 val 的关键字。包装层的形参写成 value，因此 val 随 kwargs 传递。这里没有显式给 value 赋值，标准多头注意力在 value 为空时沿用 key。复写时可以把同一份 img_context 明确传给 key 和 value。</p>
+<div class="explain">以训练配置和 return 语句核对维度。batch_first=True 且只有一个查询，循环后直接返回 [B,1,256]。文档字符串写了额外的层维，当前 return_intermediate=False 路径没有 stack。</div>
+<details><summary>对照实现　petr_transformer.py · L1109–1147</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/streampetr/petr_transformer.py">mmdet3d/models/fbbev/streampetr/petr_transformer.py</a></div>
+<pre><i>1109</i>     def forward(self,
+<i>1110</i>                 query,
+<i>1111</i>                 key=None,
+<i>1112</i>                 value=None,
+<i>1113</i>                 query_pos=None,
+<i>1114</i>                 key_pos=None,
+<i>1115</i>                 attn_masks=None,
+<i>1116</i>                 key_padding_mask=None,
+<i>1117</i>                 *args,
+<i>1118</i>                 **kwargs):
+<i>1119</i>         &quot;&quot;&quot;Forward function for `Detr3DTransformerDecoder`.
+<i>1120</i>         Args:
+<i>1121</i>             query (Tensor): Input query with shape
+<i>1122</i>                 `(num_query, bs, embed_dims)`.
+<i>1123</i>         Returns:
+<i>1124</i>             Tensor: Results with shape [1, num_query, bs, embed_dims] when
+<i>1125</i>                 return_intermediate is `False`, otherwise it has shape
+<i>1126</i>                 [num_layers, num_query, bs, embed_dims].
+<i>1127</i>         &quot;&quot;&quot;
+<i>1128</i>         intermediate = []
+<i>1129</i>         for lid, layer in enumerate(self.layers):
+<i>1130</i>             query = <a class="call" href="#fn10" title="把注意力写成矩阵乘法">layer</a>(
+<i>1131</i>                 query=query,
+<i>1132</i>                 key=key,
+<i>1133</i>                 value=value,
+<i>1134</i>                 query_pos=query_pos,
+<i>1135</i>                 key_pos=key_pos,
+<i>1136</i>                 attn_masks=attn_masks,
+<i>1137</i>                 key_padding_mask=key_padding_mask,
+<i>1138</i>                 *args,
+<i>1139</i>                 **kwargs)
+<i>1140</i>
+<i>1141</i>             if self.return_intermediate:
+<i>1142</i>                 intermediate.append(query)
+<i>1143</i>
+<i>1144</i>         if self.return_intermediate:
+<i>1145</i>             return torch.stack(intermediate)
+<i>1146</i>
+<i>1147</i>         return query</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn10">← 把注意力写成矩阵乘法</a><a href="#fn11">→ 从有效误差一直推到解码器参数</a></div>
+</div>
+<div class="unit" id="fn11"><h3><em>34</em>从有效误差一直推到解码器参数</h3>
+<div class="signature">NaivePlannerHead.loss(gt_ego_fut_trajs=None, gt_ego_fut_cmd=None, gt_ego_fut_masks=None, preds_plan_dicts=None, img_metas=None)</div>
+<p>令 B=1，选分支 2，位置真值前三点为 (1,0)、(3,0)、(6,0)。差分标签为 (1,0)、(2,0)、(3,0)。如果第二步 x 预测为 2.4，其余都正确，则标量损失为 5×0.4/36，输出梯度为 +5/36。累加推理使第二步之后每个位置都多 0.4 m，训练误差只在该步。</p>
+<div class="explain">最后一层输出顺序 i=((k×6+t)×2+c)，从零开始该坐标是 26。反传时本样本只有它对应的输出行有非零梯度，前面的共享隐层会更新。</div>
+<details><summary>对照实现　naive_planner.py · L332–362</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 332</i>              gt_ego_fut_trajs=None,
+<i> 333</i>              gt_ego_fut_cmd=None,
+<i> 334</i>              gt_ego_fut_masks=None,
+<i> 335</i>              preds_plan_dicts=None,
+<i> 336</i>              img_metas=None,
+<i> 337</i>             ):
+<i> 338</i>
+<i> 339</i>
+<i> 340</i>         ego_fut_preds = preds_plan_dicts[&#x27;ego_fut_preds&#x27;]
+<i> 341</i>         gt_ego_fut_trajs = torch.stack(gt_ego_fut_trajs)
+<i> 342</i>         gt_ego_fut_cmd = torch.stack(gt_ego_fut_cmd)
+<i> 343</i>         gt_ego_fut_masks = torch.stack(gt_ego_fut_masks)
+<i> 344</i>         gt_ego_fut_trajs = torch.cat([gt_ego_fut_trajs[:,:1], (gt_ego_fut_trajs[:,1:] - gt_ego_fut_trajs[:,:-1])], 1)
+<i> 345</i>         gt_ego_fut_trajs = gt_ego_fut_trajs.unsqueeze(1).repeat(1, self.ego_fut_mode, 1, 1)
+<i> 346</i>
+<i> 347</i>         loss_plan_l1_weight = gt_ego_fut_cmd[..., None, None] * gt_ego_fut_masks[:, None, :, None]
+<i> 348</i>         loss_plan_l1_weight = loss_plan_l1_weight.repeat(1, 1, 1, 2)
+<i> 349</i>
+<i> 350</i>         loss_plan_l1 = self.loss_plan_reg(
+<i> 351</i>             ego_fut_preds,
+<i> 352</i>             gt_ego_fut_trajs,
+<i> 353</i>             loss_plan_l1_weight
+<i> 354</i>         )
+<i> 355</i>
+<i> 356</i>         loss_plan_l1 = torch.nan_to_num(loss_plan_l1)
+<i> 357</i>
+<i> 358</i>         loss_plan_dict = dict()
+<i> 359</i>         loss_plan_dict[&#x27;loss_plan_reg&#x27;] = loss_plan_l1
+<i> 360</i>
+<i> 361</i>         return loss_plan_dict
+<i> 362</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn25">← 进入 CustomTransformerDecoder 核对真正的返回值</a><a href="#fn34">→ 追踪 do_history 第一次变为真的时刻</a></div>
+</div>
+<div class="unit" id="fn34"><h3><em>35</em>追踪 do_history 第一次变为真的时刻</h3>
+<div class="signature">SequentialControlHook.set_temporal_flag_v2(runner, flag)<br>SequentialControlHook.after_train_iter(runner)<br>SequentialControlHook.before_run(runner)</div>
+<p>配置中的时序开关初值为 False。每次 after_train_iter 读取 runner.iter。当时间阈值为 0，第一个零基迭代结束后就把模型上的 do_history 设为 True。包装层数不同，钩子会选择相应的 module 层级。</p>
+<div class="explain">首次前向可以运行五帧融合，但在 fuse_history 的尾部会清除缓存。下一批看到空缓存仍要重新填充。观察稳定的时间历史应跳过初始化和场景重置。</div>
+<details><summary>对照实现　sequentialsontrol.py · L23–42</summary>
+<div class="file"><a href="../../mmdet3d/core/hook/sequentialsontrol.py">mmdet3d/core/hook/sequentialsontrol.py</a></div>
+<pre><i>  23</i>     def set_temporal_flag_v2(self, runner, flag):
+<i>  24</i>         if is_parallel(runner.model.module):
+<i>  25</i>             runner.model.module.module.do_history=flag
+<i>  26</i>         else:
+<i>  27</i>             runner.model.module.do_history = flag
+<i>  28</i>
+<i>  29</i>     def before_run(self, runner):
+<i>  30</i>         self.set_temporal_flag(runner, False)
+<i>  31</i>         if self.temporal_start_iter&gt;0:
+<i>  32</i>             self.set_temporal_flag_v2(runner, False)
+<i>  33</i>
+<i>  34</i>     def before_train_epoch(self, runner):
+<i>  35</i>         if runner.epoch &gt; self.temporal_start_epoch and self.temporal_start_iter&lt;0:
+<i>  36</i>             self.set_temporal_flag(runner, True)
+<i>  37</i>
+<i>  38</i>     def after_train_iter(self, runner):
+<i>  39</i>
+<i>  40</i>         curr_step = runner.iter
+<i>  41</i>         if curr_step &gt;= self.temporal_start_iter and self.temporal_start_iter&gt;=0:
+<i>  42</i>             self.set_temporal_flag_v2(runner, True)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn11">← 从有效误差一直推到解码器参数</a><a href="#fn36">→ 跟进 EMA 钩子的初始化、更新和落盘</a></div>
+</div>
+<div class="unit" id="fn36"><h3><em>36</em>跟进 EMA 钩子的初始化、更新和落盘</h3>
+<div class="signature">MEGVIIEMAHook.before_run(runner)<br>MEGVIIEMAHook.after_train_iter(runner)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn12" title="完成一次更新并保存可评测的权重">ModelEMA() ↓</a><a class="call" href="#fn12" title="完成一次更新并保存可评测的权重">runner.ema_model.update() ↓</a></div>
+<p>当前实现的 before_run 创建独立副本，按配置设置更新计数。若绑定了额外的 EMA 权重，则同时恢复其参数与计数。after_train_iter 调用 ModelEMA.update，随后用已完成迭代数判断是否保存。</p>
+<div class="explain">runner.iter 从 0 计数。完成第 1,758 个更新的回调内，runner.iter 是 1,757。保存条件采用加一后的步数。训练用的在线权重和评测用的 EMA 是不同对象。</div>
+<details><summary>对照实现　ema.py · L78–107</summary>
+<div class="file"><a href="../../mmdet3d/core/hook/ema.py">mmdet3d/core/hook/ema.py</a></div>
+<pre><i>  78</i>     def before_run(self, runner):
+<i>  79</i>         from torch.nn.modules.batchnorm import SyncBatchNorm
+<i>  80</i>
+<i>  81</i>         bn_model_list = list()
+<i>  82</i>         bn_model_dist_group_list = list()
+<i>  83</i>         for model_ref in runner.model.modules():
+<i>  84</i>             if isinstance(model_ref, SyncBatchNorm):
+<i>  85</i>                 bn_model_list.append(model_ref)
+<i>  86</i>                 bn_model_dist_group_list.append(model_ref.process_group)
+<i>  87</i>                 model_ref.process_group = None
+<i>  88</i>         runner.ema_model = <a class="call" href="#fn12" title="完成一次更新并保存可评测的权重">ModelEMA</a>(runner.model, self.decay)
+<i>  89</i>
+<i>  90</i>         for bn_model, dist_group in zip(bn_model_list,
+<i>  91</i>                                         bn_model_dist_group_list):
+<i>  92</i>             bn_model.process_group = dist_group
+<i>  93</i>         runner.ema_model.updates = self.init_updates + (runner.iter if self.resume_updates else 0)
+<i>  94</i>
+<i>  95</i>         if self.resume is not None:
+<i>  96</i>             runner.logger.info(f&#x27;resume ema checkpoint from {self.resume}&#x27;)
+<i>  97</i>             cpt = torch.load(self.resume, map_location=&#x27;cpu&#x27;)
+<i>  98</i>             load_state_dict(runner.ema_model.ema, cpt[&#x27;state_dict&#x27;])
+<i>  99</i>             runner.ema_model.updates = cpt[&#x27;updates&#x27;]
+<i> 100</i>
+<i> 101</i>     def after_train_iter(self, runner):
+<i> 102</i>         <a class="call" href="#fn12" title="完成一次更新并保存可评测的权重">runner.ema_model.update</a>(runner, runner.model.module)
+<i> 103</i>         # after_train_iter runs at a zero-based runner.iter; the optimizer
+<i> 104</i>         # has completed iter+1. Align the EMA snapshot with regular checkpoint.
+<i> 105</i>         curr_step = runner.iter + 1
+<i> 106</i>         if self.interval &gt; 0 and curr_step % self.interval == 0:
+<i> 107</i>             self.save_checkpoint_iter(runner, completed_iter=curr_step)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn34">← 追踪 do_history 第一次变为真的时刻</a><a href="#fn12">→ 完成一次更新并保存可评测的权重</a></div>
+</div>
+<div class="unit" id="fn12"><h3><em>37</em>完成一次更新并保存可评测的权重</h3>
+<div class="signature">ModelEMA.update(trainer, model)<br>ModelEMA.__init__(model, decay=0.9999, updates=0)</div>
+<p>各卡处理 8 个样本，DDP 同步平均梯度。按全部参数组成的向量范数统一缩放，若裁剪前是 70，则乘约 0.5。AdamW 对两组使用各自学习率，衰减与梯度分开。参数更新后对浮点 state 做 d·旧 EMA+(1−d)·新 state。</p>
+<div class="explain">一次全局更新只给 EMA 计一次。旧版循环遍历浮点 state_dict，包含浮点 BN 缓冲。验证应在 eval、按场景重置历史、关闭增强的条件下选中同一个 EMA。</div>
+<details><summary>对照实现　ema.py · L38–59</summary>
+<div class="file"><a href="../../mmdet3d/core/hook/ema.py">mmdet3d/core/hook/ema.py</a></div>
+<pre><i>  38</i>         # Create EMA(FP32)
+<i>  39</i>         self.ema_model = deepcopy(model).eval()
+<i>  40</i>         self.ema = self.ema_model.module.module if is_parallel(
+<i>  41</i>             self.ema_model.module) else self.ema_model.module
+<i>  42</i>         self.updates = updates
+<i>  43</i>         # decay exponential ramp (to help early epochs)
+<i>  44</i>         self.decay = lambda x: decay * (1 - math.exp(-x / 2000))
+<i>  45</i>         for p in self.ema.parameters():
+<i>  46</i>             p.requires_grad_(False)
+<i>  47</i>
+<i>  48</i>     def update(self, trainer, model):
+<i>  49</i>         # Update EMA parameters
+<i>  50</i>         with torch.no_grad():
+<i>  51</i>             self.updates += 1
+<i>  52</i>             d = self.decay(self.updates)
+<i>  53</i>
+<i>  54</i>             msd = model.module.state_dict() if is_parallel(
+<i>  55</i>                 model) else model.state_dict()  # model state_dict
+<i>  56</i>             for k, v in self.ema.state_dict().items():
+<i>  57</i>                 if v.dtype.is_floating_point:
+<i>  58</i>                     v *= d
+<i>  59</i>                     v += (1.0 - d) * msd[k].detach()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn36">← 跟进 EMA 钩子的初始化、更新和落盘</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>数据与预算</td><td>28,130 train，6,019 val；4×8，seed 0，FP32/TF32</td><td>按官方有效批量 32，12×⌊28130/32⌋=10,548 步。训练保留尾帧，主指标用 5,119 个完整未来。</td></tr>
+<tr><td>AdamW</td><td>主干 1e−5，其余 1e−4；WD 0.01</td><td>主干 0.1 倍学习率保护预训练特征。按全局 L2 范数裁剪至 35。</td></tr>
+<tr><td>调度</td><td>前 500 步自 1/3 倍线性预热，余弦下限 0.001 倍</td><td>继承官方迭代调度。每 879 步保存 raw，EMA hook 配置间隔 2×879。</td></tr>
+<tr><td>EMA</td><td>衰减 0.999×(1−exp(−u/2000))，计数偏置 10,560</td><td>本次从第 6,153 步的 raw 恢复，EMA 重建，历史 BEV 与增强随机状态未完整恢复。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">训练代码 <code>570e501</code>，恢复代码 <code>d7b4701</code>。第 12 轮最终 EMA 经几何修复后的独立评测，1/2/3 秒平均 L2 为 0.56784 m。无显式九维状态仍有跨曝光运动信息。</p>
+<div class="links"><a href="baseline.md">实验记录 ↗</a><a href="ablation.md">ablation.md</a><a href="../../mmdet3d/core/hook/ema.py">ema.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/bev_next/bev_planner.py</summary>
+<pre># Copyright (c) 2023-2024, NVIDIA Corporation &amp; Affiliates. All rights reserved.
+#
+# This work is made available under the Nvidia Source Code License-NC.
+# To view a copy of this license, visit
+# TODO: add license here
+
+
+
+# Experiment protocol; device count and per-device batch are resolved at launch.
+global_batch_size = 32
+num_train_samples = 28130
+num_iters_per_epoch = num_train_samples // global_batch_size
+num_epochs = 12
+checkpoint_epoch_interval = 1
+use_custom_eval_hook=True
+
+# Each nuScenes sequence is ~40 keyframes long. Our training procedure samples
+# sequences first, then loads frames from the sampled sequence in order
+# starting from the first frame. This reduces training step-to-step diversity,
+# lowering performance. To increase diversity, we split each training sequence
+# in half to ~20 keyframes, and sample these shorter sequences during training.
+# During testing, we do not do this splitting.
+train_sequences_split_num = 4
+test_sequences_split_num = 1
+
+# By default, 3D detection datasets randomly choose another sample if there is
+# no GT object in the current sample. This does not make sense when doing
+# sequential sampling of frames, so we disable it.
+filter_empty_gt = False
+
+# Long-Term Fusion Parameters
+do_history = False
+history_cat_num = 4
+history_cat_conv_out_channels = 160
+
+_base_ = [&#x27;../_base_/datasets/nus-3d.py&#x27;, &#x27;../_base_/default_runtime.py&#x27;]
+# Global
+# If point cloud range is changed, the models should also change their point
+# cloud range accordingly
+# bev configs
+roi_size = (102.4, 102.4)
+bev_h = 128
+bev_w = 128
+point_cloud_range = [-roi_size[0]/2, -roi_size[1]/2, -5, roi_size[0]/2, roi_size[1]/2, 3]
+
+# For nuScenes we usually do 10-class detection
+class_names = [
+    &#x27;car&#x27;, &#x27;truck&#x27;, &#x27;construction_vehicle&#x27;, &#x27;bus&#x27;, &#x27;trailer&#x27;, &#x27;barrier&#x27;,
+    &#x27;motorcycle&#x27;, &#x27;bicycle&#x27;, &#x27;pedestrian&#x27;, &#x27;traffic_cone&#x27;
+]
+
+data_config = {
+    &#x27;cams&#x27;: [
+        &#x27;CAM_FRONT_LEFT&#x27;, &#x27;CAM_FRONT&#x27;, &#x27;CAM_FRONT_RIGHT&#x27;, &#x27;CAM_BACK_LEFT&#x27;,
+        &#x27;CAM_BACK&#x27;, &#x27;CAM_BACK_RIGHT&#x27;
+    ],
+    &#x27;Ncams&#x27;:
+    6,
+    &#x27;input_size&#x27;: (256, 704),
+    &#x27;src_size&#x27;: (900, 1600),
+    # Augmentation
+    &#x27;resize&#x27;: (0.38, 0.55),
+    &#x27;rot&#x27;: (0, 0),
+    &#x27;flip&#x27;: True,
+    &#x27;crop_h&#x27;: (0.0, 0.0),
+    &#x27;resize_test&#x27;: 0.00,
+}
+bda_aug_conf = dict(
+    rot_lim=(-0, 0),
+    scale_lim=(1., 1.),
+    flip_dx_ratio=0.,
+    flip_dy_ratio=0.)
+voxel_size = [0.2, 0.2, 8]
+use_checkpoint = False
+sync_bn = True
+# Model
+grid_config = {
+    &#x27;x&#x27;: [-51.2, 51.2, 0.8],
+    &#x27;y&#x27;: [-51.2, 51.2, 0.8],
+    &#x27;z&#x27;: [-5, 3, 8],
+    &#x27;depth&#x27;: [1.0, 60.0, 0.5],
+}
+depth_categories = 118 #(grid_config[&#x27;depth&#x27;][1]-grid_config[&#x27;depth&#x27;][0])//grid_config[&#x27;depth&#x27;][2]
+
+numC_Trans=80
+_dim_ = 256
+
+### occupancy config
+empty_idx = 18  # noise 0--&gt;255
+num_cls = 19  # 0 others, 1-16 obj, 17 free
+fix_void = num_cls == 19
+###
+
+map_classes = [&#x27;divider&#x27;, &#x27;ped_crossing&#x27;, &#x27;boundary&#x27;]
+map_num_vec = 100
+map_fixed_ptsnum_per_gt_line = 20 # now only support fixed_pts &gt; 0
+map_fixed_ptsnum_per_pred_line = 20
+map_eval_use_same_gt_sample_num_flag = True
+map_num_classes = len(map_classes)
+
+embed_dims = 256
+num_feat_levels = 1
+norm_cfg = dict(type=&#x27;BN2d&#x27;)
+num_queries = 100
+
+# category configs
+cat2id = {
+    &#x27;ped_crossing&#x27;: 0,
+    &#x27;divider&#x27;: 1,
+    &#x27;boundary&#x27;: 2,
+}
+num_class = max(list(cat2id.values())) + 1
+
+
+num_points = 20
+permute = True
+with_ego_as_agent = False
+###
+model = dict(
+    type=&#x27;BEVPlanner&#x27;,
+    use_depth_supervision=False,
+    fix_void=fix_void,
+    do_history = do_history,
+    history_cat_num=history_cat_num,
+    single_bev_num_channels=numC_Trans,
+    fuse_history_bev=True,
+    use_grid_mask=True,
+    align_prev_bev=False,
+    img_backbone=dict(
+        type=&#x27;ResNet&#x27;,
+        depth=50,
+        num_stages=4,
+        out_indices=(2, 3),
+        frozen_stages=-1,
+        norm_cfg=dict(type=&#x27;BN2d&#x27;, requires_grad=False),
+        norm_eval=True,
+        with_cp=False,
+        # pretrained=&#x27;torchvision://resnet50&#x27;,
+        init_cfg=dict(
+            type=&#x27;Pretrained&#x27;, checkpoint=&quot;ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth&quot;,
+            prefix=&#x27;backbone.&#x27;),
+        style=&#x27;pytorch&#x27;),
+    img_neck=dict(
+        type=&#x27;CustomFPN&#x27;,
+        in_channels=[1024, 2048],
+        out_channels=_dim_,
+        num_outs=1,
+        start_level=0,
+        with_cp=use_checkpoint,
+        out_ids=[0]),
+    depth_net=dict(
+        type=&#x27;CM_DepthNet&#x27;, # camera-aware depth net
+        in_channels=_dim_,
+        context_channels=numC_Trans,
+        downsample=16,
+        grid_config=grid_config,
+        depth_channels=depth_categories,
+        with_cp=use_checkpoint,
+        loss_depth_weight=1.,
+        aspp_mid_channels=96,
+        use_dcn=False,
+    ),
+    forward_projection=dict(
+        type=&#x27;LSSViewTransformerFunction&#x27;,
+        grid_config=grid_config,
+        input_size=data_config[&#x27;input_size&#x27;],
+        downsample=16),
+    frpn=None,
+    backward_projection=None,
+    img_bev_encoder_backbone=dict(
+        type=&#x27;CustomResNet&#x27;,
+        numC_input=numC_Trans,
+        num_channels=[numC_Trans * 2, numC_Trans * 4, numC_Trans * 8]),
+    img_bev_encoder_neck=dict(
+        type=&#x27;FPN_LSS&#x27;,
+        in_channels=numC_Trans * 8 + numC_Trans * 2,
+        out_channels=256),
+    occupancy_head=None,
+    img_det_2d_head=None,
+    pts_bbox_head=None,
+    map_head=None,
+    motion_head=None,
+    planner_head=dict(
+        type=&#x27;NaivePlannerHead&#x27;
+    ),
+    # model training and testing settings
+    train_cfg=dict(pts=dict(
+            grid_size=[512, 512, 1],
+            voxel_size=voxel_size,
+            point_cloud_range=point_cloud_range,
+            out_size_factor=4,
+            assigner=None),
+    )
+)
+
+
+# Data
+dataset_type = &#x27;NuScenesDataset&#x27;
+data_root = &#x27;data/nuscenes/&#x27;
+file_client_args = dict(backend=&#x27;disk&#x27;)
+occupancy_path = &#x27;/mount/data/occupancy_cvpr2023/gts&#x27;
+normalize_cfg = dict(
+    mean=[123.675, 116.28, 103.53], std=[58.395, 57.12, 57.375], to_rgb=True)
+train_pipeline = [
+    dict(
+        type=&#x27;PrepareImageInputs&#x27;,
+        is_train=True,
+        normalize_cfg=normalize_cfg,
+        data_config=data_config),
+    dict(
+        type=&#x27;LoadAnnotationsBEVDepth&#x27;,
+        bda_aug_conf=bda_aug_conf,
+        with_2d_bbox=True,
+        classes=class_names),
+    dict(
+        type=&#x27;LoadPointsFromFile&#x27;,
+        coord_type=&#x27;LIDAR&#x27;,
+        load_dim=5,
+        use_dim=5,
+        file_client_args=file_client_args),
+    dict(
+        type=&#x27;LoadVectorMap2&#x27;,
+        data_root = data_root,
+        point_cloud_range =point_cloud_range,
+        map_classes = [&#x27;divider&#x27;, &#x27;ped_crossing&#x27;, &#x27;boundary&#x27;],
+        map_num_vec = 100,
+        map_fixed_ptsnum_per_line = 20, # now only support fixed_pts &gt; 0,
+        map_eval_use_same_gt_sample_num_flag = True,
+        map_num_classes = 3,
+    ),
+    dict(type=&#x27;PointToMultiViewDepth&#x27;, downsample=1, grid_config=grid_config),
+    dict(type=&#x27;LoadGTMotion&#x27;),
+    dict(type=&#x27;LoadGTPlaner&#x27;),
+    dict(type=&#x27;ObjectRangeFilter&#x27;, point_cloud_range=point_cloud_range),
+    dict(type=&#x27;ObjectNameFilter&#x27;, classes=class_names),
+    # dict(type=&#x27;VisualInputsAndGT&#x27;),
+    # dict(type=&#x27;LoadOccupancy&#x27;, ignore_nonvisible=True, fix_void=fix_void, occupancy_path=occupancy_path),
+    dict(type=&#x27;DefaultFormatBundle3D&#x27;, class_names=class_names),
+    dict(
+        type=&#x27;Collect3D&#x27;, keys=[&#x27;img_inputs&#x27;, &#x27;gt_bboxes_3d&#x27;, &#x27;gt_labels_3d&#x27;, &#x27;gt_depth&#x27;, &#x27;gt_bboxes_2d&#x27;, &#x27;gt_labels_2d&#x27;, &#x27;centers2d&#x27;, &#x27;depths2d&#x27;,  &#x27;map_gt_labels_3d&#x27;, &#x27;map_gt_bboxes_3d&#x27;
+                               ] + [&#x27;gt_agent_fut_traj&#x27;, &#x27;gt_agent_fut_traj_mask&#x27;]+
+                               [&#x27;gt_ego_lcf_feat&#x27;, &#x27;gt_ego_fut_trajs&#x27;, &#x27;gt_ego_his_trajs&#x27;, &#x27;gt_ego_fut_cmd&#x27;, &#x27;gt_ego_fut_masks&#x27;]
+                               )
+]
+
+test_pipeline = [
+    dict(
+        type=&#x27;CustomDistMultiScaleFlipAug3D&#x27;,
+        tta=False,
+        transforms=[
+            dict(type=&#x27;PrepareImageInputs&#x27;,
+            # img_corruptions=&#x27;sun&#x27;,
+            data_config=data_config, normalize_cfg=normalize_cfg),
+            dict(
+                type=&#x27;LoadAnnotationsBEVDepth&#x27;,
+                bda_aug_conf=bda_aug_conf,
+                classes=class_names,
+                with_2d_bbox=True,
+
+                is_train=False),
+            dict(
+                type=&#x27;LoadPointsFromFile&#x27;,
+                coord_type=&#x27;LIDAR&#x27;,
+                load_dim=5,
+                use_dim=5,
+                file_client_args=file_client_args),
+            dict(
+                type=&#x27;LoadVectorMap&#x27;,
+                data_root = data_root,
+                point_cloud_range =point_cloud_range,
+                map_classes = [&#x27;divider&#x27;, &#x27;ped_crossing&#x27;, &#x27;boundary&#x27;],
+                map_num_vec = 100,
+                map_fixed_ptsnum_per_line = 20, # now only support fixed_pts &gt; 0,
+                map_eval_use_same_gt_sample_num_flag = True,
+                map_num_classes = 3,
+            ),
+            dict(type=&#x27;LoadGTPlaner&#x27;),
+            dict(type=&#x27;LoadGTMotion&#x27;,  with_ego_as_agent=with_ego_as_agent),
+            dict(type=&#x27;LoadFutBoxInfo&#x27;),
+            dict(type=&#x27;ObjectRangeFilter&#x27;, point_cloud_range=point_cloud_range),
+            dict(type=&#x27;ObjectNameFilter&#x27;, classes=class_names),
+            dict(
+                type=&#x27;DefaultFormatBundle3D&#x27;,
+                class_names=class_names,
+                with_label=False),
+            dict(type=&#x27;Collect3D&#x27;, keys=[&#x27;points&#x27;, &#x27;img_inputs&#x27;, &#x27;gt_bboxes_3d&#x27;, &#x27;gt_labels_3d&#x27;, &#x27;map_gt_bboxes_3d&#x27;, &#x27;map_gt_labels_3d&#x27;]+
+            [&#x27;gt_agent_fut_traj&#x27;, &#x27;gt_agent_fut_traj_mask&#x27;]+[&#x27;gt_ego_lcf_feat&#x27;, &#x27;gt_ego_fut_trajs&#x27;, &#x27;gt_ego_his_trajs&#x27;, &#x27;gt_ego_fut_cmd&#x27;, &#x27;gt_ego_fut_masks&#x27;]+
+            [&#x27;gt_fut_segmentations&#x27;, &#x27;gt_fut_segmentations_plus&#x27;, &#x27;fut_boxes_in_cur_ego_list&#x27;]
+            )
+            ]
+        )
+]
+
+input_modality = dict(
+    use_lidar=False,
+    use_camera=True,
+    use_radar=False,
+    use_map=False,
+    use_external=False)
+
+share_data_config = dict(
+    type=dataset_type,
+    classes=class_names,
+    modality=input_modality,
+    img_info_prototype=&#x27;bevdet&#x27;,
+    occupancy_path=occupancy_path,
+    data_root=data_root,
+    use_sequence_group_flag=True,
+)
+
+test_data_config = dict(
+    pipeline=test_pipeline,
+    map_ann_file=data_root + &#x27;nuscenes_map_infos_102x102_val.pkl&#x27;,
+    map_eval_cfg=dict(
+        region = (102.4, 102.4) # (H, W)
+    ),
+    load_fut_bbox_info=True,
+    sequences_split_num=test_sequences_split_num,
+    ann_file=data_root + &#x27;bev-next-nuscenes_infos_val.pkl&#x27;)
+
+data = dict(
+    samples_per_gpu=None,  # global_batch_size / actual distributed world size
+    workers_per_gpu=4,
+    test_dataloader=dict(runner_type=&#x27;IterBasedRunnerEval&#x27;),
+    train=dict(
+        type=dataset_type,
+        ann_file=data_root + &#x27;bev-next-nuscenes_infos_train.pkl&#x27;,
+        pipeline=train_pipeline,
+        test_mode=False,
+        use_valid_flag=True,
+
+        sequences_split_num=train_sequences_split_num,
+        filter_empty_gt=filter_empty_gt,
+        # we use box_type_3d=&#x27;LiDAR&#x27; in kitti and nuscenes dataset
+        # and box_type_3d=&#x27;Depth&#x27; in sunrgbd and scannet dataset.
+        box_type_3d=&#x27;LiDAR&#x27;),
+    val=test_data_config,
+    test=test_data_config)
+
+for key in [&#x27;train&#x27;, &#x27;val&#x27;, &#x27;test&#x27;]:
+    data[key].update(share_data_config)
+    data[key] = dict(data[key], serialized_infos=True)
+
+# Resume is selected with --resume-from, using this same configuration.
+resume_sampler_progress = True
+
+
+optimizer = dict(
+    type=&#x27;AdamW&#x27;,
+    lr=1e-4, # bs 8: 2e-4 || bs 16: 4e-4
+    paramwise_cfg=dict(
+        custom_keys={
+            &#x27;img_backbone&#x27;: dict(lr_mult=0.1),
+        }),
+    weight_decay=0.01)
+
+optimizer_config = dict(grad_clip=dict(max_norm=35, norm_type=2))
+lr_config = dict(
+    policy=&#x27;CosineAnnealing&#x27;,
+    warmup=&#x27;linear&#x27;,
+    warmup_iters=500,
+    warmup_ratio=1.0 / 3,
+    min_lr_ratio=1e-3,
+    )
+
+runner = dict(type=&#x27;IterBasedRunner&#x27;, max_iters=num_epochs * num_iters_per_epoch)
+checkpoint_config = dict(
+    interval=checkpoint_epoch_interval * num_iters_per_epoch)
+evaluation = dict(
+    interval=num_epochs * num_iters_per_epoch, pipeline=test_pipeline)
+
+
+log_config = dict(
+    interval=10,
+    hooks=[
+        dict(type=&#x27;TextLoggerHook&#x27;),
+        dict(type=&#x27;TensorboardLoggerHook&#x27;, log_dir=None),
+    ])
+custom_hooks = [
+    dict(
+        type=&#x27;MEGVIIEMAHook&#x27;,
+        init_updates=10560,
+        priority=&#x27;NORMAL&#x27;,
+        interval=2*num_iters_per_epoch,
+    ),
+    dict(
+        type=&#x27;SequentialControlHook&#x27;,
+        temporal_start_iter=0,
+    ),
+    # dict(
+    #     type=&#x27;TimerCP&#x27;,
+    # )
+]
+# load_from = None
+# resume_from = None</pre></details>
+<details><summary>指令的真实条件 <small>nuscenes_converter.py · L504–514</small></summary>
+<div class="file"><a href="../../tools/data_converter/nuscenes_converter.py">tools/data_converter/nuscenes_converter.py</a></div>
+<pre><i> 504</i>             # ego_fut_trajs = np.dot(rot_mat, ego_fut_trajs.T).T
+<i> 505</i>
+<i> 506</i>             # drive command according to final fut step offset from lcf
+<i> 507</i>             if ego_fut_trajs[-1][1] &gt;= 2:
+<i> 508</i>                 command = np.array([1, 0, 0])  # Turn Right
+<i> 509</i>             elif ego_fut_trajs[-1][1] &lt;= -2:
+<i> 510</i>                 command = np.array([0, 1, 0])  # Turn Left
+<i> 511</i>             else:
+<i> 512</i>                 command = np.array([0, 0, 1])  # Go Straight
+<i> 513</i>             # offset from lcf -&gt; per-step offset
+<i> 514</i>             ego_fut_trajs = ego_fut_trajs[1:] - ego_fut_trajs[:-1]</pre></details>
+<details><summary>两路相机调制与 27 维条件 <small>depth_net.py · L339–397</small></summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/modules/depth_net.py">mmdet3d/models/fbbev/modules/depth_net.py</a></div>
+<pre><i> 339</i>     def forward(self, x, mlp_input):
+<i> 340</i>
+<i> 341</i>         # if not  x.requires_grad:
+<i> 342</i>         x = x.to(torch.float32) # FIX distill type error
+<i> 343</i>         mlp_input = self.bn(mlp_input.reshape(-1, mlp_input.shape[-1]))
+<i> 344</i>         B, N, C, H, W = x.shape
+<i> 345</i>         x = x.view(B * N, C, H, W)
+<i> 346</i>         if self.with_cp and x.requires_grad:
+<i> 347</i>             x = cp.checkpoint(self.reduce_conv, x)
+<i> 348</i>         else:
+<i> 349</i>             x = self.reduce_conv(x)
+<i> 350</i>         context_se = self.context_mlp(mlp_input)[..., None, None]
+<i> 351</i>         if self.with_cp and x.requires_grad:
+<i> 352</i>             context = cp.checkpoint(self.context_se, x, context_se)
+<i> 353</i>         else:
+<i> 354</i>             context = self.context_se(x, context_se)
+<i> 355</i>         context = self.context_conv(context)
+<i> 356</i>         depth_se = self.depth_mlp(mlp_input)[..., None, None]
+<i> 357</i>         depth = self.depth_se(x, depth_se)
+<i> 358</i>
+<i> 359</i>
+<i> 360</i>
+<i> 361</i>         if self.with_cp and depth.requires_grad:
+<i> 362</i>             depth = cp.checkpoint(self.depth_conv, depth)
+<i> 363</i>         else:
+<i> 364</i>             depth = self.depth_conv(depth)
+<i> 365</i>         depth = depth.softmax(dim=1)
+<i> 366</i>         context = context.view(B, N,  self.context_channels, H, W)
+<i> 367</i>         depth = depth.view(B, N, self.depth_channels, H, W)
+<i> 368</i>
+<i> 369</i>         return context, depth
+<i> 370</i>
+<i> 371</i>
+<i> 372</i>     def get_mlp_input(self, rot, tran, intrin, post_rot, post_tran, bda):
+<i> 373</i>         B, N, _, _ = rot.shape
+<i> 374</i>         bda = bda.view(B, 1, 3, 3).repeat(1, N, 1, 1)
+<i> 375</i>         mlp_input = torch.stack([
+<i> 376</i>             intrin[:, :, 0, 0],
+<i> 377</i>             intrin[:, :, 1, 1],
+<i> 378</i>             intrin[:, :, 0, 2],
+<i> 379</i>             intrin[:, :, 1, 2],
+<i> 380</i>             post_rot[:, :, 0, 0],
+<i> 381</i>             post_rot[:, :, 0, 1],
+<i> 382</i>             post_tran[:, :, 0],
+<i> 383</i>             post_rot[:, :, 1, 0],
+<i> 384</i>             post_rot[:, :, 1, 1],
+<i> 385</i>             post_tran[:, :, 1],
+<i> 386</i>             bda[:, :, 0, 0],
+<i> 387</i>             bda[:, :, 0, 1],
+<i> 388</i>             bda[:, :, 1, 0],
+<i> 389</i>             bda[:, :, 1, 1],
+<i> 390</i>             bda[:, :, 2, 2],
+<i> 391</i>         ],
+<i> 392</i>                                 dim=-1)
+<i> 393</i>         sensor2ego = torch.cat([rot, tran.reshape(B, N, 3, 1)],
+<i> 394</i>                                dim=-1).reshape(B, N, -1)
+<i> 395</i>         mlp_input = torch.cat([mlp_input, sensor2ego], dim=-1)
+<i> 396</i>         return mlp_input
+<i> 397</i> </pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

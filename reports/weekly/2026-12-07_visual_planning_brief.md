@@ -1,4 +1,4 @@
-# DirectE2E 阶段研究报告
+# 2026-12-07 · DirectE2E 阶段研究报告
 
 ## 从 BEV-Planner 开始，建立可运行的基线
 
@@ -36,7 +36,7 @@
 
 我们对六个预测路点的纵向 x、横向 y 分别求 BEV 梯度，与特征相乘，每格沿通道取 L2 范数，再对六步平均。亮度表示该处特征对预测坐标的局部影响。
 
-![BEV-Planner 两份基线的 x、y 原始归因](/home/jiayu/1_Projects/DirectE2E/figure/bev_attribution/raw_comparison.png)
+![BEV-Planner 两份基线的 x、y 原始归因](../../figure/bev_attribution/raw_comparison.png)
 
 *图 1　上排为无显式 Ego 模型，下排为带 Ego 模型。左列为 x，右列为 y，色标固定为 0–0.001。*
 
@@ -98,7 +98,7 @@ flowchart TD
 
 新模型 L2 逊于 BEV-Planner，但 Shuffle 和零图都会明显退化。正常输入的总行驶距离为专家的 **92%**，零图降到约 **7%**，视觉已实际参与行驶决策。x、y 热图也出现了沿候选走廊分布的结构。
 
-![新模型右转场景的 x、y 归因](/home/jiayu/1_Projects/DirectE2E/figure/fb_mmp/attribution/3018.png)
+![新模型右转场景的 x、y 归因](../../figure/fb_mmp/attribution/3018.png)
 
 *图 3　scene-0632，第 3018 帧。左侧为前相机，中间和右侧为 x、y 归因，固定色标上限为 0.002228。热点随候选走廊弯曲。*
 
@@ -120,13 +120,13 @@ flowchart LR
 
 ## 场景效果与进一步观察
 
-![跟随公交场景回放](/home/jiayu/1_Projects/DirectE2E/figure/fb_mmp/replay/scene-0013-118.png)
+![跟随公交场景回放](../../figure/fb_mmp/replay/scene-0013-118.png)
 
 *图 5　提供的第三张截图对应 scene-0013，第 118 帧。前方公交位于弯道，候选随道路弯曲，热区主要分布在自车附近。此帧只有 0.5 秒有效专家未来。*
 
 | scene-0016，第 236 帧 | scene-0016，第 239 帧 |
 | --- | --- |
-| ![第 236 帧](/home/jiayu/1_Projects/DirectE2E/figure/fb_mmp/replay/scene-0016-236.png) | ![第 239 帧](/home/jiayu/1_Projects/DirectE2E/figure/fb_mmp/replay/scene-0016-239.png) |
+| ![第 236 帧](../../figure/fb_mmp/replay/scene-0016-236.png) | ![第 239 帧](../../figure/fb_mmp/replay/scene-0016-239.png) |
 
 *图 6　另外两张截图。选中候选由第 18 条变为第 30 条，有效专家未来分别剩 1.5 秒和 0 秒。两轴同时开启时，页面显示逐格 max(x, y)。*
 

@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 · nuScenes · 把 64 条候选接到六步有效前缀上 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">改造数据接口</a><a href="#s2">哪些维度必须随 T 重建</a><a href="#s3">按有效前缀归约</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V2 · nuScenes</span><em>nuScenes</em><strong>nuScenes Base</strong></div>
+
+<h1>把 64 条候选接到六步有效前缀上</h1>
+
+<p class="lead">在相同的纯规划结构下处理另一种时间窗和不完整标注。重点是同一尾帧对回归、质量和蒸馏有不同的可用范围。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>NuScenesE2EPlanner · 让各项损失读取正确的有效前缀</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 888" role="group" aria-label="NuScenesE2EPlanner · 让各项损失读取正确的有效前缀" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M449 81 C449 110 255 94 255 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M491 81 C491 110 685 94 685 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M234 195 C234 224 183 208 183 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M276 195 C276 224 470 208 470 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 195 C685 224 756 208 756 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 309 C183 338 234 322 234 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 309 C470 338 276 322 276 350" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M255 423 C255 452 449 436 449 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 423 C685 452 491 436 491 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M428 537 C428 566 162 550 162 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 537 C470 566 449 550 449 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M512 537 C512 566 735 550 735 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M714 309 V322 H15 V566 H204 V578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M756 309 V330 H912 V558 H491 V578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M798 309 V322 H925 V566 H777 V578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 651 C183 680 428 664 428 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 651 C470 680 470 664 470 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 651 C756 680 512 664 512 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 765 C470 794 470 778 470 806" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="当前全量下标 · 一次扫描同时生成历史和未来下标"><title>当前全量下标 · 一次扫描同时生成历史和未来下标</title><rect x="315.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">当前全量下标</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#1f4763">场景起止与 token</text></a><a href="#fn2" class="node I" aria-label="历史窗口 · 构造一行特征和三维专家位姿"><title>历史窗口 · 构造一行特征和三维专家位姿</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">历史窗口</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#1f4763">四帧 × 六摄</text></a><a href="#fn3" class="node I" aria-label="标注与目标框 · 用样本 token 将目标轨迹对齐到准确步号"><title>标注与目标框 · 用样本 token 将目标轨迹对齐到准确步号</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">标注与目标框</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#1f4763">未来六步 · 32 辆车</text></a><a href="#fn7" class="node M" aria-label="当前 encode_sweep · 核对六摄适配器的前向接口"><title>当前 encode_sweep · 核对六摄适配器的前向接口</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前 encode_sweep</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">双投影与静态标定</text></a><a href="#fn7" class="node D" aria-label="历史 encode_sweep · 核对六摄适配器的前向接口"><title>历史 encode_sweep · 核对六摄适配器的前向接口</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">历史 encode_sweep</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#77460b">三帧无梯度</text></a><a href="#fn4" class="node I" aria-label="prefix_valid · 赢家必须只由有效步决定"><title>prefix_valid · 赢家必须只由有效步决定</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">prefix_valid</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#1f4763">[B,6] 累乘</text></a><a href="#fn7" class="node M" aria-label="时序对齐 · 编码 · 核对六摄适配器的前向接口"><title>时序对齐 · 编码 · 核对六摄适配器的前向接口</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">时序对齐 · 编码</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#00594f">[B,256,128,128]</text></a><a href="#fn2" class="node I" aria-label="状态和导航命令 · 构造一行特征和三维专家位姿"><title>状态和导航命令 · 构造一行特征和三维专家位姿</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">状态和导航命令</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#1f4763">4 维 / 3 维</text></a><a href="#fn11" class="node M" aria-label="六步候选解码 · 将解码器的八步常量改为可变时间轴"><title>六步候选解码 · 将解码器的八步常量改为可变时间轴</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">六步候选解码</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">三层 · 64 × 6 × 3</text></a><a href="#fn4" class="node L" aria-label="前缀回归与 CE · 赢家必须只由有效步决定"><title>前缀回归与 CE · 赢家必须只由有效步决定</title><rect x="50.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="183" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">前缀回归与 CE</text><text x="183" y="633" font-size="14" text-anchor="middle" fill="#603887">至少有一步</text></a><a href="#fn8" class="node L" aria-label="伪轨指派 · 把整轨蒸馏和前缀回归分开"><title>伪轨指派 · 把整轨蒸馏和前缀回归分开</title><rect x="337.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">伪轨指派</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#603887">必须六步齐全</text></a><a href="#fn9" class="node L" aria-label="几何和六项质量 · 从六列质量误差返回标量字典"><title>几何和六项质量 · 从六列质量误差返回标量字典</title><rect x="623.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="756" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">几何和六项质量</text><text x="756" y="633" font-size="14" text-anchor="middle" fill="#603887">按目标和地图分别屏蔽</text></a><a href="#fn9" class="node L" aria-label="加权损失 · 从六列质量误差返回标量字典"><title>加权损失 · 从六列质量误差返回标量字典</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">加权损失</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">per_sample → mean</text></a><a href="#fn10" class="node O" aria-label="AdamW · EMA · BN · 在历史训练入口核实优化器的输入项"><title>AdamW · EMA · BN · 在历史训练入口核实优化器的输入项</title><rect x="315.0" y="808" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">AdamW · EMA · BN</text><text x="470" y="861" font-size="14" text-anchor="middle" fill="#cee9f4">879 步每轮</text></a></svg>
+</div>
+<figcaption>下方各任务共享同一前缀，分别判断任一有效、全部有效或逐元素有效。框有效位与场景前缀是两种不同的掩码。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;当前全量下标&lt;br/&gt;场景起止与 token&quot;]
+    b[&quot;历史窗口&lt;br/&gt;四帧 × 六摄&quot;]
+    c[&quot;标注与目标框&lt;br/&gt;未来六步 · 32 辆车&quot;]
+    d[&quot;当前 encode_sweep&lt;br/&gt;双投影与静态标定&quot;]
+    e[&quot;历史 encode_sweep&lt;br/&gt;三帧无梯度&quot;]
+    f[&quot;prefix_valid&lt;br/&gt;[B,6] 累乘&quot;]
+    g[&quot;时序对齐 · 编码&lt;br/&gt;[B,256,128,128]&quot;]
+    h[&quot;状态和导航命令&lt;br/&gt;4 维 / 3 维&quot;]
+    i[&quot;六步候选解码&lt;br/&gt;三层 · 64 × 6 × 3&quot;]
+    j[&quot;前缀回归与 CE&lt;br/&gt;至少有一步&quot;]
+    k[&quot;伪轨指派&lt;br/&gt;必须六步齐全&quot;]
+    l[&quot;几何和六项质量&lt;br/&gt;按目标和地图分别屏蔽&quot;]
+    m[&quot;加权损失&lt;br/&gt;per_sample → mean&quot;]
+    n[&quot;AdamW · EMA · BN&lt;br/&gt;879 步每轮&quot;]
+    a --&gt; b
+    a --&gt; c
+    b --&gt; d
+    b --&gt; e
+    c --&gt; f
+    d --&gt; g
+    e -.-&gt; g
+    g --&gt; i
+    h --&gt; i
+    i --&gt; j
+    i --&gt; k
+    i --&gt; l
+    f --&gt; j
+    f --&gt; k
+    f --&gt; l
+    j --&gt; m
+    k --&gt; m
+    l --&gt; m
+    m --&gt; n</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>只有当前视觉图保留计算图。回归与模仿只用存在未来的帧，蒸馏只用六步完整帧，方向与覆盖还受地图和局部运动条件限制。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="navsim_base.html">V2 · Base · NAVSIM Base</a><a href="../v1_fb_mmp/fb_mmp.html">V1 · FB-BEV · MMP</a></div>
+<p>继承 V2 Base 的 64 条三层提案、DDC 与期望分。几何恢复 V1 车体。这里对应 nuscenes_base_train_v2，使用深度权重 0 的历史配置。当前同名 JSON 已改版，页末内嵌历史原文。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/nuscenes_base.json">configs/e2e/nuscenes_base.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>一次扫描同时生成历史和未来下标</b><code>NuScenesE2EDataset.__init__</code></div>
+</a><a href="#fn3"><span>02</span><div><b>用样本 token 将目标轨迹对齐到准确步号</b><code>_future_boxes</code></div>
+</a><a href="#fn2"><span>03</span><div><b>构造一行特征和三维专家位姿</b><code>NuScenesE2EDataset.__getitem__</code></div>
+</a><a href="#fn10"><span>04</span><div><b>在历史训练入口核实优化器的输入项</b><code>main</code></div>
+</a><a href="#fn7"><span>05</span><div><b>核对六摄适配器的前向接口</b><code>NuScenesE2EPlanner.encode_bev</code></div>
+</a><a href="#fn11"><span>06</span><div><b>将解码器的八步常量改为可变时间轴</b><code>DecoderLayer.forward</code></div>
+</a><a href="#fn4"><span>07</span><div><b>赢家必须只由有效步决定</b><code>planning_losses</code></div>
+</a><a href="#fn8"><span>08</span><div><b>把整轨蒸馏和前缀回归分开</b><code>_batched_distill</code></div>
+</a><a href="#fn5"><span>09</span><div><b>质量监督不能因为补零而延长轨迹</b><code>quality_targets</code></div>
+</a><a href="#fn9"><span>10</span><div><b>从六列质量误差返回标量字典</b><code>planning_losses</code></div>
+</a><a href="#fn6"><span>11</span><div><b>把参数时间平均与 BN 统计分开</b><code>_recalibrate_ema_bn</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">x, y = dataset[full_index]
+out = model(x, return_details=True)
+valid = cumprod(y.fut_valid, axis=-1).bool()
+for layer in out.layers:
+    k = argmin_over_modes(valid_ADE(layer.traj.detach(), y, valid))
+    R += weighted_regression(layer, k, y, valid)
+    H += matched_distillation(layer, exclude=k, active=valid.all(-1))
+targets, mask = quality_targets_without_grad(out, y, valid)
+plan = combine_per_sample(R, H, out, targets, mask, y.sample_weight)
+step_and_warm_ema(plan)
+if end_of_epoch: recalibrate_nonbackbone_BN(ema, train_loader, 32)</pre><p class="note">这里的 valid 用于每层回归和评分。CE 只读末层赢家。若变化只发生在无效后缀，对有监督前缀的损失应无影响。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>改造数据接口</h2>
+<p>改用 nuScenes v1.0-trainval，28,130 张训练关键帧，验证保留全部 6,019 张。样本自带四个历史索引，允许按帧打乱。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>图像</td><td>[B,4,6,3,256,704] uint8</td><td>六摄顺序延续 V0。缩至宽 704 后裁顶，以实际宽高缩放比与半像素修正更新内参。</td></tr>
+<tr><td>姿态</td><td>K [B,4,6,3,3]，外参 [B,4,6,4,4]</td><td>静态 sensor2ego 与各帧 ego2global 分开。逆当前全局矩阵乘历史全局矩阵用于对齐。</td></tr>
+<tr><td>状态与命令</td><td>4 维 + 3 维</td><td>取 lcf 前四个量，非有限值换零。命令沿用官方转换的三类，空标志使命令 MLP 的输入变成 4。</td></tr>
+<tr><td>轨迹</td><td>[B,6,3]，fut_valid [B,6]</td><td>累计 LiDAR 位移和相对车身 yaw。只读取场景内的未来步，缺失航向沿用前一项并由有效位屏蔽。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>哪些维度必须随 T 重建</h2>
+<p>完整训练未来 23,930 个，每个扁平为 12 维，重新构造 64 个锚和 1,024 个词表中心。参数结构从 T=8 改成 T=6，不能直接把八步头权重截断。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>锚与局部查询</td><td>12→256→256；偏移 144、权重 72</td><td>6×12 点，双坐标偏移。局部特征 6×64=384→256。</td></tr>
+<tr><td>输出</td><td>位置与航向各 12 维</td><td>每条六步，两维位移，两维方向。末层质量仍为六列且 EP 在第 4 列。</td></tr>
+<tr><td>标签缓存</td><td>框 [32,6,5]、伪轨 [6,6,2]</td><td>当前最近 32 个车辆，不含其他类别。SDF 与切向格沿用 72 m 与 64 m 的分域定义。训练动力学误差 ≥P75 时权重 2.5。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s3"><h2><em>03</em>按有效前缀归约</h2>
+<p>对 mask 作累乘。一次缺失之后的值全部失效，因而每步速度、加速度和相邻差分的起点都可定义。示例用三个样本对照各损失的参与情况。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>planning_losses · 只有三步真值的一行数据</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 546" role="group" aria-label="planning_losses · 只有三步真值的一行数据" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M234 81 C234 110 183 94 183 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M276 81 C276 110 470 94 470 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M706 81 C706 110 756 94 756 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 195 C183 224 234 208 234 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M756 195 C756 224 276 208 276 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitstop)"/><path d="M664 81 V94 H925 V224 H685 V236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 309 C255 338 234 322 234 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 309 C685 338 276 322 276 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 195 V216 H912 V330 H685 V350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M255 423 C255 452 449 436 449 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 423 C685 452 491 436 491 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn4" class="node I" aria-label="原始有效位 · 赢家必须只由有效步决定"><title>原始有效位 · 赢家必须只由有效步决定</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">原始有效位</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">[1,1,1,0,0,0]</text></a><a href="#fn4" class="node M" aria-label="预测 xy · 赢家必须只由有效步决定"><title>预测 xy · 赢家必须只由有效步决定</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">预测 xy</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#00594f">64 条各六步</text></a><a href="#fn4" class="node I" aria-label="has_any = True · 赢家必须只由有效步决定"><title>has_any = True · 赢家必须只由有效步决定</title><rect x="50.0" y="124" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="183" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">has_any = True</text><text x="183" y="177" font-size="14" text-anchor="middle" fill="#1f4763">归约分母 3</text></a><a href="#fn8" class="node I" aria-label="all_valid = False · 把整轨蒸馏和前缀回归分开"><title>all_valid = False · 把整轨蒸馏和前缀回归分开</title><rect x="337.0" y="124" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">all_valid = False</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#1f4763">不分配伪轨</text></a><a href="#fn4" class="node M" aria-label="每步欧氏误差 · 赢家必须只由有效步决定"><title>每步欧氏误差 · 赢家必须只由有效步决定</title><rect x="623.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">每步欧氏误差</text><text x="756" y="177" font-size="14" text-anchor="middle" fill="#00594f">64 × 6</text></a><a href="#fn4" class="node D" aria-label="有效 ADE 最小行 · 赢家必须只由有效步决定"><title>有效 ADE 最小行 · 赢家必须只由有效步决定</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">有效 ADE 最小行</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#77460b">argmin 只返回下标</text></a><a href="#fn4" class="node M" aria-label="全部位移和位置误差 · 赢家必须只由有效步决定"><title>全部位移和位置误差 · 赢家必须只由有效步决定</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">全部位移和位置误差</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#00594f">保留原计算图</text></a><a href="#fn4" class="node L" aria-label="取赢家的有效误差 · 赢家必须只由有效步决定"><title>取赢家的有效误差 · 赢家必须只由有效步决定</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">取赢家的有效误差</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#603887">位移 + 位置 + 航向</text></a><a href="#fn8" class="node L" aria-label="蒸馏为零 · 把整轨蒸馏和前缀回归分开"><title>蒸馏为零 · 把整轨蒸馏和前缀回归分开</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">蒸馏为零</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#603887">cost.sum() × 0</text></a><a href="#fn9" class="node L" aria-label="与质量、几何项合成 · 从六列质量误差返回标量字典"><title>与质量、几何项合成 · 从六列质量误差返回标量字典</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">与质量、几何项合成</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">按样本难度加权</text></a></svg>
+</div>
+<figcaption>前缀选出哪行与取出该行回归误差是两次操作。只有离散索引不参与梯度，预测值本身可导。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;原始有效位&lt;br/&gt;[1,1,1,0,0,0]&quot;]
+    b[&quot;预测 xy&lt;br/&gt;64 条各六步&quot;]
+    c[&quot;has_any = True&lt;br/&gt;归约分母 3&quot;]
+    d[&quot;all_valid = False&lt;br/&gt;不分配伪轨&quot;]
+    e[&quot;每步欧氏误差&lt;br/&gt;64 × 6&quot;]
+    f[&quot;有效 ADE 最小行&lt;br/&gt;argmin 只返回下标&quot;]
+    g[&quot;全部位移和位置误差&lt;br/&gt;保留原计算图&quot;]
+    h[&quot;取赢家的有效误差&lt;br/&gt;位移 + 位置 + 航向&quot;]
+    i[&quot;蒸馏为零&lt;br/&gt;cost.sum() × 0&quot;]
+    j[&quot;与质量、几何项合成&lt;br/&gt;按样本难度加权&quot;]
+    a --&gt; c
+    a --&gt; d
+    b --&gt; e
+    c --&gt; f
+    e -.-&gt; f
+    b --&gt; g
+    f --&gt; h
+    g --&gt; h
+    d --&gt; i
+    h --&gt; j
+    i --&gt; j</pre></details>
+</figure>
+<figure><strong>一张卡上的三种样本</strong><div class="matrix" style="--n:4"><div></div>
+<div>回归</div>
+<div>模仿</div>
+<div>伪轨</div>
+<div>DDC</div>
+<div>6 步齐全</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c2">条件</div>
+<div class="cell c2">条件</div>
+<div>前 3 步有效</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c2">条件</div>
+<div>无未来</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>伪轨还要存在有效匹配。DDC 需有可靠车道切向和足够位移。</figcaption>
+</figure>
+<div class="eq"><div>ADEₖ = Σₜ validₜ ‖pₖₜ−gₜ‖ / max(1,Σₜ validₜ)</div>
+ <div>L = mean_B[w · (5R + CE + 1.5H + 2C + A + 0.5D + 1.5Q)]</div>
+</div>
+<figure><strong>训练内验证 · EMA 平均 L2（m）</strong><svg viewBox="0 0 680 230" role="img" aria-label="训练内验证 · EMA 平均 L2（m）" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots6" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots6)"/><text x="65" y="195.0" text-anchor="end" fill="#19364b" font-size="13">0.588</text><path d="M75 190.0H635" stroke="#d1dfe5"/><text x="65" y="122.99999999999997" text-anchor="end" fill="#19364b" font-size="13">0.750</text><path d="M75 117.99999999999997H635" stroke="#d1dfe5"/><text x="65" y="51.0" text-anchor="end" fill="#19364b" font-size="13">0.912</text><path d="M75 46.0H635" stroke="#d1dfe5"/><polyline stroke="#087f74" stroke-width="3" fill="none" points="75.0,46.0 125.9090909090909,115.12570949134106 176.8181818181818,135.73839634575404 227.72727272727272,169.3628275222605 278.6363636363636,157.722556282192 329.5454545454545,160.34824123343836 380.45454545454544,171.87987365195028 431.3636363636364,184.79763724543585 482.27272727272725,185.69197467152205 533.1818181818182,190.0 584.090909090909,174.13758772204707 635.0,172.3174976575173"/><circle fill="#087f74" cx="75.0" cy="46.0" r="5"><title>Ep 1 · 0.912407</title></circle><text x="75.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E1</text><text x="75.0" y="33.0" text-anchor="middle" fill="#006956" font-size="14">0.9124</text><circle fill="#087f74" cx="125.9090909090909" cy="115.12570949134106" r="5"><title>Ep 2 · 0.756765</title></circle><text x="125.9090909090909" y="215" text-anchor="middle" fill="#19364b" font-size="13">E2</text><circle fill="#087f74" cx="176.8181818181818" cy="135.73839634575404" r="5"><title>Ep 3 · 0.710354</title></circle><text x="176.8181818181818" y="215" text-anchor="middle" fill="#19364b" font-size="13">E3</text><circle fill="#087f74" cx="227.72727272727272" cy="169.3628275222605" r="5"><title>Ep 4 · 0.634647</title></circle><text x="227.72727272727272" y="215" text-anchor="middle" fill="#19364b" font-size="13">E4</text><circle fill="#087f74" cx="278.6363636363636" cy="157.722556282192" r="5"><title>Ep 5 · 0.660855</title></circle><text x="278.6363636363636" y="215" text-anchor="middle" fill="#19364b" font-size="13">E5</text><circle fill="#087f74" cx="329.5454545454545" cy="160.34824123343836" r="5"><title>Ep 6 · 0.654944</title></circle><text x="329.5454545454545" y="215" text-anchor="middle" fill="#19364b" font-size="13">E6</text><circle fill="#087f74" cx="380.45454545454544" cy="171.87987365195028" r="5"><title>Ep 7 · 0.628979</title></circle><text x="380.45454545454544" y="215" text-anchor="middle" fill="#19364b" font-size="13">E7</text><circle fill="#087f74" cx="431.3636363636364" cy="184.79763724543585" r="5"><title>Ep 8 · 0.599894</title></circle><text x="431.3636363636364" y="215" text-anchor="middle" fill="#19364b" font-size="13">E8</text><circle fill="#087f74" cx="482.27272727272725" cy="185.69197467152205" r="5"><title>Ep 9 · 0.597880</title></circle><text x="482.27272727272725" y="215" text-anchor="middle" fill="#19364b" font-size="13">E9</text><circle fill="#087f74" cx="533.1818181818182" cy="190.0" r="5"><title>Ep 10 · 0.588181</title></circle><text x="533.1818181818182" y="215" text-anchor="middle" fill="#19364b" font-size="13">E10</text><text x="533.1818181818182" y="177.0" text-anchor="middle" fill="#006956" font-size="14">0.5882</text><circle fill="#087f74" cx="584.090909090909" cy="174.13758772204707" r="5"><title>Ep 11 · 0.623896</title></circle><text x="584.090909090909" y="215" text-anchor="middle" fill="#19364b" font-size="13">E11</text><circle fill="#087f74" cx="635.0" cy="172.3174976575173" r="5"><title>Ep 12 · 0.627994</title></circle><text x="635.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E12</text><text x="635.0" y="159.3174976575173" text-anchor="middle" fill="#006956" font-size="14">0.6280</text></svg>
+<figcaption>逐轮读取 work_dirs/e2e/nuscenes_base_train_v2/metrics.jsonl。训练内验证与独立推理存在浮点差别，后文对照用独立推理值。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>有效前缀如何影响赢家</strong><label><span>有效未来步数</span><input aria-label="有效未来步数" type="range" min="0" max="6" step="1" value="2"><b>2</b></label>
+<label><span>A 后四步误差（m）</span><input aria-label="A 后四步误差（m）" type="range" min="0" max="3" step="0.1" value="1.5"><b>1.5</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。A 前两步误差 0.3 m，B 始终为 0.6 m。所有误差均为每步欧氏距离。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ let x=(Math.min(a,2)*.3+pos(a-2)*b)/Math.max(a,1);show('前缀掩码',Array.from({length:6},(_,i)=>+(i<a)).join(' '));show('ADE_A',fmt(x),'ADE_B',fmt(a?.6:0));show('模仿标签',a?(x<=.6?'A':'B'):'屏蔽');show('允许蒸馏',a===6?'是，还需有效伪轨':'否')
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>一次扫描同时生成历史和未来下标</h3>
+<div class="signature">NuScenesE2EDataset.__init__(data_root, cache_dir, split=&#x27;train&#x27;, history_frames=4, cameras=CAMERAS)</div>
+<p>设原始场景首行是 40，当前行 41。历史下标 max(scene_start,i−3+j) 得 [40,40,40,41]。若当前后面只剩两帧，同场景未来数组是 [42,43,−1,−1,−1,−1]。在越界或新场景首次出现时锁住 stopped。</p>
+<div class="explain">历史复制会重复同一张图的内容与相机内参。未来 −1 是哨兵，不能拿去索引数组的最后一行。对一条长度 40 的场景，完整训练目标只有前 34 帧。</div>
+<details><summary>对照实现　nuscenes_data.py · L65–95</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i>  65</i>             raise ValueError(f&#x27;Cache tokens do not match prefix of indexed nuScenes {split} infos&#x27;)
+<i>  66</i>
+<i>  67</i>         starts = np.asarray(self.infos.starts, dtype=bool)
+<i>  68</i>         total = len(self.infos)
+<i>  69</i>         self.history_indices = []
+<i>  70</i>         self.future_indices = []
+<i>  71</i>         scene_start = 0
+<i>  72</i>         for idx in range(self.length):
+<i>  73</i>             if starts[idx]:
+<i>  74</i>                 scene_start = idx
+<i>  75</i>             hist = [max(scene_start, idx - (self.history_frames - 1 - k)) for k in range(self.history_frames)]
+<i>  76</i>             fut = []
+<i>  77</i>             stopped = False
+<i>  78</i>             for t in range(1, 7):
+<i>  79</i>                 j = idx + t
+<i>  80</i>                 if stopped or j &gt;= total or starts[j]:
+<i>  81</i>                     stopped = True
+<i>  82</i>                     fut.append(-1)
+<i>  83</i>                 else:
+<i>  84</i>                     fut.append(j)
+<i>  85</i>             self.history_indices.append(hist)
+<i>  86</i>             self.future_indices.append(fut)
+<i>  87</i>
+<i>  88</i>         self.arrays = {
+<i>  89</i>             name: np.load(self.cache_dir / f&#x27;{name}.npy&#x27;, mmap_mode=&#x27;r&#x27;)
+<i>  90</i>             for name in (
+<i>  91</i>                 &#x27;future_boxes&#x27;,
+<i>  92</i>                 &#x27;future_valid&#x27;,
+<i>  93</i>                 &#x27;sdf&#x27;,
+<i>  94</i>                 &#x27;lane_dir&#x27;,
+<i>  95</i>                 &#x27;pseudo&#x27;,</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">→ 用样本 token 将目标轨迹对齐到准确步号</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>02</em>用样本 token 将目标轨迹对齐到准确步号</h3>
+<div class="signature">_future_boxes(info)</div>
+<p>先沿 sample.next 建六步字典，再沿每辆车的 annotation.next 链前进。将全局中心减当前车位置并乘 Rᵀ，将物体朝向的第一列同样转入车体坐标。nuScenes size 以宽长排列，在缓存里调换成长度、宽度。</p>
+<div class="explain">一条车轨迹在第 2 步缺失、第 3 步重现，不允许向前挤成连续序列。用字典定位 t，缺失位保留 False。把 size 前两列照抄会使车辆前后和左右净空都算错。</div>
+<details><summary>对照实现　build_nuscenes_cache.py · L94–121</summary>
+<div class="file"><a href="../../env/e2e/build_nuscenes_cache.py">env/e2e/build_nuscenes_cache.py</a></div>
+<pre><i>  94</i> def _future_boxes(info):
+<i>  95</i>     sample = NUSC.get(&#x27;sample&#x27;, info[&#x27;token&#x27;])
+<i>  96</i>     rot = Quaternion(info[&#x27;ego2global_rotation&#x27;]).rotation_matrix
+<i>  97</i>     pos = np.asarray(info[&#x27;ego2global_translation&#x27;], dtype=np.float64)
+<i>  98</i>     actors = [NUSC.get(&#x27;sample_annotation&#x27;, tok) for tok in sample[&#x27;anns&#x27;]]
+<i>  99</i>     actors = [a for a in actors if a[&#x27;category_name&#x27;].startswith(&#x27;vehicle.&#x27;)]
+<i> 100</i>     actors.sort(key=lambda a: np.linalg.norm(np.asarray(a[&#x27;translation&#x27;])[:2] - pos[:2]))
+<i> 101</i>     fboxes = np.zeros((32, 6, 5), np.float32)
+<i> 102</i>     fvalid = np.zeros((32, 6), dtype=bool)
+<i> 103</i>     steps, nxt = {}, sample[&#x27;next&#x27;]
+<i> 104</i>     for t in range(6):
+<i> 105</i>         if not nxt:
+<i> 106</i>             break
+<i> 107</i>         steps[nxt] = t
+<i> 108</i>         nxt = NUSC.get(&#x27;sample&#x27;, nxt)[&#x27;next&#x27;]
+<i> 109</i>     for j, actor in enumerate(actors[:32]):
+<i> 110</i>         tok = actor[&#x27;next&#x27;]
+<i> 111</i>         while tok:
+<i> 112</i>             a = NUSC.get(&#x27;sample_annotation&#x27;, tok)
+<i> 113</i>             if a[&#x27;sample_token&#x27;] not in steps:
+<i> 114</i>                 break
+<i> 115</i>             t = steps[a[&#x27;sample_token&#x27;]]
+<i> 116</i>             center = rot.T @ (np.asarray(a[&#x27;translation&#x27;], dtype=np.float64) - pos)
+<i> 117</i>             direction = rot.T @ Quaternion(a[&#x27;rotation&#x27;]).rotation_matrix[:, 0]
+<i> 118</i>             fboxes[j, t] = [center[0], center[1], a[&#x27;size&#x27;][1], a[&#x27;size&#x27;][0], np.arctan2(direction[1], direction[0])]
+<i> 119</i>             fvalid[j, t] = True
+<i> 120</i>             tok = a[&#x27;next&#x27;]
+<i> 121</i>     return fboxes, fvalid</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 一次扫描同时生成历史和未来下标</a><a href="#fn2">→ 构造一行特征和三维专家位姿</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>03</em>构造一行特征和三维专家位姿</h3>
+<div class="signature">NuScenesE2EDataset.__getitem__(idx)</div>
+<p>同一历史下标只需解码一次，重复使用图像与标定。当前位姿求逆后左乘历史位姿得到对齐矩阵，左乘未来位姿得到相对朝向。平移真值单独使用 infos 中的 gt_ego_fut_trajs 累加，不能直接替换成位姿矩阵平移。</p>
+<div class="explain">若不存在本步航向，则延用上一步的值，只为避免空槽非法。fut_valid 必须同步传入损失。旧标签中位置描述 LiDAR 位移，车体几何使用默认车身定义。</div>
+<details><summary>对照实现　nuscenes_data.py · L118–171</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i> 118</i>     def __getitem__(self, idx):
+<i> 119</i>         cv2.setNumThreads(1)
+<i> 120</i>         hist_ids = self.history_indices[idx]
+<i> 121</i>         curr = self.infos[idx]
+<i> 122</i>         curr_e2g = _pose_matrix(curr[&#x27;ego2global_translation&#x27;], curr[&#x27;ego2global_rotation&#x27;])
+<i> 123</i>         curr_g2e = np.linalg.inv(curr_e2g)
+<i> 124</i>
+<i> 125</i>         images = np.empty((self.history_frames, len(self.cameras), 3, HEIGHT, WIDTH), dtype=np.uint8)
+<i> 126</i>         intrinsics = np.empty((self.history_frames, len(self.cameras), 3, 3), dtype=np.float32)
+<i> 127</i>         cam2ego = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, len(self.cameras), 1, 1))
+<i> 128</i>         ego2curr = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, 1, 1))
+<i> 129</i>
+<i> 130</i>         decoded_cache = {}
+<i> 131</i>         for t, hidx in enumerate(hist_ids):
+<i> 132</i>             frame = curr if hidx == idx else self.infos[hidx]
+<i> 133</i>             prev_e2g = _pose_matrix(frame[&#x27;ego2global_translation&#x27;], frame[&#x27;ego2global_rotation&#x27;])
+<i> 134</i>             ego2curr[t] = (curr_g2e @ prev_e2g).astype(np.float32)
+<i> 135</i>             if hidx in decoded_cache:
+<i> 136</i>                 images[t], intrinsics[t], cam2ego[t] = decoded_cache[hidx]
+<i> 137</i>                 continue
+<i> 138</i>             for c, cname in enumerate(self.cameras):
+<i> 139</i>                 cam = frame[&#x27;cams&#x27;][cname]
+<i> 140</i>                 bgr = cv2.imread(str(self._resolve_cam_path(cam[&#x27;data_path&#x27;])), cv2.IMREAD_COLOR)
+<i> 141</i>                 if bgr is None:
+<i> 142</i>                     raise RuntimeError(f&#x27;Failed reading {cam[&quot;data_path&quot;]}&#x27;)
+<i> 143</i>                 rgb, adj_k = _resize_crop_image(bgr, cam[&#x27;cam_intrinsic&#x27;])
+<i> 144</i>                 images[t, c] = rgb
+<i> 145</i>                 intrinsics[t, c] = adj_k
+<i> 146</i>                 cam2ego[t, c, :3, :3] = Quaternion(cam[&#x27;sensor2ego_rotation&#x27;]).rotation_matrix.astype(np.float32)
+<i> 147</i>                 cam2ego[t, c, :3, 3] = np.asarray(cam[&#x27;sensor2ego_translation&#x27;], dtype=np.float32)
+<i> 148</i>             decoded_cache[hidx] = (images[t], intrinsics[t], cam2ego[t])
+<i> 149</i>
+<i> 150</i>         lcf = np.asarray(curr[&#x27;gt_ego_lcf_feat&#x27;], dtype=np.float32)
+<i> 151</i>         ego_status = np.nan_to_num(lcf[:4], nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+<i> 152</i>         command = np.asarray(curr[&#x27;gt_ego_fut_cmd&#x27;], dtype=np.float32).reshape(3)
+<i> 153</i>
+<i> 154</i>         gt_xy = np.cumsum(np.asarray(curr[&#x27;gt_ego_fut_trajs&#x27;], dtype=np.float32), axis=0)[:6]
+<i> 155</i>         fut_valid = np.asarray(curr[&#x27;gt_ego_fut_masks&#x27;])[:6].astype(bool)
+<i> 156</i>         gt_yaw = np.zeros(6, dtype=np.float32)
+<i> 157</i>         for t, fidx in enumerate(self.future_indices[idx]):
+<i> 158</i>             if fidx &gt;= 0 and fut_valid[t]:
+<i> 159</i>                 f_info = self.infos[fidx]
+<i> 160</i>                 f_e2g = _pose_matrix(f_info[&#x27;ego2global_translation&#x27;], f_info[&#x27;ego2global_rotation&#x27;])
+<i> 161</i>                 rel = curr_g2e @ f_e2g
+<i> 162</i>                 gt_yaw[t] = float(np.arctan2(rel[1, 0], rel[0, 0]))
+<i> 163</i>             elif t &gt; 0:
+<i> 164</i>                 gt_yaw[t] = gt_yaw[t - 1]
+<i> 165</i>         target = np.concatenate((gt_xy, gt_yaw[:, None]), axis=-1).astype(np.float32)
+<i> 166</i>
+<i> 167</i>         features = dict(
+<i> 168</i>             images=torch.from_numpy(images),
+<i> 169</i>             intrinsics=torch.from_numpy(intrinsics),
+<i> 170</i>             camera_to_ego=torch.from_numpy(cam2ego),
+<i> 171</i>             ego_to_current=torch.from_numpy(ego2curr),</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 用样本 token 将目标轨迹对齐到准确步号</a><a href="#fn10">→ 在历史训练入口核实优化器的输入项</a></div>
+</div>
+<div class="unit" id="fn10"><h3><em>04</em>在历史训练入口核实优化器的输入项</h3>
+<div class="signature">main()</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn7" title="核对六摄适配器的前向接口">net() ↓</a><a class="call" href="#fn4" title="赢家必须只由有效步决定">planning_losses() ↓</a><a class="call" href="#fn6" title="把参数时间平均与 BN 统计分开">_update_ema() ↓</a></div>
+<p>net(x, return_details=True) 取得包含 layers 和选轨结果的字典。只有 planning_losses 返回的 total 经过累积分母进入 loss.backward。选中轨迹与专家的路程随后在 detach 的副本上统计。同步边界按 step 写两组学习率，裁剪后才更新优化器与 EMA 计数。</p>
+<div class="explain">核对训练是否依赖深度时要追到 backward 的标量。深度概率仍作为视觉投影权重参与求导，训练入口没有给这批概率再算独立的深度损失。</div>
+<details><summary>对照实现　train_nuscenes.py · L290–331</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../env/e2e/train_nuscenes.py">env/e2e/train_nuscenes.py</a></div>
+<pre><i> 290</i>             is_last_batch = (batch_idx + 1) == len(train_loader)
+<i> 291</i>             sync_step = ((micro + 1) == accum) or is_last_batch
+<i> 292</i>             ctx = contextlib.nullcontext() if (world == 1 or sync_step) else net.no_sync()
+<i> 293</i>             with ctx:
+<i> 294</i>                 out = <a class="call" href="#fn7" title="核对六摄适配器的前向接口">net</a>(x, return_details=True)
+<i> 295</i>                 parts = <a class="call" href="#fn4" title="赢家必须只由有效步决定">planning_losses</a>(out, y, x[&#x27;ego_status&#x27;])
+<i> 296</i>                 loss = parts[&#x27;total&#x27;] / float(accum if not is_last_batch else (micro + 1))
+<i> 297</i>
+<i> 298</i>                 finite = torch.tensor(1 if torch.isfinite(loss) else 0, device=device, dtype=torch.int32)
+<i> 299</i>                 if world &gt; 1:
+<i> 300</i>                     dist.all_reduce(finite, op=dist.ReduceOp.MIN)
+<i> 301</i>                 if int(finite.item()) == 0:
+<i> 302</i>                     if rank == 0:
+<i> 303</i>                         _log_jsonl(args.out, event=&#x27;stop&#x27;, reason=&#x27;nonfinite_loss&#x27;, epoch=epoch + 1, step=step)
+<i> 304</i>                     raise FloatingPointError(f&#x27;Nonfinite loss at epoch {epoch + 1} step {step}&#x27;)
+<i> 305</i>                 loss.backward()
+<i> 306</i>
+<i> 307</i>             for k_i, k_name in enumerate(loss_keys):
+<i> 308</i>                 acc_losses[k_i] += parts[k_name].detach().double()
+<i> 309</i>             acc_prog[0] += _traj_dist(out[&#x27;poses&#x27;].detach()[..., :2], y[&#x27;fut_valid&#x27;]).double()
+<i> 310</i>             acc_prog[1] += _traj_dist(y[&#x27;target&#x27;][..., :2], y[&#x27;fut_valid&#x27;]).double()
+<i> 311</i>             micro += 1
+<i> 312</i>
+<i> 313</i>             if sync_step:
+<i> 314</i>                 scale = _lr_scale(step, int(cfg[&#x27;warmup_steps&#x27;]), total_updates, float(cfg[&#x27;minimum_lr_ratio&#x27;]))
+<i> 315</i>                 optimizer.param_groups[0][&#x27;lr&#x27;] = float(cfg[&#x27;lr&#x27;]) * scale
+<i> 316</i>                 optimizer.param_groups[1][&#x27;lr&#x27;] = float(cfg[&#x27;backbone_lr&#x27;]) * scale
+<i> 317</i>
+<i> 318</i>                 grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), float(cfg[&#x27;grad_clip&#x27;])))
+<i> 319</i>                 g_ok = torch.tensor(1 if math.isfinite(grad_norm) else 0, device=device, dtype=torch.int32)
+<i> 320</i>                 if world &gt; 1:
+<i> 321</i>                     dist.all_reduce(g_ok, op=dist.ReduceOp.MIN)
+<i> 322</i>                 if int(g_ok.item()) == 0:
+<i> 323</i>                     if rank == 0:
+<i> 324</i>                         _log_jsonl(args.out, event=&#x27;stop&#x27;, reason=&#x27;nonfinite_grad&#x27;, epoch=epoch + 1, step=step)
+<i> 325</i>                     raise FloatingPointError(f&#x27;Nonfinite grad_norm at epoch {epoch + 1} step {step}&#x27;)
+<i> 326</i>
+<i> 327</i>                 optimizer.step()
+<i> 328</i>                 optimizer.zero_grad(set_to_none=True)
+<i> 329</i>                 ema_updates += 1
+<i> 330</i>                 eff_ema_decay = <a class="call" href="#fn6" title="把参数时间平均与 BN 统计分开">_update_ema</a>(ema, model, float(cfg[&#x27;ema_decay&#x27;]), ema_updates)
+<i> 331</i>                 step += 1</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 构造一行特征和三维专家位姿</a><a href="#fn7">→ 核对六摄适配器的前向接口</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>05</em>核对六摄适配器的前向接口</h3>
+<div class="signature">NuScenesE2EPlanner.encode_bev(features)<br>NuScenesE2EPlanner.forward(features, return_details=False)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="v2a.html#fn12" title="V2-A · 逐格计算历史特征的读取地址">align_history() ↗ V2-A</a><a class="call" href="navsim_base.html#fn7" title="V2 · Base · 检查 forward 返回的六维 logits 和选轨索引">self.planner_head() ↗ V2 · Base</a></div>
+<p>forward 调用 encode_bev。相机轴并入批轴后，一次 sweep 接受 8×6=48 张图。当前帧用末尾索引取出，前三次历史用同一套权重但禁用记录梯度。align_history 返回三张掩码，只有在这一步才把不同后轴时刻统一。</p>
+<div class="explain">return_details=True 使 out 同时包含用于几何计算的各层结果和 BEV。该训练版本没有单独返回 depth 键。若对照当前文件的新版接口，应先根据提交号核对返回值。</div>
+<details><summary>对照实现　nuscenes_e2e_planner.py · L78–116</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/nuscenes_e2e_planner.py">mmdet3d/models/nuscenes_e2e_planner.py</a></div>
+<pre><i>  78</i>     def encode_bev(self, features):
+<i>  79</i>         images = features[&#x27;images&#x27;]
+<i>  80</i>         expected = (self.history_frames, self.num_cameras, 3, 256, 704)
+<i>  81</i>         if images.dtype != torch.uint8 or tuple(images.shape[1:]) != expected:
+<i>  82</i>             raise ValueError(f&#x27;Expected B x {expected} RGB uint8, got {images.dtype} {tuple(images.shape)}&#x27;)
+<i>  83</i>         current = self.encode_sweep(images[:, -1], features[&#x27;intrinsics&#x27;][:, -1], features[&#x27;camera_to_ego&#x27;][:, -1])
+<i>  84</i>         hist_sweeps = []
+<i>  85</i>         for t in range(self.history_frames - 1):
+<i>  86</i>             if self.detach_history:
+<i>  87</i>                 with torch.no_grad():
+<i>  88</i>                     hist_sweeps.append(self.encode_sweep(images[:, t], features[&#x27;intrinsics&#x27;][:, t], features[&#x27;camera_to_ego&#x27;][:, t]))
+<i>  89</i>             else:
+<i>  90</i>                 hist_sweeps.append(self.encode_sweep(images[:, t], features[&#x27;intrinsics&#x27;][:, t], features[&#x27;camera_to_ego&#x27;][:, t]))
+<i>  91</i>         history, masks = [], []
+<i>  92</i>         drop = torch.rand(current.size(0), 1, 1, 1, device=current.device) &lt; 0.25 if self.training else None
+<i>  93</i>         for t in range(self.history_frames - 1):
+<i>  94</i>             aligned, mask = <a class="call" href="v2a.html#fn12" title="V2-A · 逐格计算历史特征的读取地址">align_history</a>(hist_sweeps[t], features[&#x27;ego_to_current&#x27;][:, t])
+<i>  95</i>             if drop is not None:
+<i>  96</i>                 aligned = torch.where(drop, current.detach(), aligned)
+<i>  97</i>                 mask = torch.where(drop, torch.ones_like(mask), mask)
+<i>  98</i>             history.append(aligned)
+<i>  99</i>             masks.append(mask)
+<i> 100</i>         fused = current + self.temporal(torch.cat([current, *history, *masks], 1))
+<i> 101</i>         bev = self.img_bev_encoder_neck(self.img_bev_encoder_backbone(fused))
+<i> 102</i>         y, x = torch.meshgrid(
+<i> 103</i>             torch.arange(128, device=bev.device, dtype=bev.dtype),
+<i> 104</i>             torch.arange(128, device=bev.device, dtype=bev.dtype),
+<i> 105</i>             indexing=&#x27;ij&#x27;,
+<i> 106</i>         )
+<i> 107</i>         xy = torch.stack((x, y), 0)[None].expand(bev.size(0), -1, -1, -1) / 64.0 - 127.0 / 128.0
+<i> 108</i>         return self.position(torch.cat((bev, xy), 1))
+<i> 109</i>
+<i> 110</i>     def forward(self, features, return_details=False):
+<i> 111</i>         bev = self.encode_bev(features)
+<i> 112</i>         output = <a class="call" href="navsim_base.html#fn7" title="V2 · Base · 检查 forward 返回的六维 logits 和选轨索引">self.planner_head</a>(bev, features[&#x27;ego_status&#x27;], features[&#x27;command&#x27;])
+<i> 113</i>         if return_details:
+<i> 114</i>             output[&#x27;bev&#x27;] = bev
+<i> 115</i>             return output
+<i> 116</i>         return output[&#x27;poses&#x27;]</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn10">← 在历史训练入口核实优化器的输入项</a><a href="#fn11">→ 将解码器的八步常量改为可变时间轴</a></div>
+</div>
+<div class="unit" id="fn11"><h3><em>06</em>将解码器的八步常量改为可变时间轴</h3>
+<div class="signature">DecoderLayer.forward(q, disp, bev, global_tokens, ego, previous_heading)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">headings() ↗ V1</a><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev() ↗ V1</a></div>
+<p>从该层的 num_steps 读取 T。偏移头的最后一维解释为 T×12×2，点权重解释为 T×12，局部特征聚合后沿时间拼接。位移与航向的两个输出都按 T×2 复原，其余候选与特征宽度不动。</p>
+<div class="explain">T=6 时每条候选输出 144 个偏移标量、72 个权重和 12 个位移标量。若只把输出裁到 6 步，局部采样与其他时间相关投影仍保留 8 步，无法与六步锚正确对应。</div>
+<details><summary>对照实现　navsim_mmp_head.py · L37–72</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/fbbev/planner_head/navsim_mmp_head.py">mmdet3d/models/fbbev/planner_head/navsim_mmp_head.py</a></div>
+<pre><i>  37</i>     def forward(self, q, disp, bev, global_tokens, ego, previous_heading):
+<i>  38</i>         b, k, _ = q.shape
+<i>  39</i>         t = self.num_steps
+<i>  40</i>         path = disp.cumsum(2)
+<i>  41</i>         yaw = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">headings</a>(path)
+<i>  42</i>         if previous_heading is not None:
+<i>  43</i>             angle = torch.atan2(previous_heading[..., 0], previous_heading[..., 1])
+<i>  44</i>             u = (disp.square().sum(-1)/.25**2).clamp(0, 1)
+<i>  45</i>             weight = u.square()*(3-2*u)
+<i>  46</i>             yaw = yaw+weight*torch.atan2((angle-yaw).sin(), (angle-yaw).cos())
+<i>  47</i>         offset = self.offset(q).reshape(b, k, t, 12, 2).tanh()*q.new_tensor([3., 2.])
+<i>  48</i>         offset = offset+self.base_offsets
+<i>  49</i>         co, si = yaw.cos()[..., None], yaw.sin()[..., None]
+<i>  50</i>         rotated = torch.stack((offset[..., 0]*co-offset[..., 1]*si,
+<i>  51</i>                                offset[..., 0]*si+offset[..., 1]*co), -1)
+<i>  52</i>         sampled = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev</a>(bev, path[..., None, :]+rotated)
+<i>  53</i>         weight = self.weights(q).reshape(b, k, t, 12).softmax(-1)
+<i>  54</i>         local = (sampled*weight[..., None]).sum(-2)
+<i>  55</i>         local = self.local_embed(self.local_reduce(local).flatten(2))
+<i>  56</i>         context = self.cross_kv_norm(global_tokens)
+<i>  57</i>         glob, _ = self.cross(self.cross_q_norm(q), context, context, need_weights=False)
+<i>  58</i>         qn = self.norms[0](q)
+<i>  59</i>         q = qn
+<i>  60</i>         for norm, gate, value in zip(self.norms[1:], self.gates, (local, glob, ego[:, None].expand_as(q))):
+<i>  61</i>             value = norm(value)
+<i>  62</i>             q = q + gate(value).sigmoid()*value
+<i>  63</i>         normalized = self.self_norm(q)
+<i>  64</i>         q = q+self.self_attn(normalized, normalized, normalized, need_weights=False)[0]
+<i>  65</i>         q = q+self.ffn(self.ffn_norm(q))
+<i>  66</i>         disp = disp+self.displacement(q).reshape(b, k, t, 2)
+<i>  67</i>         base_yaw = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">headings</a>(disp.cumsum(2))
+<i>  68</i>         base = torch.stack((base_yaw.sin(), base_yaw.cos()), -1)
+<i>  69</i>         raw = self.heading(q).reshape(b, k, t, 2)+base
+<i>  70</i>         norm = raw.norm(dim=-1, keepdim=True)
+<i>  71</i>         heading = torch.where(norm &gt; 1e-6, raw/norm.clamp_min(1e-6), base)
+<i>  72</i>         return q, disp, heading</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 核对六摄适配器的前向接口</a><a href="#fn4">→ 赢家必须只由有效步决定</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>07</em>赢家必须只由有效步决定</h3>
+<div class="signature">planning_losses(pred, labels, ego_status)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn8" title="把整轨蒸馏和前缀回归分开">_batched_distill() ↓</a></div>
+<p>同一条候选的前两步误差为 0.3、0.5 m，后四步即使很大也全部屏蔽，ADE 为 0.4 m。对每个候选做同一运算，argmin 得赢家。位移和位置先对 xy 两维取绝对值均值再按有效时间归约。</p>
+<div class="explain">零未来帧会得到全零代价，argmin 回到编号 0。实现额外乘 has_any，避免给 0 号候选伪造一个模仿标签。伪目标匹配更严格，需要 valid.all()。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L93–121</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i>  93</i> def planning_losses(pred, labels, ego_status):
+<i>  94</i>     gt = labels[&#x27;target&#x27;]  # [B, 6, 3]
+<i>  95</i>     valid = prefix_valid(labels[&#x27;fut_valid&#x27;])  # [B, 6]
+<i>  96</i>     has_any = valid.any(-1)
+<i>  97</i>     gt_xy = gt[..., :2]
+<i>  98</i>     gt_disp = torch.diff(gt_xy, dim=1, prepend=torch.zeros_like(gt_xy[:, :1]))
+<i>  99</i>     gt_heading = torch.stack((gt[..., 2].sin(), gt[..., 2].cos()), -1)
+<i> 100</i>     v_f = valid.to(gt_xy)
+<i> 101</i>     v_denom = v_f.sum(-1).clamp_min(1.0)
+<i> 102</i>
+<i> 103</i>     b = gt.size(0)
+<i> 104</i>     rows = torch.arange(b, device=gt.device)
+<i> 105</i>     final = pred[&#x27;layers&#x27;][-1][&#x27;traj&#x27;]
+<i> 106</i>     closest = (((final.detach() - gt_xy[:, None]).norm(dim=-1) * v_f[:, None]).sum(-1) / v_denom[:, None]).argmin(-1)
+<i> 107</i>
+<i> 108</i>     reg = gt.new_zeros(b)
+<i> 109</i>     winners = []
+<i> 110</i>     for weight, layer in zip((0.25, 0.5, 1.0), pred[&#x27;layers&#x27;]):
+<i> 111</i>         winner = (((layer[&#x27;traj&#x27;].detach() - gt_xy[:, None]).norm(dim=-1) * v_f[:, None]).sum(-1) / v_denom[:, None]).argmin(-1)
+<i> 112</i>         winners.append(winner)
+<i> 113</i>         d_loss = ((layer[&#x27;disp&#x27;][rows, winner] - gt_disp).abs().mean(-1) * v_f).sum(-1) / v_denom
+<i> 114</i>         t_loss = ((layer[&#x27;traj&#x27;][rows, winner] - gt_xy).abs().mean(-1) * v_f).sum(-1) / v_denom
+<i> 115</i>         h_loss = (
+<i> 116</i>             F.smooth_l1_loss(layer[&#x27;heading&#x27;][rows, winner], gt_heading, reduction=&#x27;none&#x27;).mean(-1) * v_f
+<i> 117</i>         ).sum(-1) / v_denom
+<i> 118</i>         reg = reg + weight * (d_loss + 0.5 * t_loss + 0.5 * h_loss) * has_any.to(gt_xy)
+<i> 119</i>
+<i> 120</i>     distill = <a class="call" href="#fn8" title="把整轨蒸馏和前缀回归分开">_batched_distill</a>(pred[&#x27;layers&#x27;], torch.stack(winners, 0), labels[&#x27;pseudo&#x27;], labels[&#x27;pseudo_valid&#x27;], valid.all(-1))
+<i> 121</i>     cls = F.cross_entropy(pred[&#x27;z_im&#x27;], closest, reduction=&#x27;none&#x27;) * has_any.to(gt_xy)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn11">← 将解码器的八步常量改为可变时间轴</a><a href="#fn8">→ 把整轨蒸馏和前缀回归分开</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>08</em>把整轨蒸馏和前缀回归分开</h3>
+<div class="signature">_batched_distill(layers, winners, pseudo, pseudo_valid, all_valid)</div>
+<p>all_valid 逐样本传入。伪目标有完整六步而训练帧可能只有三步，函数直接把这类样本的蒸馏项接成零，不拿三步代价做六步指派。对完整样本，以每层赢家屏蔽相应行，并只取有效伪轨列。</p>
+<div class="explain">对同一帧只切掉最后一个有效位，期望回归分母从 6 改为 5，H 直接归零。若两者都只小幅改变，很可能把蒸馏也错误地按前缀求了均值。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L65–92</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i>  65</i>     return targets, mask
+<i>  66</i>
+<i>  67</i>
+<i>  68</i> def _batched_distill(layers, winners, pseudo, pseudo_valid, all_valid):
+<i>  69</i>     &quot;&quot;&quot;Compute 3-layer Hungarian distillation with a single batched device-&gt;CPU transfer.&quot;&quot;&quot;
+<i>  70</i>     b = winners.shape[1]
+<i>  71</i>     all_costs = torch.stack([(layer[&#x27;traj&#x27;][:, :, None] - pseudo[:, None]).abs().mean((3, 4)) for layer in layers], 0)
+<i>  72</i>     costs_np = all_costs.detach().cpu().numpy()
+<i>  73</i>     winners_np = winners.detach().cpu().numpy()
+<i>  74</i>     pvalid_np = pseudo_valid.bool().detach().cpu().numpy()
+<i>  75</i>     full_np = all_valid.bool().detach().cpu().numpy()
+<i>  76</i>     distill = pseudo.new_zeros(b)
+<i>  77</i>     for l_idx, weight in enumerate((0.25, 0.5, 1.0)):
+<i>  78</i>         vals = []
+<i>  79</i>         for i in range(b):
+<i>  80</i>             valid_cols = pvalid_np[i].nonzero()[0]
+<i>  81</i>             if not len(valid_cols) or not full_np[i]:
+<i>  82</i>                 vals.append(all_costs[l_idx, i].sum() * 0.0)
+<i>  83</i>                 continue
+<i>  84</i>             w = int(winners_np[l_idx, i])
+<i>  85</i>             sub = costs_np[l_idx, i][:, valid_cols].copy()
+<i>  86</i>             sub[w, :] = 1e9
+<i>  87</i>             r, c = linear_sum_assignment(sub)
+<i>  88</i>             vals.append(all_costs[l_idx, i, r, valid_cols[c]].sum())
+<i>  89</i>         distill = distill + weight * torch.stack(vals)
+<i>  90</i>     return distill
+<i>  91</i>
+<i>  92</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 赢家必须只由有效步决定</a><a href="#fn5">→ 质量监督不能因为补零而延长轨迹</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>09</em>质量监督不能因为补零而延长轨迹</h3>
+<div class="signature">quality_targets(path, gt_xy, valid, labels, ego_status, path_heading=None, include_ddc=False, geo=None, ddc_out=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance() ↗ V2 · Base</a></div>
+<p>TTC 的外推仍在有效位上看责任碰撞。累加路程前先屏蔽无效位移，不能把填充值导致的返回原点算成路程。舒适判据对无效步与 True 做逻辑或，再沿时间 all。</p>
+<div class="explain">只剩一个有效点且专家路程 1.5 m 时，EP 直接等于 1；同一场景早几帧可能有完整 3 秒路程，目标含义不同。方向列还有车道有效和移动条件。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L34–65</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i>  34</i>         shifted = path + tangent * velocity.norm(dim=-1, keepdim=True) * horizon
+<i>  35</i>         ttc &amp;= _geometry(shifted, valid, labels, yaw if path_heading is None else path_heading, need_road=False)[&#x27;nc&#x27;]
+<i>  36</i>
+<i>  37</i>     v_mask = valid[:, None, :].to(path)
+<i>  38</i>     dist = (disp.norm(dim=-1) * v_mask).sum(-1)
+<i>  39</i>     gt_disp = torch.diff(gt_xy, dim=1, prepend=torch.zeros_like(gt_xy[:, :1]))
+<i>  40</i>     gt_dist = (gt_disp.norm(dim=-1) * valid.to(path)).sum(-1)
+<i>  41</i>     # Match official stopped progress neutrality: never reward creeping when expert is stopped (gt_dist &lt; 2m).
+<i>  42</i>     ep = torch.where(
+<i>  43</i>         gt_dist[:, None] &lt; 2.0,
+<i>  44</i>         torch.ones_like(dist),
+<i>  45</i>         (dist / gt_dist[:, None].clamp_min(2.0)).clamp(0.0, 1.0),
+<i>  46</i>     )
+<i>  47</i>
+<i>  48</i>     accel = torch.diff(velocity, dim=2, prepend=ego_status[:, None, None, :2].expand(-1, path.size(1), -1, -1)) / 0.5
+<i>  49</i>     longitudinal = (accel * tangent).sum(-1)
+<i>  50</i>     lateral = accel[..., 1] * tangent[..., 0] - accel[..., 0] * tangent[..., 1]
+<i>  51</i>     step_comf = ((longitudinal &gt;= -4.0) &amp; (longitudinal &lt;= 2.4) &amp; (lateral.abs() &lt;= 4.89)) | (~valid[:, None, :])
+<i>  52</i>     comfort = step_comf.all(-1)
+<i>  53</i>
+<i>  54</i>     has_any = valid.any(-1)[:, None]
+<i>  55</i>     cols = [geo[&#x27;nc&#x27;], geo[&#x27;dac&#x27;], ttc, ep, comfort]
+<i>  56</i>     if include_ddc:
+<i>  57</i>         if ddc_out is None:
+<i>  58</i>             ddc_out = <a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance</a>(path, valid, labels[&#x27;lane_dir&#x27;], labels[&#x27;has_valid_map&#x27;])
+<i>  59</i>         cols.append(ddc_out[&#x27;ddc&#x27;])
+<i>  60</i>     targets = torch.stack(cols, -1).to(path)
+<i>  61</i>     mask = has_any[:, :, None].expand_as(targets).to(path).clone()
+<i>  62</i>     mask[..., 1] = geo[&#x27;dac_valid&#x27;].to(path)
+<i>  63</i>     if include_ddc:
+<i>  64</i>         mask[..., 5] = ddc_out[&#x27;ddc_valid&#x27;].to(path)
+<i>  65</i>     return targets, mask</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 把整轨蒸馏和前缀回归分开</a><a href="#fn9">→ 从六列质量误差返回标量字典</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>10</em>从六列质量误差返回标量字典</h3>
+<div class="signature">planning_losses(pred, labels, ego_status)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance() ↗ V2 · Base</a><a class="call" href="#fn5" title="质量监督不能因为补零而延长轨迹">quality_targets() ↓</a></div>
+<p>quality_targets 先为每条候选构造同形掩码，质量损失在样本内把 64×6 有效项一起归一。连续几何项按原路径计算，最终合入 per_sample。先乘 sample_weight 再平均整批。total 和 plan 两个键指向同一个标量。</p>
+<div class="explain">训练器只对 total 反向。没有任何未来的样本仍占 B 中的一个位置，不能在调用者把所有非零样本再次归一。若把返回字典所有数相加，既重复了 plan，又会优化只用于记录的均值。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L122–159</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i> 122</i>     vec = pred[&#x27;layers&#x27;][-1][&#x27;heading&#x27;]
+<i> 123</i>     path_heading = torch.atan2(vec[..., 0], vec[..., 1])
+<i> 124</i>     geo = _geometry(final, valid, labels, path_heading)
+<i> 125</i>     include_ddc = pred[&#x27;z_safe&#x27;].shape[-1] &gt;= 6
+<i> 126</i>     if include_ddc and &#x27;lane_dir&#x27; not in labels:
+<i> 127</i>         raise KeyError(&#x27;6-dim z_safe requires lane_dir in nuScenes cache&#x27;)
+<i> 128</i>     ddc_out = None
+<i> 129</i>     ddc_loss = gt.new_zeros(b)
+<i> 130</i>     if include_ddc:
+<i> 131</i>         ddc_out = <a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance</a>(final, valid, labels[&#x27;lane_dir&#x27;], labels[&#x27;has_valid_map&#x27;])
+<i> 132</i>         ddc_loss = ddc_out[&#x27;ddc_loss&#x27;]
+<i> 133</i>     with torch.no_grad():
+<i> 134</i>         targets, mask = <a class="call" href="#fn5" title="质量监督不能因为补零而延长轨迹">quality_targets</a>(
+<i> 135</i>             final.detach(), gt_xy, valid, labels, ego_status, path_heading.detach(),
+<i> 136</i>             include_ddc=include_ddc, geo=geo, ddc_out=ddc_out,
+<i> 137</i>         )
+<i> 138</i>     # Mild label smoothing (0.02) on binary quality dims prevents DAC/safety logit overconfidence;
+<i> 139</i>     # proper BCEWithLogits on continuous EP avoids sigmoid-derivative vanishing.
+<i> 140</i>     smooth = targets.clone()
+<i> 141</i>     for d in range(smooth.shape[-1]):
+<i> 142</i>         if d != 3:
+<i> 143</i>             smooth[..., d] = smooth[..., d] * 0.96 + 0.02
+<i> 144</i>     sub = F.binary_cross_entropy_with_logits(pred[&#x27;z_safe&#x27;], smooth, reduction=&#x27;none&#x27;)
+<i> 145</i>     sub = (sub * mask).sum((1, 2)) / mask.sum((1, 2)).clamp_min(1.0)
+<i> 146</i>
+<i> 147</i>     per_sample = 5.0 * reg + cls + 1.5 * distill + 2.0 * geo[&#x27;coll&#x27;] + geo[&#x27;road&#x27;] + 0.5 * ddc_loss + 1.5 * sub
+<i> 148</i>     total = (per_sample * labels[&#x27;sample_weight&#x27;]).mean()
+<i> 149</i>     return dict(
+<i> 150</i>         total=total,
+<i> 151</i>         plan=total,
+<i> 152</i>         im_reg=reg.mean(),
+<i> 153</i>         im_cls=cls.mean(),
+<i> 154</i>         distill=distill.mean(),
+<i> 155</i>         coll=geo[&#x27;coll&#x27;].mean(),
+<i> 156</i>         road=geo[&#x27;road&#x27;].mean(),
+<i> 157</i>         ddc=ddc_loss.mean(),
+<i> 158</i>         subscore=sub.mean(),
+<i> 159</i>     )</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 质量监督不能因为补零而延长轨迹</a><a href="#fn6">→ 把参数时间平均与 BN 统计分开</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>11</em>把参数时间平均与 BN 统计分开</h3>
+<div class="signature">_recalibrate_ema_bn(ema, loader, device, world, num_batches=32)<br>_update_ema(ema, model, decay, ema_updates)<br>_effective_ema_decay(decay, ema_updates)</div>
+<p>EMA 更新 u 从 1 开始，d=min(0.999,(1+u)/(10+u))。在 u=1 时均值只保留 2/11 的初始权重。用训练输入重新估计 BN 前，把整网置为 eval，再单独打开非主干 BN 并将动量设为 None，令它们计算累计均值。</p>
+<div class="explain">32 批后恢复原 momentum 和 eval，再以 rank 0 广播 buffer。这样不会让命令、历史 dropout 干扰 BN 重估。第 879 次更新的 d≈0.989876，与实际日志相符。</div>
+<details><summary>对照实现　train_nuscenes.py · L30–68</summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../env/e2e/train_nuscenes.py">env/e2e/train_nuscenes.py</a></div>
+<pre><i>  30</i> def _effective_ema_decay(decay, ema_updates):
+<i>  31</i>     # Warmup EMA decay so early epochs rapidly shed random initialization.
+<i>  32</i>     return min(float(decay), float(1 + ema_updates) / float(10 + ema_updates))
+<i>  33</i>
+<i>  34</i>
+<i>  35</i> def _update_ema(ema, model, decay, ema_updates):
+<i>  36</i>     eff = _effective_ema_decay(decay, ema_updates)
+<i>  37</i>     with torch.no_grad():
+<i>  38</i>         for e, m in zip(ema.parameters(), model.parameters()):
+<i>  39</i>             e.mul_(eff).add_(m, alpha=1.0 - eff)
+<i>  40</i>         for e, m in zip(ema.buffers(), model.buffers()):
+<i>  41</i>             e.copy_(m)
+<i>  42</i>     return eff
+<i>  43</i>
+<i>  44</i>
+<i>  45</i> @torch.no_grad()
+<i>  46</i> def _recalibrate_ema_bn(ema, loader, device, world, num_batches=32):
+<i>  47</i>     &quot;&quot;&quot;Recompute non-backbone BN running stats on EMA weights with dropout disabled.&quot;&quot;&quot;
+<i>  48</i>     ema.eval()
+<i>  49</i>     bn_mods = []
+<i>  50</i>     for name, mod in ema.named_modules():
+<i>  51</i>         if isinstance(mod, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)) and not name.startswith(&#x27;img_backbone.&#x27;):
+<i>  52</i>             bn_mods.append((mod, mod.momentum))
+<i>  53</i>             mod.reset_running_stats()
+<i>  54</i>             mod.momentum = None
+<i>  55</i>             mod.train()
+<i>  56</i>     for step_i, item in enumerate(loader):
+<i>  57</i>         if step_i &gt;= num_batches:
+<i>  58</i>             break
+<i>  59</i>         x, _ = _move(item, device)
+<i>  60</i>         ema(x)
+<i>  61</i>     for mod, orig_mom in bn_mods:
+<i>  62</i>         mod.momentum = orig_mom
+<i>  63</i>         mod.eval()
+<i>  64</i>     ema.eval()
+<i>  65</i>     if world &gt; 1:
+<i>  66</i>         for buf in ema.buffers():
+<i>  67</i>             dist.broadcast(buf, 0)
+<i>  68</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn9">← 从六列质量误差返回标量字典</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>预算</td><td>12 轮，4×8，seed 0，FP32/TF32</td><td>每轮 879 步，共 10,548 次更新。划分和指标口径来自 V0，使用独立样本窗口。</td></tr>
+<tr><td>优化</td><td>AdamW 2e−5 / 1e−4，WD 0.01，clip 35</td><td>继承 NAVSIM Base 分组，预热缩到 500 步，余弦下限 0.001 倍。</td></tr>
+<tr><td>EMA 与 BN</td><td>d=min(0.999,(1+u)/(10+u))</td><td>早期更快摆脱随机初始值。每轮用 32 批训练输入重估非主干 BN，标准验证只计 5,119 个完整未来。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">第 12 轮 EMA 独立评测 Avg L2 0.6277 m。配置以 69c17b7 的 JSON 核对，训练流程按带 EMA 预热的 d2807fe 版本及实际日志核对。无独立深度损失。</p>
+<div class="links"><a href="direct_e2e_baseline.md">实验记录 ↗</a><a href="../../env/e2e/build_nuscenes_cache.py">build_nuscenes_cache.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>历史配置 · 69c17b7　configs/e2e/nuscenes_base.json</summary>
+<pre>{
+  &quot;arch_version&quot;: &quot;e2e_nuscenes_direct&quot;,
+  &quot;dataset&quot;: &quot;nuscenes&quot;,
+  &quot;cameras&quot;: [
+    &quot;CAM_FRONT_LEFT&quot;,
+    &quot;CAM_FRONT&quot;,
+    &quot;CAM_FRONT_RIGHT&quot;,
+    &quot;CAM_BACK_LEFT&quot;,
+    &quot;CAM_BACK&quot;,
+    &quot;CAM_BACK_RIGHT&quot;
+  ],
+  &quot;history_frames&quot;: 4,
+  &quot;num_steps&quot;: 6,
+  &quot;num_commands&quot;: 3,
+  &quot;num_quality&quot;: 6,
+  &quot;scoring_mode&quot;: &quot;expected_pdms&quot;,
+  &quot;epochs&quot;: 12,
+  &quot;global_batch_size&quot;: 32,
+  &quot;per_device_batch_size&quot;: 8,
+  &quot;detach_history&quot;: true,
+  &quot;workers&quot;: 6,
+  &quot;prefetch_factor&quot;: 2,
+  &quot;tf32_matmul&quot;: true,
+  &quot;tf32_cudnn&quot;: true,
+  &quot;lr&quot;: 0.0001,
+  &quot;backbone_lr&quot;: 2e-05,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;grad_clip&quot;: 35.0,
+  &quot;warmup_steps&quot;: 500,
+  &quot;minimum_lr_ratio&quot;: 0.001,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;seed&quot;: 0,
+  &quot;align_prev_bev&quot;: true,
+  &quot;normalize_cfg&quot;: {
+    &quot;mean&quot;: [123.675, 116.28, 103.53],
+    &quot;std&quot;: [58.395, 57.12, 57.375]
+  },
+  &quot;grid_config&quot;: {
+    &quot;x&quot;: [-16, 48, 0.5],
+    &quot;y&quot;: [-32, 32, 0.5],
+    &quot;z&quot;: [-5, 3, 8],
+    &quot;depth&quot;: [1, 60, 0.5]
+  },
+  &quot;model&quot;: {
+    &quot;img_backbone&quot;: {
+      &quot;type&quot;: &quot;ResNet&quot;,
+      &quot;depth&quot;: 50,
+      &quot;num_stages&quot;: 4,
+      &quot;out_indices&quot;: [2, 3],
+      &quot;frozen_stages&quot;: -1,
+      &quot;norm_cfg&quot;: {&quot;type&quot;: &quot;BN2d&quot;, &quot;requires_grad&quot;: false},
+      &quot;norm_eval&quot;: true,
+      &quot;with_cp&quot;: false,
+      &quot;style&quot;: &quot;pytorch&quot;
+    },
+    &quot;img_neck&quot;: {
+      &quot;type&quot;: &quot;CustomFPN&quot;,
+      &quot;in_channels&quot;: [1024, 2048],
+      &quot;out_channels&quot;: 256,
+      &quot;num_outs&quot;: 1,
+      &quot;start_level&quot;: 0,
+      &quot;with_cp&quot;: false,
+      &quot;out_ids&quot;: [0]
+    },
+    &quot;depth_net&quot;: {
+      &quot;type&quot;: &quot;CM_DepthNet&quot;,
+      &quot;in_channels&quot;: 256,
+      &quot;context_channels&quot;: 80,
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [-16, 48, 0.5],
+        &quot;y&quot;: [-32, 32, 0.5],
+        &quot;z&quot;: [-5, 3, 8],
+        &quot;depth&quot;: [1, 60, 0.5]
+      },
+      &quot;depth_channels&quot;: 118,
+      &quot;with_cp&quot;: false,
+      &quot;loss_depth_weight&quot;: 0,
+      &quot;aspp_mid_channels&quot;: 96,
+      &quot;use_dcn&quot;: false
+    },
+    &quot;img_bev_encoder_backbone&quot;: {
+      &quot;type&quot;: &quot;CustomResNet&quot;,
+      &quot;numC_input&quot;: 80,
+      &quot;num_channels&quot;: [160, 320, 640]
+    },
+    &quot;img_bev_encoder_neck&quot;: {
+      &quot;type&quot;: &quot;FPN_LSS&quot;,
+      &quot;in_channels&quot;: 800,
+      &quot;out_channels&quot;: 256
+    }
+  }
+}</pre></details>
+<details><summary>历史版样本构造 <small>nuscenes_data.py · L118–180</small></summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i> 118</i>     def __getitem__(self, idx):
+<i> 119</i>         cv2.setNumThreads(1)
+<i> 120</i>         hist_ids = self.history_indices[idx]
+<i> 121</i>         curr = self.infos[idx]
+<i> 122</i>         curr_e2g = _pose_matrix(curr[&#x27;ego2global_translation&#x27;], curr[&#x27;ego2global_rotation&#x27;])
+<i> 123</i>         curr_g2e = np.linalg.inv(curr_e2g)
+<i> 124</i>
+<i> 125</i>         images = np.empty((self.history_frames, len(self.cameras), 3, HEIGHT, WIDTH), dtype=np.uint8)
+<i> 126</i>         intrinsics = np.empty((self.history_frames, len(self.cameras), 3, 3), dtype=np.float32)
+<i> 127</i>         cam2ego = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, len(self.cameras), 1, 1))
+<i> 128</i>         ego2curr = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, 1, 1))
+<i> 129</i>
+<i> 130</i>         decoded_cache = {}
+<i> 131</i>         for t, hidx in enumerate(hist_ids):
+<i> 132</i>             frame = curr if hidx == idx else self.infos[hidx]
+<i> 133</i>             prev_e2g = _pose_matrix(frame[&#x27;ego2global_translation&#x27;], frame[&#x27;ego2global_rotation&#x27;])
+<i> 134</i>             ego2curr[t] = (curr_g2e @ prev_e2g).astype(np.float32)
+<i> 135</i>             if hidx in decoded_cache:
+<i> 136</i>                 images[t], intrinsics[t], cam2ego[t] = decoded_cache[hidx]
+<i> 137</i>                 continue
+<i> 138</i>             for c, cname in enumerate(self.cameras):
+<i> 139</i>                 cam = frame[&#x27;cams&#x27;][cname]
+<i> 140</i>                 bgr = cv2.imread(str(self._resolve_cam_path(cam[&#x27;data_path&#x27;])), cv2.IMREAD_COLOR)
+<i> 141</i>                 if bgr is None:
+<i> 142</i>                     raise RuntimeError(f&#x27;Failed reading {cam[&quot;data_path&quot;]}&#x27;)
+<i> 143</i>                 rgb, adj_k = _resize_crop_image(bgr, cam[&#x27;cam_intrinsic&#x27;])
+<i> 144</i>                 images[t, c] = rgb
+<i> 145</i>                 intrinsics[t, c] = adj_k
+<i> 146</i>                 cam2ego[t, c, :3, :3] = Quaternion(cam[&#x27;sensor2ego_rotation&#x27;]).rotation_matrix.astype(np.float32)
+<i> 147</i>                 cam2ego[t, c, :3, 3] = np.asarray(cam[&#x27;sensor2ego_translation&#x27;], dtype=np.float32)
+<i> 148</i>             decoded_cache[hidx] = (images[t], intrinsics[t], cam2ego[t])
+<i> 149</i>
+<i> 150</i>         lcf = np.asarray(curr[&#x27;gt_ego_lcf_feat&#x27;], dtype=np.float32)
+<i> 151</i>         ego_status = np.nan_to_num(lcf[:4], nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+<i> 152</i>         command = np.asarray(curr[&#x27;gt_ego_fut_cmd&#x27;], dtype=np.float32).reshape(3)
+<i> 153</i>
+<i> 154</i>         gt_xy = np.cumsum(np.asarray(curr[&#x27;gt_ego_fut_trajs&#x27;], dtype=np.float32), axis=0)[:6]
+<i> 155</i>         fut_valid = np.asarray(curr[&#x27;gt_ego_fut_masks&#x27;])[:6].astype(bool)
+<i> 156</i>         gt_yaw = np.zeros(6, dtype=np.float32)
+<i> 157</i>         for t, fidx in enumerate(self.future_indices[idx]):
+<i> 158</i>             if fidx &gt;= 0 and fut_valid[t]:
+<i> 159</i>                 f_info = self.infos[fidx]
+<i> 160</i>                 f_e2g = _pose_matrix(f_info[&#x27;ego2global_translation&#x27;], f_info[&#x27;ego2global_rotation&#x27;])
+<i> 161</i>                 rel = curr_g2e @ f_e2g
+<i> 162</i>                 gt_yaw[t] = float(np.arctan2(rel[1, 0], rel[0, 0]))
+<i> 163</i>             elif t &gt; 0:
+<i> 164</i>                 gt_yaw[t] = gt_yaw[t - 1]
+<i> 165</i>         target = np.concatenate((gt_xy, gt_yaw[:, None]), axis=-1).astype(np.float32)
+<i> 166</i>
+<i> 167</i>         features = dict(
+<i> 168</i>             images=torch.from_numpy(images),
+<i> 169</i>             intrinsics=torch.from_numpy(intrinsics),
+<i> 170</i>             camera_to_ego=torch.from_numpy(cam2ego),
+<i> 171</i>             ego_to_current=torch.from_numpy(ego2curr),
+<i> 172</i>             ego_status=torch.from_numpy(ego_status),
+<i> 173</i>             command=torch.from_numpy(command),
+<i> 174</i>         )
+<i> 175</i>         labels = dict(
+<i> 176</i>             target=torch.from_numpy(target),
+<i> 177</i>             fut_valid=torch.from_numpy(fut_valid),
+<i> 178</i>             **{k: torch.from_numpy(np.array(v[idx])) for k, v in self.arrays.items()},
+<i> 179</i>         )
+<i> 180</i>         return features, labels</pre></details>
+<details><summary>掩码与六维监督 <small>nuscenes_e2e_losses.py · L92–159</small></summary>
+<div class="file">d2807fe · 历史版本，链接指向当前文件 · <a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i>  92</i>
+<i>  93</i> def planning_losses(pred, labels, ego_status):
+<i>  94</i>     gt = labels[&#x27;target&#x27;]  # [B, 6, 3]
+<i>  95</i>     valid = prefix_valid(labels[&#x27;fut_valid&#x27;])  # [B, 6]
+<i>  96</i>     has_any = valid.any(-1)
+<i>  97</i>     gt_xy = gt[..., :2]
+<i>  98</i>     gt_disp = torch.diff(gt_xy, dim=1, prepend=torch.zeros_like(gt_xy[:, :1]))
+<i>  99</i>     gt_heading = torch.stack((gt[..., 2].sin(), gt[..., 2].cos()), -1)
+<i> 100</i>     v_f = valid.to(gt_xy)
+<i> 101</i>     v_denom = v_f.sum(-1).clamp_min(1.0)
+<i> 102</i>
+<i> 103</i>     b = gt.size(0)
+<i> 104</i>     rows = torch.arange(b, device=gt.device)
+<i> 105</i>     final = pred[&#x27;layers&#x27;][-1][&#x27;traj&#x27;]
+<i> 106</i>     closest = (((final.detach() - gt_xy[:, None]).norm(dim=-1) * v_f[:, None]).sum(-1) / v_denom[:, None]).argmin(-1)
+<i> 107</i>
+<i> 108</i>     reg = gt.new_zeros(b)
+<i> 109</i>     winners = []
+<i> 110</i>     for weight, layer in zip((0.25, 0.5, 1.0), pred[&#x27;layers&#x27;]):
+<i> 111</i>         winner = (((layer[&#x27;traj&#x27;].detach() - gt_xy[:, None]).norm(dim=-1) * v_f[:, None]).sum(-1) / v_denom[:, None]).argmin(-1)
+<i> 112</i>         winners.append(winner)
+<i> 113</i>         d_loss = ((layer[&#x27;disp&#x27;][rows, winner] - gt_disp).abs().mean(-1) * v_f).sum(-1) / v_denom
+<i> 114</i>         t_loss = ((layer[&#x27;traj&#x27;][rows, winner] - gt_xy).abs().mean(-1) * v_f).sum(-1) / v_denom
+<i> 115</i>         h_loss = (
+<i> 116</i>             F.smooth_l1_loss(layer[&#x27;heading&#x27;][rows, winner], gt_heading, reduction=&#x27;none&#x27;).mean(-1) * v_f
+<i> 117</i>         ).sum(-1) / v_denom
+<i> 118</i>         reg = reg + weight * (d_loss + 0.5 * t_loss + 0.5 * h_loss) * has_any.to(gt_xy)
+<i> 119</i>
+<i> 120</i>     distill = _batched_distill(pred[&#x27;layers&#x27;], torch.stack(winners, 0), labels[&#x27;pseudo&#x27;], labels[&#x27;pseudo_valid&#x27;], valid.all(-1))
+<i> 121</i>     cls = F.cross_entropy(pred[&#x27;z_im&#x27;], closest, reduction=&#x27;none&#x27;) * has_any.to(gt_xy)
+<i> 122</i>     vec = pred[&#x27;layers&#x27;][-1][&#x27;heading&#x27;]
+<i> 123</i>     path_heading = torch.atan2(vec[..., 0], vec[..., 1])
+<i> 124</i>     geo = _geometry(final, valid, labels, path_heading)
+<i> 125</i>     include_ddc = pred[&#x27;z_safe&#x27;].shape[-1] &gt;= 6
+<i> 126</i>     if include_ddc and &#x27;lane_dir&#x27; not in labels:
+<i> 127</i>         raise KeyError(&#x27;6-dim z_safe requires lane_dir in nuScenes cache&#x27;)
+<i> 128</i>     ddc_out = None
+<i> 129</i>     ddc_loss = gt.new_zeros(b)
+<i> 130</i>     if include_ddc:
+<i> 131</i>         ddc_out = lane_direction_compliance(final, valid, labels[&#x27;lane_dir&#x27;], labels[&#x27;has_valid_map&#x27;])
+<i> 132</i>         ddc_loss = ddc_out[&#x27;ddc_loss&#x27;]
+<i> 133</i>     with torch.no_grad():
+<i> 134</i>         targets, mask = quality_targets(
+<i> 135</i>             final.detach(), gt_xy, valid, labels, ego_status, path_heading.detach(),
+<i> 136</i>             include_ddc=include_ddc, geo=geo, ddc_out=ddc_out,
+<i> 137</i>         )
+<i> 138</i>     # Mild label smoothing (0.02) on binary quality dims prevents DAC/safety logit overconfidence;
+<i> 139</i>     # proper BCEWithLogits on continuous EP avoids sigmoid-derivative vanishing.
+<i> 140</i>     smooth = targets.clone()
+<i> 141</i>     for d in range(smooth.shape[-1]):
+<i> 142</i>         if d != 3:
+<i> 143</i>             smooth[..., d] = smooth[..., d] * 0.96 + 0.02
+<i> 144</i>     sub = F.binary_cross_entropy_with_logits(pred[&#x27;z_safe&#x27;], smooth, reduction=&#x27;none&#x27;)
+<i> 145</i>     sub = (sub * mask).sum((1, 2)) / mask.sum((1, 2)).clamp_min(1.0)
+<i> 146</i>
+<i> 147</i>     per_sample = 5.0 * reg + cls + 1.5 * distill + 2.0 * geo[&#x27;coll&#x27;] + geo[&#x27;road&#x27;] + 0.5 * ddc_loss + 1.5 * sub
+<i> 148</i>     total = (per_sample * labels[&#x27;sample_weight&#x27;]).mean()
+<i> 149</i>     return dict(
+<i> 150</i>         total=total,
+<i> 151</i>         plan=total,
+<i> 152</i>         im_reg=reg.mean(),
+<i> 153</i>         im_cls=cls.mean(),
+<i> 154</i>         distill=distill.mean(),
+<i> 155</i>         coll=geo[&#x27;coll&#x27;].mean(),
+<i> 156</i>         road=geo[&#x27;road&#x27;].mean(),
+<i> 157</i>         ddc=ddc_loss.mean(),
+<i> 158</i>         subscore=sub.mean(),
+<i> 159</i>     )</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

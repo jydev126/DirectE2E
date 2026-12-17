@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 · GTRS · 生成 64 条轨迹，用 128 条训练评分器 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">负例的构造</a><a href="#s2">独立打分器</a><a href="#s3">软目标改变了哪一部分</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V2 · GTRS</span><em>nuScenes</em><strong>GTRS 评分器</strong></div>
+
+<h1>生成 64 条轨迹，用 128 条训练评分器</h1>
+
+<p class="lead">把候选生成与质量打分拆开，让打分器额外看到静态轨迹和扰动轨迹。训练时每条提案都要重新从共享场景里找证据，推理保留原 64 条。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>NuScenesGTRSHead.forward · 生成与评分如何共享特征</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 774" role="group" aria-label="NuScenesGTRSHead.forward · 生成与评分如何共享特征" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M213 81 C213 110 234 94 234 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M664 81 C664 110 276 94 276 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M213 195 C213 224 183 208 183 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M297 195 C297 224 470 208 470 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M685 195 C685 224 756 208 756 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 309 C183 338 428 322 428 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M470 309 C470 338 470 322 470 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M756 309 C756 338 512 322 512 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M470 423 C470 452 470 436 470 464" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M255 81 V94 H15 V452 H428 V464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M706 81 V94 H925 V452 H512 V464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 195 V216 H28 V558 H183 V578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M449 537 C449 566 470 550 470 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M491 537 C491 566 756 550 756 578" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M183 651 C183 680 428 664 428 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 651 C470 680 512 664 512 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M297 81 V110 H41 V664 H470 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><a href="#fn1" class="node M" aria-label="视觉编码器 · 先确定参数归谁更新"><title>视觉编码器 · 先确定参数归谁更新</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">视觉编码器</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#00594f">四帧六摄 → BEV</text></a><a href="#fn6" class="node I" aria-label="自车状态与命令 · 为什么生成器与评分器要共享同一次状态抽样"><title>自车状态与命令 · 为什么生成器与评分器要共享同一次状态抽样</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">自车状态与命令</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">两次独立置空</text></a><a href="#fn6" class="node M" aria-label="三层生成器 · 为什么生成器与评分器要共享同一次状态抽样"><title>三层生成器 · 为什么生成器与评分器要共享同一次状态抽样</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">三层生成器</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">64 × 6 × 3</text></a><a href="#fn2" class="node I" aria-label="静态锚文件 · 对一条直行轨迹算扰动"><title>静态锚文件 · 对一条直行轨迹算扰动</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">静态锚文件</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#1f4763">64 条原语</text></a><a href="#fn5" class="node D" aria-label="detach 生成结果 · 把训练扩充集和最终选择集分离"><title>detach 生成结果 · 把训练扩充集和最终选择集分离</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">detach 生成结果</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#77460b">保留原 64 条</text></a><a href="#fn2" class="node D" aria-label="扰动轨 · 对一条直行轨迹算扰动"><title>扰动轨 · 对一条直行轨迹算扰动</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">扰动轨</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#77460b">每帧另抽 32 条</text></a><a href="#fn2" class="node D" aria-label="静态锚 · 对一条直行轨迹算扰动"><title>静态锚 · 对一条直行轨迹算扰动</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">静态锚</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#77460b">批内共用 32 条</text></a><a href="#fn5" class="node D" aria-label="拼接评分池 · 把训练扩充集和最终选择集分离"><title>拼接评分池 · 把训练扩充集和最终选择集分离</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">拼接评分池</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#77460b">生成 · 静态 · 扰动</text></a><a href="#fn3" class="node M" aria-label="GTRSScorer · 让评分器读场景，但隔离生成坐标"><title>GTRSScorer · 让评分器读场景，但隔离生成坐标</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">GTRSScorer</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">128 个查询 · 三次跨注意力</text></a><a href="#fn9" class="node L" aria-label="重建与连续几何 · 先走生成分支，再看评分标签"><title>重建与连续几何 · 先走生成分支，再看评分标签</title><rect x="50.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="183" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">重建与连续几何</text><text x="183" y="633" font-size="14" text-anchor="middle" fill="#603887">仅生成的 64 条</text></a><a href="#fn7" class="node L" aria-label="评分 BCE 与软 CE · 区分训练项和用于日志的分组统计"><title>评分 BCE 与软 CE · 区分训练项和用于日志的分组统计</title><rect x="337.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">评分 BCE 与软 CE</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#603887">全部 128 条</text></a><a href="#fn5" class="node O" aria-label="截取前 64 条 · 把训练扩充集和最终选择集分离"><title>截取前 64 条 · 把训练扩充集和最终选择集分离</title><rect x="623.0" y="580" width="266" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="756" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">截取前 64 条</text><text x="756" y="633" font-size="14" text-anchor="middle" fill="#cee9f4">默认选轨与监控</text></a><a href="#fn7" class="node L" aria-label="规划标量与深度 BCE · 区分训练项和用于日志的分组统计"><title>规划标量与深度 BCE · 区分训练项和用于日志的分组统计</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">规划标量与深度 BCE</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">共享视觉接收两路信号</text></a></svg>
+</div>
+<figcaption>左侧长边分别对应共享 BEV 到评分器、原轨迹到连续监督，以及当前深度到 BCE。评分只对轨迹副本断梯度。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;视觉编码器&lt;br/&gt;四帧六摄 → BEV&quot;]
+    b[&quot;自车状态与命令&lt;br/&gt;两次独立置空&quot;]
+    c[&quot;三层生成器&lt;br/&gt;64 × 6 × 3&quot;]
+    d[&quot;静态锚文件&lt;br/&gt;64 条原语&quot;]
+    e[&quot;detach 生成结果&lt;br/&gt;保留原 64 条&quot;]
+    f[&quot;扰动轨&lt;br/&gt;每帧另抽 32 条&quot;]
+    g[&quot;静态锚&lt;br/&gt;批内共用 32 条&quot;]
+    h[&quot;拼接评分池&lt;br/&gt;生成 · 静态 · 扰动&quot;]
+    i[&quot;GTRSScorer&lt;br/&gt;128 个查询 · 三次跨注意力&quot;]
+    j[&quot;重建与连续几何&lt;br/&gt;仅生成的 64 条&quot;]
+    k[&quot;评分 BCE 与软 CE&lt;br/&gt;全部 128 条&quot;]
+    l[&quot;截取前 64 条&lt;br/&gt;默认选轨与监控&quot;]
+    m[&quot;规划标量与深度 BCE&lt;br/&gt;共享视觉接收两路信号&quot;]
+    a --&gt; c
+    b --&gt; c
+    c -.-&gt; e
+    c -.-&gt; f
+    d --&gt; g
+    e --&gt; h
+    f --&gt; h
+    g --&gt; h
+    h -.-&gt; i
+    a --&gt; i
+    b --&gt; i
+    c --&gt; j
+    i --&gt; k
+    i -.-&gt; l
+    j --&gt; m
+    k --&gt; m
+    a --&gt; m</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>位姿 detach 后才送入打分器。评分梯度通过局部和全局读取回到 BEV，不直接改变候选坐标。生成器用重建、蒸馏和连续几何项更新。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="nuscenes_depth.html">V2 · nuScenes · nuScenes Depth</a></div>
+<p>继承 nuScenes Depth 的数据、视觉、生成层和六维质量定义。删除耦合的质量与模仿头，新评分器参与联合训练。生成器也从同一 nuImages 初始条件重新训练。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/nuscenes_gtrs_scorer.json">configs/e2e/nuscenes_gtrs_scorer.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>先确定参数归谁更新</b><code>NuScenesGTRSHead.__init__</code></div>
+</a><a href="nuscenes_depth.html#fn7"><span>02</span><div><b>V2 · nuScenes · 让一次前向同时服务规划和深度</b><code>NuScenesE2EPlanner.encode_bev</code></div>
+</a><a href="#fn6"><span>03</span><div><b>为什么生成器与评分器要共享同一次状态抽样</b><code>NuScenesGTRSHead.forward</code></div>
+</a><a href="#fn5"><span>04</span><div><b>把训练扩充集和最终选择集分离</b><code>NuScenesGTRSHead.forward</code></div>
+</a><a href="#fn2"><span>05</span><div><b>对一条直行轨迹算扰动</b><code>NuScenesGTRSHead._negatives</code></div>
+</a><a href="#fn3"><span>06</span><div><b>让评分器读场景，但隔离生成坐标</b><code>GTRSScorer.forward</code></div>
+</a><a href="#fn8"><span>07</span><div><b>逐行检查评分器为什么不让候选互读</b><code>_ScorerLayer.__init__</code></div>
+</a><a href="#fn9"><span>08</span><div><b>先走生成分支，再看评分标签</b><code>gtrs_planning_losses</code></div>
+</a><a href="#fn4"><span>09</span><div><b>分清两组质量标签和一个软目标</b><code>gtrs_planning_losses</code></div>
+</a><a href="#fn7"><span>10</span><div><b>区分训练项和用于日志的分组统计</b><code>gtrs_planning_losses</code></div>
+</a><a href="nuscenes_depth.html#fn5"><span>11</span><div><b>V2 · nuScenes · 从一轮样本量推到实际参数更新</b><code>main</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">bev, depth = encode_bev(x, return_depth=True)
+layers = generate_64(bev, ego_input)
+xy, yaw = stop_gradient(last_poses(layers))
+static, perturbed = negatives(xy, yaw)
+pool = concat_modes((xy, yaw), static, perturbed)
+z_safe, z_im = scorer(bev, pool.xy, pool.yaw, ego_input, command_input)
+score = score_proposals(z_safe[:, :64], z_im[:, :64], layers[-1].disp.detach())
+plan = gtrs_planning_losses(layers, pool, z_safe, z_im, y)
+step_and_warm_ema(plan + compute_depth_loss(y.gt_depth, depth))</pre><p class="note">仅比较前 64 条候选的原始 logits，改变额外候选顺序不应改变它们的逐候选特征。全 128 项 softmax 的分母则随候选集合而变。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>负例的构造</h2>
+<p>增强轨迹给评分器更多违反约束或偏离专家的例子。增强来源并不决定标签，全部重新计算质量。</p>
+<figure><strong>评分器输入的候选轴</strong><div class="strip"><div style="flex:2"><b>0–63</b><span>生成候选</span></div>
+<div style="flex:1"><b>64–95</b><span>静态锚</span></div>
+<div style="flex:1"><b>96–127</b><span>扰动轨</span></div>
+</div>
+<figcaption>每条含六步。前 64 项顺序与生成头一致，最终只在这 64 项内取 argmax。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>静态锚</td><td>32 条，批内共享下标</td><td>对 64 锚无放回随机抽取，位移累加恢复位置，再由路径估计航向。</td></tr>
+<tr><td>扰动轨</td><td>每帧选 32 个生成候选</td><td>整条 xy 乘 U[0.5,1.5]，再加沿法向的高斯偏移，终值标准差 1.5 m，按 t/6 线性增长。</td></tr>
+<tr><td>标签</td><td>[B,128,6] + mask</td><td>原候选复用生成几何，增强候选按新航向算框、道路和顺行。无效 DDC 不参与负例判定。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>独立打分器</h2>
+<p>用路径特征、车身九点和独立的全局特征压缩层替换原来直接读取生成查询的安全头。每个候选独立读取全局，评分块没有候选自注意力。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>GTRSScorer.forward · 每条候选怎样独立读场景</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 660" role="group" aria-label="GTRSScorer.forward · 每条候选怎样独立读场景" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M234 81 C234 110 183 94 183 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M276 81 C276 110 449 94 449 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M664 81 C664 110 491 94 491 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M706 81 C706 110 756 94 756 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 195 C183 224 449 208 449 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 195 C470 224 491 208 491 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 309 C470 338 449 322 449 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M756 195 V208 H925 V338 H491 V350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 423 C470 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M449 537 C449 566 255 550 255 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M491 537 C491 566 685 550 685 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn3" class="node I" aria-label="轨迹与航向 · 让评分器读场景，但隔离生成坐标"><title>轨迹与航向 · 让评分器读场景，但隔离生成坐标</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">轨迹与航向</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">128 × 6 × 3</text></a><a href="#fn3" class="node M" aria-label="同一张 BEV · 让评分器读场景，但隔离生成坐标"><title>同一张 BEV · 让评分器读场景，但隔离生成坐标</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">同一张 BEV</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#00594f">256 × 128²</text></a><a href="#fn3" class="node M" aria-label="路径编码 · 让评分器读场景，但隔离生成坐标"><title>路径编码 · 让评分器读场景，但隔离生成坐标</title><rect x="50.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">路径编码</text><text x="183" y="177" font-size="14" text-anchor="middle" fill="#00594f">24 → 1024 → 256</text></a><a href="#fn3" class="node M" aria-label="车身 9 点 · 让评分器读场景，但隔离生成坐标"><title>车身 9 点 · 让评分器读场景，但隔离生成坐标</title><rect x="337.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">车身 9 点</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#00594f">6 × 9 × 32 → 256</text></a><a href="#fn3" class="node M" aria-label="场景下采样 · 让评分器读场景，但隔离生成坐标"><title>场景下采样 · 让评分器读场景，但隔离生成坐标</title><rect x="623.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">场景下采样</text><text x="756" y="177" font-size="14" text-anchor="middle" fill="#00594f">16² × 256</text></a><a href="#fn3" class="node M" aria-label="轨迹与局部相加 · 让评分器读场景，但隔离生成坐标"><title>轨迹与局部相加 · 让评分器读场景，但隔离生成坐标</title><rect x="315.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">轨迹与局部相加</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">[B,128,256]</text></a><a href="#fn8" class="node M" aria-label="三层交叉注意力 · 逐行检查评分器为什么不让候选互读"><title>三层交叉注意力 · 逐行检查评分器为什么不让候选互读</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">三层交叉注意力</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">Q=128 · K,V=256</text></a><a href="#fn3" class="node M" aria-label="输出归一化与状态 · 让评分器读场景，但隔离生成坐标"><title>输出归一化与状态 · 让评分器读场景，但隔离生成坐标</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">输出归一化与状态</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">加五维状态的独立投影</text></a><a href="#fn3" class="node M" aria-label="六个质量头 · 让评分器读场景，但隔离生成坐标"><title>六个质量头 · 让评分器读场景，但隔离生成坐标</title><rect x="100.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">六个质量头</text><text x="255" y="633" font-size="14" text-anchor="middle" fill="#00594f">[B,128,6]</text></a><a href="#fn3" class="node M" aria-label="命令门控与模仿头 · 让评分器读场景，但隔离生成坐标"><title>命令门控与模仿头 · 让评分器读场景，但隔离生成坐标</title><rect x="530.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">命令门控与模仿头</text><text x="685" y="633" font-size="14" text-anchor="middle" fill="#00594f">[B,128]</text></a></svg>
+</div>
+<figcaption>每个查询只对 256 个场景格归一化，不在这三层中彼此读写。候选间的竞争来自训练模仿分布和最后的选择。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;轨迹与航向&lt;br/&gt;128 × 6 × 3&quot;]
+    b[&quot;同一张 BEV&lt;br/&gt;256 × 128²&quot;]
+    c[&quot;路径编码&lt;br/&gt;24 → 1024 → 256&quot;]
+    d[&quot;车身 9 点&lt;br/&gt;6 × 9 × 32 → 256&quot;]
+    e[&quot;场景下采样&lt;br/&gt;16² × 256&quot;]
+    f[&quot;轨迹与局部相加&lt;br/&gt;[B,128,256]&quot;]
+    g[&quot;三层交叉注意力&lt;br/&gt;Q=128 · K,V=256&quot;]
+    h[&quot;输出归一化与状态&lt;br/&gt;加五维状态的独立投影&quot;]
+    i[&quot;六个质量头&lt;br/&gt;[B,128,6]&quot;]
+    j[&quot;命令门控与模仿头&lt;br/&gt;[B,128]&quot;]
+    a --&gt; c
+    a --&gt; d
+    b --&gt; d
+    b --&gt; e
+    c --&gt; f
+    d --&gt; f
+    f --&gt; g
+    e --&gt; g
+    g --&gt; h
+    h --&gt; i
+    h --&gt; j</pre></details>
+</figure>
+<figure><strong>局部采样模板 · 车体坐标</strong><svg viewBox="0 0 680 230" role="img" aria-label="局部采样模板 · 车体坐标" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots8" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots8)"/><rect x="165" y="81" width="200" height="80" rx="14" fill="#e1edf2" stroke="#65859b" stroke-width="1.5"/><path d="M45 121H647 M205 25V217" stroke="#7898a6" stroke-dasharray="4 4"/><text x="645" y="111" text-anchor="end" fill="#19364b" font-size="15">+x</text><text x="186" y="26" text-anchor="middle" fill="#19364b" font-size="15">+y</text><text x="185.0" y="18" text-anchor="middle" fill="#19364b" font-size="15">-0.5 m</text><circle cx="185.0" cy="161" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="185.0" cy="121" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="185.0" cy="81" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><text x="265.0" y="18" text-anchor="middle" fill="#19364b" font-size="15">1.5 m</text><circle cx="265.0" cy="161" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="265.0" cy="121" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="265.0" cy="81" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><text x="345.0" y="18" text-anchor="middle" fill="#19364b" font-size="15">3.5 m</text><circle cx="345.0" cy="161" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="345.0" cy="121" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="345.0" cy="81" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><text x="70" y="166" text-anchor="end" fill="#19364b" font-size="15">-1 m</text><text x="70" y="126" text-anchor="end" fill="#19364b" font-size="15">0 m</text><text x="70" y="86" text-anchor="end" fill="#19364b" font-size="15">1 m</text></svg>
+<figcaption>三行沿车长，三列覆盖左右侧。每条六步×九点，每点从 256 通道降至 32 通道。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>轨迹与局部</td><td>24→1024→256，1728→256</td><td>6×(x,y,sinθ,cosθ)。6×9×32 个局部读数经线性、LN、ReLU 后相加。</td></tr>
+<tr><td>全局</td><td>三次步长 2 卷积至 16²</td><td>加二维位置，三层 8 头 cross-attn + FFN 1024。状态五维编码在 out_norm 后相加。</td></tr>
+<tr><td>子头</td><td>六个 256→256→1，模仿另有两层隐藏层</td><td>质量头各自读同一表示。带缺失位的命令过 MLP 和门控，只改变模仿分。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s3"><h2><em>03</em>软目标改变了哪一部分</h2>
+<p>将 winner 的硬分类改成按全轨平方距离归一的分布。保持生成端只监督原 64 条。所有 128 条共享模仿的归一化分母。</p>
+<div class="eq"><div>d²ₖ = Σₜ validₜ ‖pₖₜ−gₜ‖²，π = softmax(−d²/0.5)</div>
+ <div>L_im = −Σπₖ log softmax(z_im)ₖ</div>
+ <div>L = L_depth + mean_B[w · (5R + 1.5H + 2C + A + 0.5D + L_im + 1.5Q₁₂₈)]</div>
+</div>
+<figure><strong>训练内验证 · EMA 平均 L2（m）</strong><svg viewBox="0 0 680 230" role="img" aria-label="训练内验证 · EMA 平均 L2（m）" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots9" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots9)"/><text x="65" y="195.0" text-anchor="end" fill="#19364b" font-size="13">0.675</text><path d="M75 190.0H635" stroke="#d1dfe5"/><text x="65" y="122.99999999999999" text-anchor="end" fill="#19364b" font-size="13">0.866</text><path d="M75 117.99999999999999H635" stroke="#d1dfe5"/><text x="65" y="51.0" text-anchor="end" fill="#19364b" font-size="13">1.057</text><path d="M75 46.0H635" stroke="#d1dfe5"/><polyline stroke="#087f74" stroke-width="3" fill="none" points="75.0,46.0 125.9090909090909,136.06700412037566 176.8181818181818,181.07481724532354 227.72727272727272,183.05687139773556 278.6363636363636,185.83605123278448 329.5454545454545,188.44613413154204 380.45454545454544,188.48633198595104 431.3636363636364,189.900074840895 482.27272727272725,190.0 533.1818181818182,182.95851474682618 584.090909090909,180.24787442427163 635.0,175.7087442934085"/><circle fill="#087f74" cx="75.0" cy="46.0" r="5"><title>Ep 1 · 1.056905</title></circle><text x="75.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E1</text><text x="75.0" y="33.0" text-anchor="middle" fill="#006956" font-size="14">1.0569</text><circle fill="#087f74" cx="125.9090909090909" cy="136.06700412037566" r="5"><title>Ep 2 · 0.817969</title></circle><text x="125.9090909090909" y="215" text-anchor="middle" fill="#19364b" font-size="13">E2</text><circle fill="#087f74" cx="176.8181818181818" cy="181.07481724532354" r="5"><title>Ep 3 · 0.698569</title></circle><text x="176.8181818181818" y="215" text-anchor="middle" fill="#19364b" font-size="13">E3</text><circle fill="#087f74" cx="227.72727272727272" cy="183.05687139773556" r="5"><title>Ep 4 · 0.693311</title></circle><text x="227.72727272727272" y="215" text-anchor="middle" fill="#19364b" font-size="13">E4</text><circle fill="#087f74" cx="278.6363636363636" cy="185.83605123278448" r="5"><title>Ep 5 · 0.685938</title></circle><text x="278.6363636363636" y="215" text-anchor="middle" fill="#19364b" font-size="13">E5</text><circle fill="#087f74" cx="329.5454545454545" cy="188.44613413154204" r="5"><title>Ep 6 · 0.679014</title></circle><text x="329.5454545454545" y="215" text-anchor="middle" fill="#19364b" font-size="13">E6</text><circle fill="#087f74" cx="380.45454545454544" cy="188.48633198595104" r="5"><title>Ep 7 · 0.678907</title></circle><text x="380.45454545454544" y="215" text-anchor="middle" fill="#19364b" font-size="13">E7</text><circle fill="#087f74" cx="431.3636363636364" cy="189.900074840895" r="5"><title>Ep 8 · 0.675157</title></circle><text x="431.3636363636364" y="215" text-anchor="middle" fill="#19364b" font-size="13">E8</text><circle fill="#087f74" cx="482.27272727272725" cy="190.0" r="5"><title>Ep 9 · 0.674892</title></circle><text x="482.27272727272725" y="215" text-anchor="middle" fill="#19364b" font-size="13">E9</text><text x="482.27272727272725" y="177.0" text-anchor="middle" fill="#006956" font-size="14">0.6749</text><circle fill="#087f74" cx="533.1818181818182" cy="182.95851474682618" r="5"><title>Ep 10 · 0.693572</title></circle><text x="533.1818181818182" y="215" text-anchor="middle" fill="#19364b" font-size="13">E10</text><circle fill="#087f74" cx="584.090909090909" cy="180.24787442427163" r="5"><title>Ep 11 · 0.700763</title></circle><text x="584.090909090909" y="215" text-anchor="middle" fill="#19364b" font-size="13">E11</text><circle fill="#087f74" cx="635.0" cy="175.7087442934085" r="5"><title>Ep 12 · 0.712805</title></circle><text x="635.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E12</text><text x="635.0" y="162.7087442934085" text-anchor="middle" fill="#006956" font-size="14">0.7128</text></svg>
+<figcaption>逐轮读取 work_dirs/e2e/nuscenes_gtrs_scorer_train/metrics.jsonl。训练内验证与独立推理存在浮点差别，后文对照用独立推理值。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>模拟一条增强候选及它的模仿权重</strong><label><span>全轨尺度</span><input aria-label="全轨尺度" type="range" min="0.5" max="1.5" step="0.01" value="1.02"><b>1.02</b></label>
+<label><span>终点横移（m）</span><input aria-label="终点横移（m）" type="range" min="-2" max="2" step="0.05" value="0.5"><b>0.5</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。直行专家每步前进 2 m。相对权重是两个候选的概率比，整帧归一时仍用所有 128 条。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ let sum=0;for(let t=1;t<=6;t++){const x=2*t*a,y=b*t/6;sum+=sq(x-2*t)+sq(y);show('t'+t,'候选',fmt(x,2),fmt(y,2),'累计 d²',fmt(sum,3))}show('相对精确专家的 log 权重',fmt(-sum/.5));show('相对权重',exp(-sum/.5).toExponential(4))
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>先确定参数归谁更新</h3>
+<div class="signature">NuScenesGTRSHead.__init__(anchors_64_disp, scoring_mode=&#x27;expected_pdms&#x27;, command_dim=3, num_quality=6, scorer_cfg=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn3" title="让评分器读场景，但隔离生成坐标">GTRSScorer() ↓</a></div>
+<p>生成器复用六步提案结构，删除原先直接基于生成查询的 safe、im 及其命令模块，创建独立 scorer。保留生成器的 ego 读取，新评分器也有自己的状态嵌入。</p>
+<div class="explain">检查 optimizer 参数名不再包含旧评分分支。若保留却不调用，旧头不会收到梯度，DDP 的未使用参数检查也可能失败。</div>
+<details><summary>对照实现　gtrs_scorer_head.py · L90–110</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i>  90</i> class NuScenesGTRSHead(NavsimMMPHeadV2A):
+<i>  91</i>     &quot;&quot;&quot;Three-layer 64-proposal generator (unchanged) + decoupled GTRS scorer.&quot;&quot;&quot;
+<i>  92</i>
+<i>  93</i>     def __init__(self, anchors_64_disp, scoring_mode=&#x27;expected_pdms&#x27;, command_dim=3, num_quality=6, scorer_cfg=None):
+<i>  94</i>         super().__init__(anchors_64_disp, scoring_mode=scoring_mode, command_dim=command_dim, num_quality=num_quality)
+<i>  95</i>         # The generator no longer scores itself; drop its coupled heads so DDP sees no unused parameters.
+<i>  96</i>         for name in (&#x27;safe&#x27;, &#x27;command_embed&#x27;, &#x27;command_norm&#x27;, &#x27;command_gate&#x27;, &#x27;im_norm&#x27;, &#x27;im&#x27;):
+<i>  97</i>             delattr(self, name)
+<i>  98</i>         cfg = dict(scorer_cfg or {})
+<i>  99</i>         self.num_static_neg = int(cfg.get(&#x27;num_static_neg&#x27;, 32))
+<i> 100</i>         self.num_perturb_neg = int(cfg.get(&#x27;num_perturb_neg&#x27;, 32))
+<i> 101</i>         self.perturb_long = float(cfg.get(&#x27;perturb_long_scale&#x27;, 0.5))
+<i> 102</i>         self.perturb_lat = float(cfg.get(&#x27;perturb_lat_std&#x27;, 1.5))
+<i> 103</i>         self.scorer = <a class="call" href="#fn3" title="让评分器读场景，但隔离生成坐标">GTRSScorer</a>(
+<i> 104</i>             self.num_steps, num_quality, command_dim,
+<i> 105</i>             d_model=256, nhead=int(cfg.get(&#x27;nhead&#x27;, 8)), nlayers=int(cfg.get(&#x27;layers&#x27;, 3)), d_ffn=int(cfg.get(&#x27;d_ffn&#x27;, 1024)),
+<i> 106</i>         )
+<i> 107</i>
+<i> 108</i>     @torch.no_grad()
+<i> 109</i>     def _negatives(self, traj, yaw):
+<i> 110</i>         &quot;&quot;&quot;Static anchors (shared random subset, GTRS vocab-dropout style) + perturbed proposals.&quot;&quot;&quot;</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">→ 为什么生成器与评分器要共享同一次状态抽样</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>02</em>为什么生成器与评分器要共享同一次状态抽样</h3>
+<div class="signature">NuScenesGTRSHead.forward(bev, ego_status, command)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="nuscenes_history.html#fn11" title="V2 · nuScenes · 将解码器的八步常量改为可变时间轴">layer() ↗ V2 · nuScenes</a></div>
+<p>前向先复制 ego_status。状态噪声和 dropout 构造 ego_input，另一次独立 Bernoulli 构造 command_input。生成器的 ego_embed 只取状态，命令保留到评分阶段。三层仅输出轨迹字典，不再顺带预测评分。</p>
+<div class="explain">后面给 GTRSScorer 的 ego_input 与生成器读到的是同一次扰动，而计算加速度标签时传的是未扰动的 x.ego_status。若把后者替换成 dropout 后的速度，第一步舒适标签会随机跳变。</div>
+<details><summary>对照实现　gtrs_scorer_head.py · L131–157</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i> 131</i>     def forward(self, bev, ego_status, command):
+<i> 132</i>         b = bev.size(0)
+<i> 133</i>         ego = ego_status.clone()
+<i> 134</i>         dropped = torch.zeros(b, 1, device=bev.device, dtype=bev.dtype)
+<i> 135</i>         null = torch.zeros_like(dropped)
+<i> 136</i>         if self.training:
+<i> 137</i>             dropped = (torch.rand_like(dropped) &lt; .4).to(bev)
+<i> 138</i>             noise = torch.randn_like(ego) * ego.new_tensor([.2, .2, .15, .15])
+<i> 139</i>             ego = (ego + noise) * (1 - dropped)
+<i> 140</i>             null = (torch.rand_like(null) &lt; .4).to(bev)
+<i> 141</i>             command = command * (1 - null)
+<i> 142</i>         ego_input = torch.cat((ego, dropped), -1)
+<i> 143</i>         command_input = torch.cat((command, null), -1)
+<i> 144</i>         ego_feat = self.ego_embed(ego_input)
+<i> 145</i>         global_tokens = self.global_downsample(bev).flatten(2).transpose(1, 2)
+<i> 146</i>         y, x = torch.meshgrid(torch.arange(16, device=bev.device, dtype=bev.dtype),
+<i> 147</i>                               torch.arange(16, device=bev.device, dtype=bev.dtype), indexing=&#x27;ij&#x27;)
+<i> 148</i>         coords = torch.stack((x, y), -1).reshape(256, 2) / 8 - 15 / 16
+<i> 149</i>         global_tokens = global_tokens + self.global_position(coords)[None]
+<i> 150</i>         disp = self.anchors_64_disp[None].expand(b, -1, -1, -1)
+<i> 151</i>         q = (self.anchor_embed(self.anchors_64_disp.cumsum(1).flatten(1)) + self.proposals.weight)[None].expand(b, -1, -1)
+<i> 152</i>         layers = []
+<i> 153</i>         heading = None
+<i> 154</i>         for layer in self.layers:
+<i> 155</i>             q, disp, heading = <a class="call" href="nuscenes_history.html#fn11" title="V2 · nuScenes · 将解码器的八步常量改为可变时间轴">layer</a>(q, disp, bev, global_tokens, ego_feat, heading)
+<i> 156</i>             layers.append(dict(disp=disp, traj=disp.cumsum(2), heading=heading))
+<i> 157</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 先确定参数归谁更新</a><a href="#fn5">→ 把训练扩充集和最终选择集分离</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>03</em>把训练扩充集和最终选择集分离</h3>
+<div class="signature">NuScenesGTRSHead.forward(bev, ego_status, command)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="对一条直行轨迹算扰动">self._negatives() ↓</a><a class="call" href="#fn3" title="让评分器读场景，但隔离生成坐标">self.scorer() ↓</a><a class="call" href="navsim_base.html#fn9" title="V2 · Base · 逐项跟踪期望分选择器">score_proposals() ↗ V2 · Base</a></div>
+<p>保留 cand_z_safe、cand_z_im 供 128 条损失，另切 [:,:64] 得生成候选的质量和模仿 logits，切完才调用 score_proposals。最终按生成层的行号读取位移和方向。</p>
+<div class="explain">若先对 128 条做 log_softmax 再切，前 64 条的 log 概率会统一下移。走廊有 −4 的折点，这种常数平移也可能改变排名。eval 根本不构造额外 64 条。</div>
+<details><summary>对照实现　gtrs_scorer_head.py · L158–181</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i> 158</i>         # Gradient isolation: proposals are detached, BEV is not.
+<i> 159</i>         gen_traj = layers[-1][&#x27;traj&#x27;].detach()
+<i> 160</i>         gen_yaw = torch.atan2(heading[..., 0], heading[..., 1]).detach()
+<i> 161</i>         cand_traj, cand_yaw = [gen_traj], [gen_yaw]
+<i> 162</i>         if self.training:
+<i> 163</i>             extra_traj, extra_yaw = <a class="call" href="#fn2" title="对一条直行轨迹算扰动">self._negatives</a>(gen_traj, gen_yaw)
+<i> 164</i>             cand_traj += extra_traj
+<i> 165</i>             cand_yaw += extra_yaw
+<i> 166</i>         cand_traj = torch.cat(cand_traj, 1)
+<i> 167</i>         cand_yaw = torch.cat(cand_yaw, 1)
+<i> 168</i>         z_safe_all, z_im_all = <a class="call" href="#fn3" title="让评分器读场景，但隔离生成坐标">self.scorer</a>(bev, cand_traj, cand_yaw, ego_input, command_input)
+<i> 169</i>
+<i> 170</i>         k = gen_traj.size(1)
+<i> 171</i>         safe, im = z_safe_all[:, :k], z_im_all[:, :k]
+<i> 172</i>         score = <a class="call" href="navsim_base.html#fn9" title="V2 · Base · 逐项跟踪期望分选择器">score_proposals</a>(safe, im, layers[-1][&#x27;disp&#x27;].detach(), mode=self.scoring_mode)
+<i> 173</i>         selected = score.argmax(-1)
+<i> 174</i>         row = torch.arange(b, device=bev.device)
+<i> 175</i>         xy = layers[-1][&#x27;traj&#x27;][row, selected]
+<i> 176</i>         vector = heading[row, selected]
+<i> 177</i>         poses = torch.cat((xy, torch.atan2(vector[..., 0], vector[..., 1])[..., None]), -1)
+<i> 178</i>         return dict(
+<i> 179</i>             poses=poses, layers=layers, z_safe=safe, z_im=im, score=score, selected=selected,
+<i> 180</i>             cand_traj=cand_traj, cand_yaw=cand_yaw, cand_z_safe=z_safe_all, cand_z_im=z_im_all, num_gen=k,
+<i> 181</i>         )</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 为什么生成器与评分器要共享同一次状态抽样</a><a href="#fn2">→ 对一条直行轨迹算扰动</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>04</em>对一条直行轨迹算扰动</h3>
+<div class="signature">NuScenesGTRSHead._negatives(traj, yaw)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">headings() ↗ V1</a></div>
+<p>若第 t 步世界位置 pₜ=(2t,0)，航向为 0，抽到缩放 1.2，横移终值 1.5，得到 (2.4t,0.25t)。纵向名称容易误解，代码是对整个二维位置向量乘比例，再沿原航向法向加侧移。</p>
+<div class="explain">每条轨迹只抽一个 scale 和一个横移终值，随 t/6 增大。每步独立抽噪声会引入虚假加速度。重新求扰动轨的航向后才能重新布置车身。</div>
+<details><summary>对照实现　gtrs_scorer_head.py · L109–130</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i> 109</i>     def _negatives(self, traj, yaw):
+<i> 110</i>         &quot;&quot;&quot;Static anchors (shared random subset, GTRS vocab-dropout style) + perturbed proposals.&quot;&quot;&quot;
+<i> 111</i>         b, k, t, _ = traj.shape
+<i> 112</i>         extra_traj, extra_yaw = [], []
+<i> 113</i>         if self.num_static_neg &gt; 0:
+<i> 114</i>             idx = torch.randperm(self.anchors_64_disp.size(0), device=traj.device)[: self.num_static_neg]
+<i> 115</i>             static = self.anchors_64_disp[idx].cumsum(1)[None].expand(b, -1, -1, -1)
+<i> 116</i>             extra_traj.append(static)
+<i> 117</i>             extra_yaw.append(<a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">headings</a>(static))
+<i> 118</i>         if self.num_perturb_neg &gt; 0:
+<i> 119</i>             pick = torch.rand(b, k, device=traj.device).argsort(-1)[:, : self.num_perturb_neg]
+<i> 120</i>             base = torch.gather(traj, 1, pick[..., None, None].expand(-1, -1, t, 2))
+<i> 121</i>             base_yaw = torch.gather(yaw, 1, pick[..., None].expand(-1, -1, t))
+<i> 122</i>             scale = 1.0 + (torch.rand(b, self.num_perturb_neg, 1, 1, device=traj.device) * 2 - 1) * self.perturb_long
+<i> 123</i>             ramp = torch.arange(1, t + 1, device=traj.device, dtype=traj.dtype) / t
+<i> 124</i>             lat = torch.randn(b, self.num_perturb_neg, 1, device=traj.device) * self.perturb_lat * ramp
+<i> 125</i>             normal = torch.stack((-base_yaw.sin(), base_yaw.cos()), -1)
+<i> 126</i>             pert = base * scale + normal * lat[..., None]
+<i> 127</i>             extra_traj.append(pert)
+<i> 128</i>             extra_yaw.append(<a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">headings</a>(pert))
+<i> 129</i>         return extra_traj, extra_yaw
+<i> 130</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 把训练扩充集和最终选择集分离</a><a href="#fn3">→ 让评分器读场景，但隔离生成坐标</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>05</em>让评分器读场景，但隔离生成坐标</h3>
+<div class="signature">GTRSScorer.forward(bev, traj, yaw, ego_input, command_input)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev() ↗ V1</a><a class="call" href="#fn8" title="逐行检查评分器为什么不让候选互读">layer() ↓</a></div>
+<p>将 [B,128,6,3] 拆成 xy 和 yaw。以 [x,y,sin,cos] 形成 24 维轨迹输入。局部特征 reshape 为 [B,128,6,9,32]，合并末三维。独立的全局卷积产生 256 个 token。三个评分层只做候选到场景的 cross-attn 和 FFN。</p>
+<div class="explain">从评分损失单独求导，BEV 应存在梯度，生成器的位移和航向输出不应经该路径有梯度。打分器不读别的候选 token，但模仿 softmax 的分母仍将所有候选耦合。</div>
+<details><summary>对照实现　gtrs_scorer_head.py · L66–87</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i>  66</i>     def forward(self, bev, traj, yaw, ego_input, command_input):
+<i>  67</i>         &quot;&quot;&quot;bev [B,256,128,128] (with grad), traj [B,K,T,2] and yaw [B,K,T] (detached).&quot;&quot;&quot;
+<i>  68</i>         b, k, t, _ = traj.shape
+<i>  69</i>         co, si = yaw.cos(), yaw.sin()
+<i>  70</i>         tokens = self.traj_embed(torch.stack((traj[..., 0], traj[..., 1], si, co), -1).flatten(2))
+<i>  71</i>         off = self.probe_offsets
+<i>  72</i>         probes = traj[..., None, :] + torch.stack(
+<i>  73</i>             (off[:, 0] * co[..., None] - off[:, 1] * si[..., None],
+<i>  74</i>              off[:, 0] * si[..., None] + off[:, 1] * co[..., None]), -1)
+<i>  75</i>         local = self.local_reduce(<a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev</a>(bev, probes))  # [B,K,T,9,32]
+<i>  76</i>         tokens = tokens + self.local_embed(local.flatten(2))
+<i>  77</i>         memory = self.global_downsample(bev).flatten(2).transpose(1, 2)
+<i>  78</i>         gy, gx = torch.meshgrid(torch.arange(16, device=bev.device, dtype=bev.dtype),
+<i>  79</i>                                 torch.arange(16, device=bev.device, dtype=bev.dtype), indexing=&#x27;ij&#x27;)
+<i>  80</i>         memory = memory + self.global_position(torch.stack((gx, gy), -1).reshape(256, 2) / 8 - 15 / 16)[None]
+<i>  81</i>         for layer in self.layers:
+<i>  82</i>             tokens = <a class="call" href="#fn8" title="逐行检查评分器为什么不让候选互读">layer</a>(tokens, memory)
+<i>  83</i>         feat = self.out_norm(tokens) + self.ego_embed(ego_input)[:, None]
+<i>  84</i>         z_safe = torch.cat([head(feat) for head in self.metric_heads], -1)
+<i>  85</i>         cmd = self.command_norm(self.command_embed(command_input))[:, None]
+<i>  86</i>         z_im = self.im(feat + self.command_gate(cmd).sigmoid() * cmd)[..., 0]
+<i>  87</i>         return z_safe, z_im</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 对一条直行轨迹算扰动</a><a href="#fn8">→ 逐行检查评分器为什么不让候选互读</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>06</em>逐行检查评分器为什么不让候选互读</h3>
+<div class="signature">_ScorerLayer.__init__(d_model, nhead, d_ffn)<br>_ScorerLayer.forward(x, memory)</div>
+<p>三层的单层输入是 [B,K,256]，另一输入是下采样加位置编码的 [B,256,256]。Q 和 KV 分别预归一化。8 头注意力在空间格上归一化，聚合后加回原查询。第二条残差只经过逐查询的 LayerNorm 与前馈层。</p>
+<div class="explain">固定同一份 BEV 和状态，在 eval 下删除后 64 条，前 64 条各自的原始 logits 应只差浮点误差。若在归一化之后比较模仿概率，则还必须保持归一化的候选集合相同。</div>
+<details><summary>对照实现　gtrs_scorer_head.py · L25–39</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i>  25</i> class _ScorerLayer(nn.Module):
+<i>  26</i>     &quot;&quot;&quot;Pre-norm cross-attention (trajectory token -&gt; BEV tokens) + FFN, no candidate self-attention.&quot;&quot;&quot;
+<i>  27</i>
+<i>  28</i>     def __init__(self, d_model, nhead, d_ffn):
+<i>  29</i>         super().__init__()
+<i>  30</i>         self.q_norm = nn.LayerNorm(d_model)
+<i>  31</i>         self.kv_norm = nn.LayerNorm(d_model)
+<i>  32</i>         self.cross = nn.MultiheadAttention(d_model, nhead, batch_first=True)
+<i>  33</i>         self.ffn_norm = nn.LayerNorm(d_model)
+<i>  34</i>         self.ffn = mlp(d_model, d_ffn, d_model)
+<i>  35</i>
+<i>  36</i>     def forward(self, x, memory):
+<i>  37</i>         kv = self.kv_norm(memory)
+<i>  38</i>         x = x + self.cross(self.q_norm(x), kv, kv, need_weights=False)[0]
+<i>  39</i>         return x + self.ffn(self.ffn_norm(x))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 让评分器读场景，但隔离生成坐标</a><a href="#fn9">→ 先走生成分支，再看评分标签</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>07</em>先走生成分支，再看评分标签</h3>
+<div class="signature">gtrs_planning_losses(pred, labels, ego_status, imi_sigma=0.5)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="nuscenes_history.html#fn8" title="V2 · nuScenes · 把整轨蒸馏和前缀回归分开">_batched_distill() ↗ V2 · nuScenes</a></div>
+<p>gtrs_planning_losses 一开始只读取 layers 内的 64 条。按有效前缀求每层平均距离，再用离散索引从原张量取赢家回归。沿时间求和后除有效步数，按 0.25、0.5、1 累加，再排除各层赢家做一对一蒸馏。</p>
+<div class="explain">第 65 条即使和 GT 完全重合，也不能成为任一层的回归赢家。这一段的 final 与后半段的 cand 来源不同，前者仍连接生成网络。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L162–196</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i> 162</i> def gtrs_planning_losses(pred, labels, ego_status, imi_sigma=0.5):
+<i> 163</i>     &quot;&quot;&quot;Generator losses unchanged; GTRS-style decoupled scorer losses on detached mixed candidates.
+<i> 164</i>
+<i> 165</i>     - Generator: winner-takes-all reg + Hungarian pseudo distill + differentiable coll/road/ddc (as before).
+<i> 166</i>     - Scorer sub: same smoothed 6-dim BCE, over 64 detached proposals + static/perturbed negatives.
+<i> 167</i>     - Scorer imitation: GTRS soft target softmax(-sum_t ||xy - gt||^2 / sigma) with soft cross-entropy.
+<i> 168</i>     &quot;&quot;&quot;
+<i> 169</i>     gt = labels[&#x27;target&#x27;]
+<i> 170</i>     valid = prefix_valid(labels[&#x27;fut_valid&#x27;])
+<i> 171</i>     has_any = valid.any(-1)
+<i> 172</i>     gt_xy = gt[..., :2]
+<i> 173</i>     gt_disp = torch.diff(gt_xy, dim=1, prepend=torch.zeros_like(gt_xy[:, :1]))
+<i> 174</i>     gt_heading = torch.stack((gt[..., 2].sin(), gt[..., 2].cos()), -1)
+<i> 175</i>     v_f = valid.to(gt_xy)
+<i> 176</i>     v_denom = v_f.sum(-1).clamp_min(1.0)
+<i> 177</i>     b = gt.size(0)
+<i> 178</i>     rows = torch.arange(b, device=gt.device)
+<i> 179</i>     final = pred[&#x27;layers&#x27;][-1][&#x27;traj&#x27;]
+<i> 180</i>
+<i> 181</i>     reg = gt.new_zeros(b)
+<i> 182</i>     winners = []
+<i> 183</i>     for weight, layer in zip((0.25, 0.5, 1.0), pred[&#x27;layers&#x27;]):
+<i> 184</i>         winner = (((layer[&#x27;traj&#x27;].detach() - gt_xy[:, None]).norm(dim=-1) * v_f[:, None]).sum(-1) / v_denom[:, None]).argmin(-1)
+<i> 185</i>         winners.append(winner)
+<i> 186</i>         d_loss = ((layer[&#x27;disp&#x27;][rows, winner] - gt_disp).abs().mean(-1) * v_f).sum(-1) / v_denom
+<i> 187</i>         t_loss = ((layer[&#x27;traj&#x27;][rows, winner] - gt_xy).abs().mean(-1) * v_f).sum(-1) / v_denom
+<i> 188</i>         h_loss = (
+<i> 189</i>             F.smooth_l1_loss(layer[&#x27;heading&#x27;][rows, winner], gt_heading, reduction=&#x27;none&#x27;).mean(-1) * v_f
+<i> 190</i>         ).sum(-1) / v_denom
+<i> 191</i>         reg = reg + weight * (d_loss + 0.5 * t_loss + 0.5 * h_loss) * has_any.to(gt_xy)
+<i> 192</i>     distill = <a class="call" href="nuscenes_history.html#fn8" title="V2 · nuScenes · 把整轨蒸馏和前缀回归分开">_batched_distill</a>(pred[&#x27;layers&#x27;], torch.stack(winners, 0), labels[&#x27;pseudo&#x27;], labels[&#x27;pseudo_valid&#x27;], valid.all(-1))
+<i> 193</i>
+<i> 194</i>     vec = pred[&#x27;layers&#x27;][-1][&#x27;heading&#x27;]
+<i> 195</i>     path_heading = torch.atan2(vec[..., 0], vec[..., 1])
+<i> 196</i>     geo = _geometry(final, valid, labels, path_heading)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 逐行检查评分器为什么不让候选互读</a><a href="#fn4">→ 分清两组质量标签和一个软目标</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>08</em>分清两组质量标签和一个软目标</h3>
+<div class="signature">gtrs_planning_losses(pred, labels, ego_status, imi_sigma=0.5)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance() ↗ V2 · Base</a><a class="call" href="nuscenes_history.html#fn5" title="V2 · nuScenes · 质量监督不能因为补零而延长轨迹">quality_targets() ↗ V2 · nuScenes</a></div>
+<p>对 64 条生成轨复用已有的几何结果，对新增 64 条按新位姿计算质量。拼接顺序必须与打分时一致。每帧得到 [128,6] 的标签和掩码。模仿目标使用全轨平方误差之和再除 0.5，没有除以 6。</p>
+<div class="explain">假设一条候选每步偏 0.5 m，另一条完全对齐。前者累计平方误差 1.5，目标质量仅为后者的 exp(−3) 倍。若误写成均方误差，质量比变成 exp(−0.5)。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L197–243</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i> 197</i>     include_ddc = pred[&#x27;cand_z_safe&#x27;].shape[-1] &gt;= 6
+<i> 198</i>     if include_ddc and &#x27;lane_dir&#x27; not in labels:
+<i> 199</i>         raise KeyError(&#x27;6-dim z_safe requires lane_dir in nuScenes cache&#x27;)
+<i> 200</i>     ddc_out = None
+<i> 201</i>     ddc_loss = gt.new_zeros(b)
+<i> 202</i>     if include_ddc:
+<i> 203</i>         ddc_out = <a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance</a>(final, valid, labels[&#x27;lane_dir&#x27;], labels[&#x27;has_valid_map&#x27;])
+<i> 204</i>         ddc_loss = ddc_out[&#x27;ddc_loss&#x27;]
+<i> 205</i>
+<i> 206</i>     k = int(pred[&#x27;num_gen&#x27;])
+<i> 207</i>     cand = pred[&#x27;cand_traj&#x27;]
+<i> 208</i>     cand_yaw = pred[&#x27;cand_yaw&#x27;]
+<i> 209</i>     with torch.no_grad():
+<i> 210</i>         t_gen, m_gen = <a class="call" href="nuscenes_history.html#fn5" title="V2 · nuScenes · 质量监督不能因为补零而延长轨迹">quality_targets</a>(
+<i> 211</i>             final.detach(), gt_xy, valid, labels, ego_status, path_heading.detach(),
+<i> 212</i>             include_ddc=include_ddc, geo=geo, ddc_out=ddc_out,
+<i> 213</i>         )
+<i> 214</i>         if cand.size(1) &gt; k:
+<i> 215</i>             aug_ddc = None
+<i> 216</i>             if include_ddc:
+<i> 217</i>                 aug_ddc = <a class="call" href="navsim_base.html#fn4" title="V2 · Base · 对几何方向项手推一次梯度">lane_direction_compliance</a>(cand[:, k:], valid, labels[&#x27;lane_dir&#x27;], labels[&#x27;has_valid_map&#x27;], path_heading=cand_yaw[:, k:])
+<i> 218</i>             t_aug, m_aug = <a class="call" href="nuscenes_history.html#fn5" title="V2 · nuScenes · 质量监督不能因为补零而延长轨迹">quality_targets</a>(
+<i> 219</i>                 cand[:, k:], gt_xy, valid, labels, ego_status, cand_yaw[:, k:],
+<i> 220</i>                 include_ddc=include_ddc, ddc_out=aug_ddc,
+<i> 221</i>             )
+<i> 222</i>             targets = torch.cat((t_gen, t_aug), 1)
+<i> 223</i>             mask = torch.cat((m_gen, m_aug), 1)
+<i> 224</i>         else:
+<i> 225</i>             targets, mask = t_gen, m_gen
+<i> 226</i>         smooth = targets.clone()
+<i> 227</i>         for d in range(smooth.shape[-1]):
+<i> 228</i>             if d != 3:
+<i> 229</i>                 smooth[..., d] = smooth[..., d] * 0.96 + 0.02
+<i> 230</i>         # Negative = any binary hard constraint violated (NC, DAC, TTC, Comfort, DDC) where supervised.
+<i> 231</i>         binary = [d for d in range(targets.shape[-1]) if d != 3]
+<i> 232</i>         viol = ((targets[..., binary] &lt; 0.5) &amp; (mask[..., binary] &gt; 0)).any(-1).to(gt_xy)
+<i> 233</i>
+<i> 234</i>         d2 = ((cand - gt_xy[:, None]).square().sum(-1) * v_f[:, None]).sum(-1)
+<i> 235</i>         imi_target = (-d2 / float(imi_sigma)).softmax(-1)
+<i> 236</i>
+<i> 237</i>     bce = F.binary_cross_entropy_with_logits(pred[&#x27;cand_z_safe&#x27;], smooth, reduction=&#x27;none&#x27;) * mask
+<i> 238</i>     sub = bce.sum((1, 2)) / mask.sum((1, 2)).clamp_min(1.0)
+<i> 239</i>     sub_gen = bce[:, :k].sum((1, 2)) / mask[:, :k].sum((1, 2)).clamp_min(1.0)
+<i> 240</i>     sub_aug = bce[:, k:].sum((1, 2)) / mask[:, k:].sum((1, 2)).clamp_min(1.0)
+<i> 241</i>     cls = -(imi_target * pred[&#x27;cand_z_im&#x27;].log_softmax(-1)).sum(-1) * has_any.to(gt_xy)
+<i> 242</i>
+<i> 243</i>     per_sample = 5.0 * reg + cls + 1.5 * distill + 2.0 * geo[&#x27;coll&#x27;] + geo[&#x27;road&#x27;] + 0.5 * ddc_loss + 1.5 * sub</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn9">← 先走生成分支，再看评分标签</a><a href="#fn7">→ 区分训练项和用于日志的分组统计</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>09</em>区分训练项和用于日志的分组统计</h3>
+<div class="signature">gtrs_planning_losses(pred, labels, ego_status, imi_sigma=0.5)</div>
+<p>六列有效位乘到 BCE 后，sub 按所有候选的有效数归一。另取前 64 和后 64 分别算 sub_gen、sub_aug 供记录。二值违规标志排除连续进度列，不能拿标签来源代替真实违规判断。</p>
+<div class="explain">若生成组有 384 个有效项、增广组有 320 个，合并项应是 (384·sub_gen+320·sub_aug)/704。直接平均两组标量会改变每个有效标签的权重。</div>
+<details><summary>对照实现　nuscenes_e2e_losses.py · L226–256</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_e2e_losses.py</a></div>
+<pre><i> 226</i>         smooth = targets.clone()
+<i> 227</i>         for d in range(smooth.shape[-1]):
+<i> 228</i>             if d != 3:
+<i> 229</i>                 smooth[..., d] = smooth[..., d] * 0.96 + 0.02
+<i> 230</i>         # Negative = any binary hard constraint violated (NC, DAC, TTC, Comfort, DDC) where supervised.
+<i> 231</i>         binary = [d for d in range(targets.shape[-1]) if d != 3]
+<i> 232</i>         viol = ((targets[..., binary] &lt; 0.5) &amp; (mask[..., binary] &gt; 0)).any(-1).to(gt_xy)
+<i> 233</i>
+<i> 234</i>         d2 = ((cand - gt_xy[:, None]).square().sum(-1) * v_f[:, None]).sum(-1)
+<i> 235</i>         imi_target = (-d2 / float(imi_sigma)).softmax(-1)
+<i> 236</i>
+<i> 237</i>     bce = F.binary_cross_entropy_with_logits(pred[&#x27;cand_z_safe&#x27;], smooth, reduction=&#x27;none&#x27;) * mask
+<i> 238</i>     sub = bce.sum((1, 2)) / mask.sum((1, 2)).clamp_min(1.0)
+<i> 239</i>     sub_gen = bce[:, :k].sum((1, 2)) / mask[:, :k].sum((1, 2)).clamp_min(1.0)
+<i> 240</i>     sub_aug = bce[:, k:].sum((1, 2)) / mask[:, k:].sum((1, 2)).clamp_min(1.0)
+<i> 241</i>     cls = -(imi_target * pred[&#x27;cand_z_im&#x27;].log_softmax(-1)).sum(-1) * has_any.to(gt_xy)
+<i> 242</i>
+<i> 243</i>     per_sample = 5.0 * reg + cls + 1.5 * distill + 2.0 * geo[&#x27;coll&#x27;] + geo[&#x27;road&#x27;] + 0.5 * ddc_loss + 1.5 * sub
+<i> 244</i>     total = (per_sample * labels[&#x27;sample_weight&#x27;]).mean()
+<i> 245</i>     return dict(
+<i> 246</i>         total=total,
+<i> 247</i>         plan=total,
+<i> 248</i>         im_reg=reg.mean(),
+<i> 249</i>         im_cls=cls.mean(),
+<i> 250</i>         distill=distill.mean(),
+<i> 251</i>         coll=geo[&#x27;coll&#x27;].mean(),
+<i> 252</i>         road=geo[&#x27;road&#x27;].mean(),
+<i> 253</i>         ddc=ddc_loss.mean(),
+<i> 254</i>         subscore=sub.mean(),
+<i> 255</i>         sub_gen=sub_gen.mean(),
+<i> 256</i>         sub_aug=sub_aug.mean(),</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 分清两组质量标签和一个软目标</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>输入与预算</td><td>完整训练帧 23,930，12×747 步</td><td>继承 nuScenes Depth，4×8，seed 0，FP32/TF32。</td></tr>
+<tr><td>更新范围</td><td>生成器和评分器联合更新</td><td>AdamW 两组 2e−5 / 1e−4，500 步预热、WD 0.01、clip 35、EMA 和 BN 同前。评分器层数、负例数和尺度按 scorer 配置固定。</td></tr>
+<tr><td>权重</td><td>第 12 轮 EMA，8,964 步</td><td>验证不构造额外负例，同一 expected_pdms 公式。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">完整帧独立评测 Avg L2 0.712792 m。几何代理中碰撞、道路违规帧有减少，原生指标变化方向并不一致。多个训练变量同时变化，不能只归因于负例。</p>
+<div class="links"><a href="direct_e2e_baseline.md">实验记录 ↗</a><a href="../../env/e2e/train_nuscenes.py">train_nuscenes.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/nuscenes_gtrs_scorer.json</summary>
+<pre>{
+  &quot;arch_version&quot;: &quot;e2e_nuscenes_direct_gtrs_scorer&quot;,
+  &quot;dataset&quot;: &quot;nuscenes&quot;,
+  &quot;cameras&quot;: [
+    &quot;CAM_FRONT_LEFT&quot;,
+    &quot;CAM_FRONT&quot;,
+    &quot;CAM_FRONT_RIGHT&quot;,
+    &quot;CAM_BACK_LEFT&quot;,
+    &quot;CAM_BACK&quot;,
+    &quot;CAM_BACK_RIGHT&quot;
+  ],
+  &quot;history_frames&quot;: 4,
+  &quot;num_steps&quot;: 6,
+  &quot;num_commands&quot;: 3,
+  &quot;num_quality&quot;: 6,
+  &quot;scoring_mode&quot;: &quot;expected_pdms&quot;,
+  &quot;scorer&quot;: {
+    &quot;num_static_neg&quot;: 32,
+    &quot;num_perturb_neg&quot;: 32,
+    &quot;perturb_long_scale&quot;: 0.5,
+    &quot;perturb_lat_std&quot;: 1.5,
+    &quot;imi_sigma&quot;: 0.5,
+    &quot;layers&quot;: 3,
+    &quot;nhead&quot;: 8,
+    &quot;d_ffn&quot;: 1024
+  },
+  &quot;epochs&quot;: 12,
+  &quot;global_batch_size&quot;: 32,
+  &quot;per_device_batch_size&quot;: 8,
+  &quot;detach_history&quot;: true,
+  &quot;filter_incomplete_train&quot;: true,
+  &quot;workers&quot;: 6,
+  &quot;prefetch_factor&quot;: 2,
+  &quot;tf32_matmul&quot;: true,
+  &quot;tf32_cudnn&quot;: true,
+  &quot;lr&quot;: 0.0001,
+  &quot;backbone_lr&quot;: 2e-05,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;grad_clip&quot;: 35.0,
+  &quot;warmup_steps&quot;: 500,
+  &quot;minimum_lr_ratio&quot;: 0.001,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;seed&quot;: 0,
+  &quot;align_prev_bev&quot;: true,
+  &quot;normalize_cfg&quot;: {
+    &quot;mean&quot;: [
+      123.675,
+      116.28,
+      103.53
+    ],
+    &quot;std&quot;: [
+      58.395,
+      57.12,
+      57.375
+    ]
+  },
+  &quot;grid_config&quot;: {
+    &quot;x&quot;: [
+      -16,
+      48,
+      0.5
+    ],
+    &quot;y&quot;: [
+      -32,
+      32,
+      0.5
+    ],
+    &quot;z&quot;: [
+      -5,
+      3,
+      8
+    ],
+    &quot;depth&quot;: [
+      1,
+      60,
+      0.5
+    ]
+  },
+  &quot;model&quot;: {
+    &quot;img_backbone&quot;: {
+      &quot;type&quot;: &quot;ResNet&quot;,
+      &quot;depth&quot;: 50,
+      &quot;num_stages&quot;: 4,
+      &quot;out_indices&quot;: [
+        2,
+        3
+      ],
+      &quot;frozen_stages&quot;: -1,
+      &quot;norm_cfg&quot;: {
+        &quot;type&quot;: &quot;BN2d&quot;,
+        &quot;requires_grad&quot;: false
+      },
+      &quot;norm_eval&quot;: true,
+      &quot;with_cp&quot;: false,
+      &quot;style&quot;: &quot;pytorch&quot;
+    },
+    &quot;img_neck&quot;: {
+      &quot;type&quot;: &quot;CustomFPN&quot;,
+      &quot;in_channels&quot;: [
+        1024,
+        2048
+      ],
+      &quot;out_channels&quot;: 256,
+      &quot;num_outs&quot;: 1,
+      &quot;start_level&quot;: 0,
+      &quot;with_cp&quot;: false,
+      &quot;out_ids&quot;: [
+        0
+      ]
+    },
+    &quot;depth_net&quot;: {
+      &quot;type&quot;: &quot;CM_DepthNet&quot;,
+      &quot;in_channels&quot;: 256,
+      &quot;context_channels&quot;: 80,
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [
+          -16,
+          48,
+          0.5
+        ],
+        &quot;y&quot;: [
+          -32,
+          32,
+          0.5
+        ],
+        &quot;z&quot;: [
+          -5,
+          3,
+          8
+        ],
+        &quot;depth&quot;: [
+          1,
+          60,
+          0.5
+        ]
+      },
+      &quot;depth_channels&quot;: 118,
+      &quot;with_cp&quot;: false,
+      &quot;loss_depth_weight&quot;: 0.5,
+      &quot;aspp_mid_channels&quot;: 96,
+      &quot;use_dcn&quot;: false
+    },
+    &quot;img_bev_encoder_backbone&quot;: {
+      &quot;type&quot;: &quot;CustomResNet&quot;,
+      &quot;numC_input&quot;: 80,
+      &quot;num_channels&quot;: [
+        160,
+        320,
+        640
+      ]
+    },
+    &quot;img_bev_encoder_neck&quot;: {
+      &quot;type&quot;: &quot;FPN_LSS&quot;,
+      &quot;in_channels&quot;: 800,
+      &quot;out_channels&quot;: 256
+    }
+  }
+}</pre></details>
+<details><summary>删除旧头与负例采样 <small>gtrs_scorer_head.py · L93–130</small></summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py">mmdet3d/models/fbbev/planner_head/gtrs_scorer_head.py</a></div>
+<pre><i>  93</i>     def __init__(self, anchors_64_disp, scoring_mode=&#x27;expected_pdms&#x27;, command_dim=3, num_quality=6, scorer_cfg=None):
+<i>  94</i>         super().__init__(anchors_64_disp, scoring_mode=scoring_mode, command_dim=command_dim, num_quality=num_quality)
+<i>  95</i>         # The generator no longer scores itself; drop its coupled heads so DDP sees no unused parameters.
+<i>  96</i>         for name in (&#x27;safe&#x27;, &#x27;command_embed&#x27;, &#x27;command_norm&#x27;, &#x27;command_gate&#x27;, &#x27;im_norm&#x27;, &#x27;im&#x27;):
+<i>  97</i>             delattr(self, name)
+<i>  98</i>         cfg = dict(scorer_cfg or {})
+<i>  99</i>         self.num_static_neg = int(cfg.get(&#x27;num_static_neg&#x27;, 32))
+<i> 100</i>         self.num_perturb_neg = int(cfg.get(&#x27;num_perturb_neg&#x27;, 32))
+<i> 101</i>         self.perturb_long = float(cfg.get(&#x27;perturb_long_scale&#x27;, 0.5))
+<i> 102</i>         self.perturb_lat = float(cfg.get(&#x27;perturb_lat_std&#x27;, 1.5))
+<i> 103</i>         self.scorer = GTRSScorer(
+<i> 104</i>             self.num_steps, num_quality, command_dim,
+<i> 105</i>             d_model=256, nhead=int(cfg.get(&#x27;nhead&#x27;, 8)), nlayers=int(cfg.get(&#x27;layers&#x27;, 3)), d_ffn=int(cfg.get(&#x27;d_ffn&#x27;, 1024)),
+<i> 106</i>         )
+<i> 107</i>
+<i> 108</i>     @torch.no_grad()
+<i> 109</i>     def _negatives(self, traj, yaw):
+<i> 110</i>         &quot;&quot;&quot;Static anchors (shared random subset, GTRS vocab-dropout style) + perturbed proposals.&quot;&quot;&quot;
+<i> 111</i>         b, k, t, _ = traj.shape
+<i> 112</i>         extra_traj, extra_yaw = [], []
+<i> 113</i>         if self.num_static_neg &gt; 0:
+<i> 114</i>             idx = torch.randperm(self.anchors_64_disp.size(0), device=traj.device)[: self.num_static_neg]
+<i> 115</i>             static = self.anchors_64_disp[idx].cumsum(1)[None].expand(b, -1, -1, -1)
+<i> 116</i>             extra_traj.append(static)
+<i> 117</i>             extra_yaw.append(headings(static))
+<i> 118</i>         if self.num_perturb_neg &gt; 0:
+<i> 119</i>             pick = torch.rand(b, k, device=traj.device).argsort(-1)[:, : self.num_perturb_neg]
+<i> 120</i>             base = torch.gather(traj, 1, pick[..., None, None].expand(-1, -1, t, 2))
+<i> 121</i>             base_yaw = torch.gather(yaw, 1, pick[..., None].expand(-1, -1, t))
+<i> 122</i>             scale = 1.0 + (torch.rand(b, self.num_perturb_neg, 1, 1, device=traj.device) * 2 - 1) * self.perturb_long
+<i> 123</i>             ramp = torch.arange(1, t + 1, device=traj.device, dtype=traj.dtype) / t
+<i> 124</i>             lat = torch.randn(b, self.num_perturb_neg, 1, device=traj.device) * self.perturb_lat * ramp
+<i> 125</i>             normal = torch.stack((-base_yaw.sin(), base_yaw.cos()), -1)
+<i> 126</i>             pert = base * scale + normal * lat[..., None]
+<i> 127</i>             extra_traj.append(pert)
+<i> 128</i>             extra_yaw.append(headings(pert))
+<i> 129</i>         return extra_traj, extra_yaw
+<i> 130</i> </pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

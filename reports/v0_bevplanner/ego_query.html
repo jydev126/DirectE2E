@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V0 · Ego · 九维状态怎样改变场景查询 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">九个数从哪里来</a><a href="#s2">相加的位置</a><a href="#s3">如何验证依赖</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V0 · Ego</span><em>nuScenes</em><strong>Ego Query</strong></div>
+
+<h1>九维状态怎样改变场景查询</h1>
+
+<p class="lead">把自车状态加到注意力查询上，使车速与转向信息在读取 BEV 前就能影响注意力，同时保持回归输入宽度不变。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>NaivePlannerHead.forward · 状态在哪一行进入场景查询</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 888" role="group" aria-label="NaivePlannerHead.forward · 状态在哪一行进入场景查询" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 234 94 234 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 81 C685 110 276 94 276 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 195 C255 224 255 208 255 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 195 C685 224 685 208 685 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 309 C255 338 234 322 234 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 309 C685 338 276 322 276 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 423 C255 452 449 436 449 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 423 C685 452 491 436 491 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 537 C470 566 255 550 255 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 651 C255 680 449 664 449 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 651 C685 680 491 664 491 692" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M470 765 C470 794 470 778 470 806" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="前后帧里程计 · 先检验速度坐标约定"><title>前后帧里程计 · 先检验速度坐标约定</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">前后帧里程计</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">位置、航向、0.5 s</text></a><a href="#fn2" class="node I" aria-label="CAN 与几何常量 · 分开处理里程计和 CAN 的时间基准"><title>CAN 与几何常量 · 分开处理里程计和 CAN 的时间基准</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">CAN 与几何常量</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">加速度、转向、车身尺寸</text></a><a href="#fn2" class="node I" aria-label="gt_ego_lcf_feat · 分开处理里程计和 CAN 的时间基准"><title>gt_ego_lcf_feat · 分开处理里程计和 CAN 的时间基准</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">gt_ego_lcf_feat</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#1f4763">逐帧写入 float32[9]</text></a><a href="#fn4" class="node I" aria-label="规划命令 · 定位相加与 unsqueeze 的顺序"><title>规划命令 · 定位相加与 unsqueeze 的顺序</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">规划命令</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#1f4763">[B,3]</text></a><a href="#fn3" class="node M" aria-label="ego_status_encoder · 用一道维度检查防止意外切到 late"><title>ego_status_encoder · 用一道维度检查防止意外切到 late</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ego_status_encoder</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#00594f">Linear(9,256)</text></a><a href="#fn5" class="node M" aria-label="ego_info · MLN · 把状态扰动传播到注意力权重"><title>ego_info · MLN · 把状态扰动传播到注意力权重</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ego_info · MLN</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#00594f">学习查询与命令调制</text></a><a href="#fn4" class="node M" aria-label="逐元素相加 · 定位相加与 unsqueeze 的顺序"><title>逐元素相加 · 定位相加与 unsqueeze 的顺序</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">逐元素相加</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#00594f">[B,256] → [B,1,256]</text></a><a href="#s2" class="node M" aria-label="继承 V0 的视觉编码 · 继承 V0 的视觉编码"><title>继承 V0 的视觉编码 · 继承 V0 的视觉编码</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">继承 V0 的视觉编码</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#00594f">[B,16384,256]</text></a><a href="#fn6" class="node M" aria-label="ego_img_decoder · 拆开两个梯度出口"><title>ego_img_decoder · 拆开两个梯度出口</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ego_img_decoder</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">Q 由状态改变 · K,V 读 BEV</text></a><a href="#fn6" class="node M" aria-label="ego_fut_decoder · 拆开两个梯度出口"><title>ego_fut_decoder · 拆开两个梯度出口</title><rect x="100.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ego_fut_decoder</text><text x="255" y="633" font-size="14" text-anchor="middle" fill="#00594f">[B,3,6,2]</text></a><a href="#s2" class="node I" aria-label="命令和未来掩码 · 命令和未来掩码"><title>命令和未来掩码 · 命令和未来掩码</title><rect x="530.0" y="580" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">命令和未来掩码</text><text x="685" y="633" font-size="14" text-anchor="middle" fill="#1f4763">只选一个分支</text></a><a href="#s2" class="node L" aria-label="位移回归 · 位移回归"><title>位移回归 · 位移回归</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">位移回归</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">共享查询与视觉同时更新</text></a><a href="#train" class="node O" aria-label="AdamW 与 EMA · AdamW 与 EMA"><title>AdamW 与 EMA · AdamW 与 EMA</title><rect x="315.0" y="808" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">AdamW 与 EMA</text><text x="470" y="861" font-size="14" text-anchor="middle" fill="#cee9f4">10,548 次更新</text></a></svg>
+</div>
+<figcaption>读图时沿左支定位新增参数。右支使用原视觉编码器。命令既参与查询调制，也为输出提供分支掩码。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;前后帧里程计&lt;br/&gt;位置、航向、0.5 s&quot;]
+    b[&quot;CAN 与几何常量&lt;br/&gt;加速度、转向、车身尺寸&quot;]
+    c[&quot;gt_ego_lcf_feat&lt;br/&gt;逐帧写入 float32[9]&quot;]
+    d[&quot;规划命令&lt;br/&gt;[B,3]&quot;]
+    e[&quot;ego_status_encoder&lt;br/&gt;Linear(9,256)&quot;]
+    f[&quot;ego_info · MLN&lt;br/&gt;学习查询与命令调制&quot;]
+    g[&quot;逐元素相加&lt;br/&gt;[B,256] → [B,1,256]&quot;]
+    h[&quot;继承 V0 的视觉编码&lt;br/&gt;[B,16384,256]&quot;]
+    i[&quot;ego_img_decoder&lt;br/&gt;Q 由状态改变 · K,V 读 BEV&quot;]
+    j[&quot;ego_fut_decoder&lt;br/&gt;[B,3,6,2]&quot;]
+    k[&quot;命令和未来掩码&lt;br/&gt;只选一个分支&quot;]
+    l[&quot;位移回归&lt;br/&gt;共享查询与视觉同时更新&quot;]
+    m[&quot;AdamW 与 EMA&lt;br/&gt;10,548 次更新&quot;]
+    a --&gt; c
+    b --&gt; c
+    c --&gt; e
+    d --&gt; f
+    e --&gt; g
+    f --&gt; g
+    g --&gt; i
+    h --&gt; i
+    i --&gt; j
+    j --&gt; l
+    k --&gt; l
+    l --&gt; m</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>L1 从 decoder 同时回到状态映射、指令查询与场景特征。状态不直接写入 BEV，也不拼到回归层。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="bev_planner.html">V0 · BEV-Planner</a></div>
+<p>沿用 V0 的图像、时序、指令条件、损失和样本协议。独立从 nuImages 主干初始化，规划器、优化器和 EMA 全部新建。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/bev_next/bev_planner_ego_query.py">configs/bev_next/bev_planner_ego_query.py</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>先检验速度坐标约定</b><code>_fill_trainval_infos</code></div>
+</a><a href="#fn2"><span>02</span><div><b>分开处理里程计和 CAN 的时间基准</b><code>_fill_trainval_infos</code></div>
+</a><a href="#fn3"><span>03</span><div><b>用一道维度检查防止意外切到 late</b><code>NaivePlannerHead._init_layers</code></div>
+</a><a href="bev_planner.html#fn14"><span>04</span><div><b>V0 · 拆开 extract_feat 中的相机分支</b><code>BEVPlanner.extract_img_bev_feat</code></div>
+</a><a href="#fn4"><span>05</span><div><b>定位相加与 unsqueeze 的顺序</b><code>NaivePlannerHead.forward</code></div>
+</a><a href="#fn5"><span>06</span><div><b>把状态扰动传播到注意力权重</b><code>MLN.__init__</code></div>
+</a><a href="#fn6"><span>07</span><div><b>拆开两个梯度出口</b><code>NaivePlannerHead.forward</code></div>
+</a><a href="bev_planner.html#fn11"><span>08</span><div><b>V0 · 从有效误差一直推到解码器参数</b><code>NaivePlannerHead.loss</code></div>
+</a><a href="bev_planner.html#fn12"><span>09</span><div><b>V0 · 完成一次更新并保存可评测的权重</b><code>ModelEMA.update</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">state = stack(gt_ego_lcf_feat).to(img_context)   # [B,9]
+cmd = stack(gt_ego_fut_cmd).to(img_context)
+q0 = query_feat_embedding.weight.repeat(B, 1)
+q_cmd = ego_info(q0, cmd)
+q = q_cmd + ego_status_encoder(state)
+assert q.shape == (B, 256)
+z = ego_img_decoder(query=q[:, None], key=img_context, value=img_context)
+pred = ego_fut_decoder(z).reshape(B, 3, 6, 2)
+loss = masked_displacement_L1(pred, gt, cmd, valid)
+backward_clip_step_ema(loss, clip=35)</pre><p class="note">以评估模式对两个相同图像分别喂入 s 和 s+δ。先比较进入注意力前的查询差，再比较权重和输出。由此能区分输入投影、场景交互和回归层三处问题。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>九个数从哪里来</h2>
+<p>转换器写入 float32 的 <code>gt_ego_lcf_feat</code>，规划头堆成 [B,9]。按转换器实际计算复核每一维，尤其要注意两个速度来源不同。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>0–1</td><td>ego_vx、ego_vy</td><td>相邻平面位移范数除以 0.5 s，再分别乘 sin(yaw+π/2)、cos(yaw+π/2)。优先上一帧，场景首帧取下一帧。</td></tr>
+<tr><td>2–4</td><td>ax、ay、ego_w</td><td>加速度取 CAN 索引 7、8。角速度为相邻航向差除以 0.5 s，首帧同样使用下一帧。</td></tr>
+<tr><td>5–6</td><td>ego_length、ego_width</td><td>沿用转换器车长与车宽，作为常量输入。</td></tr>
+<tr><td>7–8</td><td>v₀、κ</td><td>CAN pose 的纵向速度与 2×steering/2.588。新加坡转向先反号。读取异常时按转换器的历史与首个未来位移组合取范数，κ 置零。</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">首帧差分和 CAN 缺失回退均可能用到未来量。部署时需要独立验证状态是否可实时获得。</p>
+</section>
+<section id="s2"><h2><em>02</em>相加的位置</h2>
+<p>仅将 head 的 <code>with_ego_status</code> 打开并选择 <code>query</code>。顶层开关仍为 False。Linear 含偏置，默认初始化，无额外激活、归一化或门控。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>单头注意力 · 状态梯度从两条路径汇回</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 660" role="group" aria-label="单头注意力 · 状态梯度从两条路径汇回" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M234 81 C234 110 183 94 183 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M664 81 C664 110 470 94 470 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M706 81 C706 110 756 94 756 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 195 C183 224 449 208 449 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 195 C470 224 491 208 491 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 309 C470 338 449 322 449 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M756 195 V208 H925 V338 H491 V350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 423 C470 452 491 436 491 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M276 81 V94 H15 V452 H449 V464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 537 C470 566 470 550 470 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn4" class="node M" aria-label="融合向量 q · 定位相加与 unsqueeze 的顺序"><title>融合向量 q · 定位相加与 unsqueeze 的顺序</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">融合向量 q</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#00594f">q_cmd + Wₛs + bₛ</text></a><a href="#s2" class="node M" aria-label="场景序列 · 场景序列"><title>场景序列 · 场景序列</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">场景序列</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#00594f">16,384 格</text></a><a href="#fn5" class="node M" aria-label="Q 投影 · 把状态扰动传播到注意力权重"><title>Q 投影 · 把状态扰动传播到注意力权重</title><rect x="50.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">Q 投影</text><text x="183" y="177" font-size="14" text-anchor="middle" fill="#00594f">1 × 32</text></a><a href="#fn5" class="node M" aria-label="K 投影 · 把状态扰动传播到注意力权重"><title>K 投影 · 把状态扰动传播到注意力权重</title><rect x="337.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">K 投影</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#00594f">16,384 × 32</text></a><a href="#fn5" class="node M" aria-label="V 投影 · 把状态扰动传播到注意力权重"><title>V 投影 · 把状态扰动传播到注意力权重</title><rect x="623.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">V 投影</text><text x="756" y="177" font-size="14" text-anchor="middle" fill="#00594f">16,384 × 32</text></a><a href="#fn5" class="node M" aria-label="相关性与归一化 · 把状态扰动传播到注意力权重"><title>相关性与归一化 · 把状态扰动传播到注意力权重</title><rect x="315.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">相关性与归一化</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">softmax(QKᵀ / √32)</text></a><a href="#fn6" class="node M" aria-label="对 V 加权求和 · 拆开两个梯度出口"><title>对 V 加权求和 · 拆开两个梯度出口</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">对 V 加权求和</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">8 头合并并投影</text></a><a href="#fn6" class="node M" aria-label="残差与 LN · 拆开两个梯度出口"><title>残差与 LN · 拆开两个梯度出口</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">残差与 LN</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">加上输入 q</text></a><a href="#fn6" class="node M" aria-label="FFN 与第二次残差 · 拆开两个梯度出口"><title>FFN 与第二次残差 · 拆开两个梯度出口</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">FFN 与第二次残差</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">宽度仍为 256</text></a></svg>
+</div>
+<figcaption>左侧长线表示残差。即使键内容近乎一致、注意力权重几乎不变，梯度仍能经残差返回状态映射。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;融合向量 q&lt;br/&gt;q_cmd + Wₛs + bₛ&quot;]
+    b[&quot;场景序列&lt;br/&gt;16,384 格&quot;]
+    c[&quot;Q 投影&lt;br/&gt;1 × 32&quot;]
+    d[&quot;K 投影&lt;br/&gt;16,384 × 32&quot;]
+    e[&quot;V 投影&lt;br/&gt;16,384 × 32&quot;]
+    f[&quot;相关性与归一化&lt;br/&gt;softmax(QKᵀ / √32)&quot;]
+    g[&quot;对 V 加权求和&lt;br/&gt;8 头合并并投影&quot;]
+    h[&quot;残差与 LN&lt;br/&gt;加上输入 q&quot;]
+    i[&quot;FFN 与第二次残差&lt;br/&gt;宽度仍为 256&quot;]
+    a --&gt; c
+    b --&gt; d
+    b --&gt; e
+    c --&gt; f
+    d --&gt; f
+    f --&gt; g
+    e --&gt; g
+    g --&gt; h
+    a --&gt; h
+    h --&gt; i</pre></details>
+</figure>
+<div class="eq"><div>q_cmd = MLN(q₀, cmd)                 [B,256]</div>
+ <div>q = (q_cmd + s Wᵀ + b)[:,None,:]   [B,1,256]</div>
+ <div>W ∈ ℝ²⁵⁶ˣ⁹，参数增量 = 9×256 + 256 = 2,560</div>
+</div>
+<figure><strong>状态和指令影响的计算位置</strong><div class="matrix" style="--n:4"><div></div>
+<div>写入 BEV</div>
+<div>生成查询</div>
+<div>改变注意力</div>
+<div>回归前拼接</div>
+<div>九维状态</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div>指令</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>查询在读场景前合流，回归器仍接收 256 维。指令还负责选择训练分支。</figcaption>
+</figure>
+</section>
+<section id="s3"><h2><em>03</em>如何验证依赖</h2>
+<p>固定最终 EMA，分别抹去状态或场景张量，保持相同的验证 token 和指令。状态置零会同时改变查询和随后的注意力分布。</p>
+<figure><strong>配对干预 · 平均 L2（m）</strong><div class="bars"><div><span>正常输入</span><i><b style="width:4.946%"></b></i><s>0.3230</s></div>
+<div><span>清空 BEV</span><i><b style="width:5.478%"></b></i><s>0.3577</s></div>
+<div><span>清空状态</span><i><b style="width:100.000%"></b></i><s>6.5303</s></div>
+</div>
+<figcaption>来源为 baseline.md 的 Blind Test。只针对当前权重，不能据此判定哪种融合位置最优。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>一维状态如何改变两个格子的注意力</strong><label><span>状态增量 δ</span><input aria-label="状态增量 δ" type="range" min="-10" max="10" step="0.5" value="3"><b>3</b></label>
+<label><span>投影后键差</span><input aria-label="投影后键差" type="range" min="-3" max="3" step="0.1" value="1.2"><b>1.2</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。键差是状态投影方向与 kA−kB 的内积。这里只展开单头的注意力加权和，残差与 FFN 留在后续。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ const x=a*b/Math.sqrt(32),w=sig(x);show('两格初始分差为 0，新增分差 =',fmt(x));show('格 A 权重',fmt(w),'格 B 权重',fmt(1-w));show('取两个 V 分量为 2 与 −1，输出',fmt(3*w-1));show('输出对 δ 的导数',fmt(3*w*(1-w)*b/Math.sqrt(32)))
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>先检验速度坐标约定</h3>
+<div class="signature">_fill_trainval_infos(nusc, nusc_can_bus, train_scenes, val_scenes, test=False, max_sweeps=10, forecasting=False, forecasting_length=13, his_ts=2, fut_ts=6, samples=None)</div>
+<p>把上一帧与当前的平面坐标设为 (0,0) 和 (3,4)，间隔 0.5 s，速度标量是 10 m/s。若当前 yaw=0，转换器得到 vx=10、vy≈0。若 yaw=π/2，则 vx≈0、vy=−10。这里方向由当前航向投影得到，不能直接拿位置差的 x、y 分量替代。</p>
+<div class="explain">对首帧额外做 prev=None 的检查。角速度按角度直接差分，跨越 ±π 时该差分与最短弧可能不同。</div>
+<details><summary>对照实现　nuscenes_converter.py · L518–539</summary>
+<div class="file"><a href="../../tools/data_converter/nuscenes_converter.py">tools/data_converter/nuscenes_converter.py</a></div>
+<pre><i> 518</i>             # 根据odom推算自车速度及加速度
+<i> 519</i>             _, _, ego_yaw = quart_to_rpy(pose_record[&#x27;rotation&#x27;])
+<i> 520</i>             ego_pos = np.array(pose_record[&#x27;translation&#x27;])
+<i> 521</i>             if pose_record_prev is not None:
+<i> 522</i>                 _, _, ego_yaw_prev = quart_to_rpy(pose_record_prev[&#x27;rotation&#x27;])
+<i> 523</i>                 ego_pos_prev = np.array(pose_record_prev[&#x27;translation&#x27;])
+<i> 524</i>             if pose_record_next is not None:
+<i> 525</i>                 _, _, ego_yaw_next = quart_to_rpy(pose_record_next[&#x27;rotation&#x27;])
+<i> 526</i>                 ego_pos_next = np.array(pose_record_next[&#x27;translation&#x27;])
+<i> 527</i>             assert (pose_record_prev is not None) or (pose_record_next is not None), &#x27;prev token and next token all empty&#x27;
+<i> 528</i>             if pose_record_prev is not None:
+<i> 529</i>                 ego_w = (ego_yaw - ego_yaw_prev) / 0.5
+<i> 530</i>                 ego_v = np.linalg.norm(ego_pos[:2] - ego_pos_prev[:2]) / 0.5
+<i> 531</i>                 ego_vy, ego_vx = ego_v * math.cos(ego_yaw + np.pi/2), ego_v * math.sin(ego_yaw + np.pi/2)
+<i> 532</i>             else:
+<i> 533</i>                 ego_w = (ego_yaw_next - ego_yaw) / 0.5
+<i> 534</i>                 ego_v = np.linalg.norm(ego_pos_next[:2] - ego_pos[:2]) / 0.5
+<i> 535</i>                 ego_vy, ego_vx = ego_v * math.cos(ego_yaw + np.pi/2), ego_v * math.sin(ego_yaw + np.pi/2)
+<i> 536</i>
+<i> 537</i>             ref_scene = nusc.get(&quot;scene&quot;, sample[&#x27;scene_token&#x27;])
+<i> 538</i>             try:
+<i> 539</i>                 pose_msgs = nusc_can_bus.get_messages(ref_scene[&#x27;name&#x27;],&#x27;pose&#x27;)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">→ 分开处理里程计和 CAN 的时间基准</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>02</em>分开处理里程计和 CAN 的时间基准</h3>
+<div class="signature">_fill_trainval_infos(nusc, nusc_can_bus, train_scenes, val_scenes, test=False, max_sweeps=10, forecasting=False, forecasting_length=13, his_ts=2, fut_ts=6, samples=None)</div>
+<p>相邻帧给出的是区间运动，pose 消息给出的是测得的瞬时纵向速度。两路都有速度信息却不保证数值相同。用 sample 时间戳查 pose 与 steering 两套消息，转角按地理位置改符号。</p>
+<div class="explain">单测给两个位置相同、CAN 速度不同的样本。保持其他字段一致时，状态投影差恰等于 W 的第 7 列乘速度差。将 9 维全置零仍保留 bias。</div>
+<details><summary>对照实现　nuscenes_converter.py · L540–569</summary>
+<div class="file"><a href="../../tools/data_converter/nuscenes_converter.py">tools/data_converter/nuscenes_converter.py</a></div>
+<pre><i> 540</i>                 steer_msgs = nusc_can_bus.get_messages(ref_scene[&#x27;name&#x27;], &#x27;steeranglefeedback&#x27;)
+<i> 541</i>                 pose_uts = [msg[&#x27;utime&#x27;] for msg in pose_msgs]
+<i> 542</i>                 steer_uts = [msg[&#x27;utime&#x27;] for msg in steer_msgs]
+<i> 543</i>                 ref_utime = sample[&#x27;timestamp&#x27;]
+<i> 544</i>                 pose_index = locate_message(pose_uts, ref_utime)
+<i> 545</i>                 pose_data = pose_msgs[pose_index]
+<i> 546</i>                 steer_index = locate_message(steer_uts, ref_utime)
+<i> 547</i>                 steer_data = steer_msgs[steer_index]
+<i> 548</i>                 # initial speed
+<i> 549</i>                 v0 = pose_data[&quot;vel&quot;][0]  # [0] means longitudinal velocity  m/s
+<i> 550</i>                 # curvature (positive: turn left)
+<i> 551</i>                 steering = steer_data[&quot;value&quot;]
+<i> 552</i>                 # flip x axis if in left-hand traffic (singapore)
+<i> 553</i>                 map_location = nusc.get(&#x27;log&#x27;, nusc.get(&#x27;scene&#x27;, sample[&#x27;scene_token&#x27;])[&#x27;log_token&#x27;])[&#x27;location&#x27;]
+<i> 554</i>                 flip_flag = True if map_location.startswith(&#x27;singapore&#x27;) else False
+<i> 555</i>                 if flip_flag:
+<i> 556</i>                     steering *= -1
+<i> 557</i>                 Kappa = 2 * steering / 2.588
+<i> 558</i>             except:
+<i> 559</i>                 delta_x = ego_his_trajs[-1, 0] + ego_fut_trajs[0, 0]
+<i> 560</i>                 delta_y = ego_his_trajs[-1, 1] + ego_fut_trajs[0, 1]
+<i> 561</i>                 v0 = np.sqrt(delta_x**2 + delta_y**2)
+<i> 562</i>                 Kappa = 0
+<i> 563</i>
+<i> 564</i>             ego_lcf_feat[:2] = np.array([ego_vx, ego_vy]) # can_bus[13:15]
+<i> 565</i>             ego_lcf_feat[2:4] = can_bus[7:9]
+<i> 566</i>             ego_lcf_feat[4] = ego_w # can_bus[12]
+<i> 567</i>             ego_lcf_feat[5:7] = np.array([ego_length, ego_width])
+<i> 568</i>             ego_lcf_feat[7] = v0
+<i> 569</i>             ego_lcf_feat[8] = Kappa</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 先检验速度坐标约定</a><a href="#fn3">→ 用一道维度检查防止意外切到 late</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>03</em>用一道维度检查防止意外切到 late</h3>
+<div class="signature">NaivePlannerHead._init_layers(self)</div>
+<p>配置加载后检查 detector.with_ego_status=False，head.with_ego_status=True 且 fusion=query。9→256 层只在这个条件下创建。若误切 late，状态会接在已读取场景的向量之后，回归首层的输入宽度将变成 265。</p>
+<div class="explain">对旧回归权重做形状核对，首层权重应为 [256,256]。新状态投影 [256,9] 加偏置 [256]，不引入任何时序参数。</div>
+<details><summary>对照实现　naive_planner.py · L188–204</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 188</i>         ego_fut_decoder = []
+<i> 189</i>         ego_fut_dec_in_dim = self.embed_dims
+<i> 190</i>         if self.with_ego_status:
+<i> 191</i>             if self.ego_status_fusion == &#x27;late&#x27;:
+<i> 192</i>                 ego_fut_dec_in_dim += 9
+<i> 193</i>             elif self.ego_status_fusion == &#x27;query&#x27;:
+<i> 194</i>                 self.ego_status_encoder = nn.Linear(9, self.embed_dims)
+<i> 195</i>
+<i> 196</i>         for i in range(self.num_reg_fcs):
+<i> 197</i>             if i ==0:
+<i> 198</i>                 ego_fut_decoder.append(Linear(ego_fut_dec_in_dim, self.embed_dims))
+<i> 199</i>             else:
+<i> 200</i>                 ego_fut_decoder.append(Linear(self.embed_dims, self.embed_dims))
+<i> 201</i>             ego_fut_decoder.append(nn.ReLU())
+<i> 202</i>         ego_fut_decoder.append(Linear(self.embed_dims, self.ego_fut_mode*self.fut_steps*2))
+<i> 203</i>         self.ego_fut_decoder = nn.Sequential(*ego_fut_decoder)
+<i> 204</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 分开处理里程计和 CAN 的时间基准</a><a href="#fn4">→ 定位相加与 unsqueeze 的顺序</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>04</em>定位相加与 unsqueeze 的顺序</h3>
+<div class="signature">NaivePlannerHead.forward(results, gt_ego_lcf_feat, gt_ego_fut_cmd, gt_ego_his_traj=None, gt_ego_fut_trajs=None, img_metas=None, map_results=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="bev_planner.html#fn21" title="V0 · 跟进 self.ego_info，复写条件归一化">self.ego_info() ↗ V0</a><a class="call" href="#fn3" title="用一道维度检查防止意外切到 late">self.ego_status_encoder() ↓</a></div>
+<p>先把 query embedding 扩成 [B,256]，MLN 接收同一批的三维指令。把 stacked 状态 cast 到 query 的设备和精度，经 Linear 得到 [B,256]，相加后才插入查询轴。</p>
+<div class="explain">如果先得到 [B,1,256] 再加 [B,256]，广播会得到 [B,B,256]，样本互相污染。用 B=2 且只改第二个样本的状态来检查第一行是否不变。</div>
+<details><summary>对照实现　naive_planner.py · L277–285</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 277</i>
+<i> 278</i>         self.pre_update_memory(data, fut_traj_from_velo)
+<i> 279</i>         bs = img_context.size(0)
+<i> 280</i>         ego_query = self.query_feat_embedding.weight.repeat(bs, 1)
+<i> 281</i>         ego_query = <a class="call" href="bev_planner.html#fn21" title="V0 · 跟进 self.ego_info，复写条件归一化">self.ego_info</a>(ego_query, gt_ego_fut_cmd.to(ego_query.dtype))
+<i> 282</i>         if self.with_ego_status and self.ego_status_fusion == &#x27;query&#x27;:
+<i> 283</i>             ego_query = ego_query + <a class="call" href="#fn3" title="用一道维度检查防止意外切到 late">self.ego_status_encoder</a>(gt_ego_lcf_feat.to(ego_query))
+<i> 284</i>         ego_query = ego_query.unsqueeze(1)
+<i> 285</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 用一道维度检查防止意外切到 late</a><a href="#fn5">→ 把状态扰动传播到注意力权重</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>05</em>把状态扰动传播到注意力权重</h3>
+<div class="signature">MLN.__init__(c_dim, f_dim=256, use_ln=True)<br>MLN.forward(x, c)<br>MLN.init_weight(self)</div>
+<p>只改状态第 j 维 δ 时，融合向量改变 δW[:,j]。在某一头，格 i 的分数变化是 δ·〈W_Q W[:,j],kᵢ〉/√32。所有格同幅平移会被 softmax 抵消。格间差异越大，读取内容越容易随状态变化。</p>
+<div class="explain">MLN 只归一 learned query，状态不经过它。注意力残差还会把状态直接带到后续 FFN，所以视觉加权和变化小，输出也可能随状态变化。</div>
+<details><summary>对照实现　naive_planner.py · L468–505</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 468</i> class MLN(nn.Module):
+<i> 469</i>     &#x27;&#x27;&#x27;
+<i> 470</i>     Args:
+<i> 471</i>         c_dim (int): dimension of latent code c
+<i> 472</i>         f_dim (int): feature dimension
+<i> 473</i>     &#x27;&#x27;&#x27;
+<i> 474</i>
+<i> 475</i>     def __init__(self, c_dim, f_dim=256, use_ln=True):
+<i> 476</i>         super().__init__()
+<i> 477</i>         self.c_dim = c_dim
+<i> 478</i>         self.f_dim = f_dim
+<i> 479</i>         self.use_ln = use_ln
+<i> 480</i>
+<i> 481</i>         self.reduce = nn.Sequential(
+<i> 482</i>             nn.Linear(c_dim, f_dim),
+<i> 483</i>             nn.ReLU(),
+<i> 484</i>         )
+<i> 485</i>         self.gamma = nn.Linear(f_dim, f_dim)
+<i> 486</i>         self.beta = nn.Linear(f_dim, f_dim)
+<i> 487</i>         if self.use_ln:
+<i> 488</i>             self.ln = nn.LayerNorm(f_dim, elementwise_affine=False)
+<i> 489</i>         self.init_weight()
+<i> 490</i>
+<i> 491</i>     def init_weight(self):
+<i> 492</i>         nn.init.zeros_(self.gamma.weight)
+<i> 493</i>         nn.init.zeros_(self.beta.weight)
+<i> 494</i>         nn.init.ones_(self.gamma.bias)
+<i> 495</i>         nn.init.zeros_(self.beta.bias)
+<i> 496</i>
+<i> 497</i>     def forward(self, x, c):
+<i> 498</i>         if self.use_ln:
+<i> 499</i>             x = self.ln(x)
+<i> 500</i>         c = self.reduce(c)
+<i> 501</i>         gamma = self.gamma(c)
+<i> 502</i>         beta = self.beta(c)
+<i> 503</i>         out = gamma * x + beta
+<i> 504</i>
+<i> 505</i>         return out</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 定位相加与 unsqueeze 的顺序</a><a href="#fn6">→ 拆开两个梯度出口</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>06</em>拆开两个梯度出口</h3>
+<div class="signature">NaivePlannerHead.forward(results, gt_ego_lcf_feat, gt_ego_fut_cmd, gt_ego_his_traj=None, gt_ego_fut_trajs=None, img_metas=None, map_results=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="bev_planner.html#fn25" title="V0 · 进入 CustomTransformerDecoder 核对真正的返回值">self.ego_img_decoder() ↗ V0</a><a class="call" href="bev_planner.html#fn26" title="V0 · 在初始化处找到 36 个输出值的布局">self.ego_fut_decoder() ↗ V0</a></div>
+<p>记融合向量处上游梯度 G∈[B,256]，它包含解码器残差和注意力两条路径。状态权重梯度为 GᵀS，偏置梯度为 G 沿 batch 求和，指令分支得到同一个 G。零状态样本对 W 的直接梯度为零，而对偏置仍有贡献。</p>
+<div class="explain">训练时九维输入是数据张量，不被优化器更新。验证“投影接通”应看 W.grad 或设定输入求导做局部检查，不能要求缓存标签自己累积梯度。</div>
+<details><summary>对照实现　naive_planner.py · L301–323</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 301</i>                 # query_pos = ego_pose
+<i> 302</i>                 )
+<i> 303</i>         else:
+<i> 304</i>             ego_query =<a class="call" href="bev_planner.html#fn25" title="V0 · 进入 CustomTransformerDecoder 核对真正的返回值">self.ego_img_decoder</a>(
+<i> 305</i>                 query = ego_query,
+<i> 306</i>                 key = img_context,
+<i> 307</i>                 val = img_context,
+<i> 308</i>                 )
+<i> 309</i>         if self.with_ego_status and self.ego_status_fusion == &#x27;late&#x27;:
+<i> 310</i>             ego_query = torch.cat([ego_query[:, 0], gt_ego_lcf_feat], -1)
+<i> 311</i>         outputs_ego_trajs = <a class="call" href="bev_planner.html#fn26" title="V0 · 在初始化处找到 36 个输出值的布局">self.ego_fut_decoder</a>(ego_query)
+<i> 312</i>         outputs_ego_trajs = outputs_ego_trajs.reshape(outputs_ego_trajs.shape[0],
+<i> 313</i>                                                       self.ego_fut_mode, self.fut_steps, 2)
+<i> 314</i>
+<i> 315</i>
+<i> 316</i>         self.post_update_memory(data, torch.cumsum(outputs_ego_trajs[gt_ego_fut_cmd==1], 1)[:, None], ego_query)
+<i> 317</i>
+<i> 318</i>
+<i> 319</i>         ego_trajs = torch.cumsum(outputs_ego_trajs[gt_ego_fut_cmd==1], 1)
+<i> 320</i>         ego_trajs = torch.cat([torch.zeros_like(ego_trajs[:,:1]), ego_trajs], 1)
+<i> 321</i>         ego_trajs = torch.cat([ego_trajs, torch.zeros_like(ego_trajs[..., :1])], -1)
+<i> 322</i>         ego_trajs_in_global = transform_reference_points(ego_trajs, data[&#x27;ego_pose&#x27;], reverse=False)[..., :2]
+<i> 323</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 把状态扰动传播到注意力权重</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>训练预算</td><td>4×8，seed 0，FP32/TF32，12×879 步</td><td>数据与增强继承 V0，连续训练，未使用旧规划器参数。</td></tr>
+<tr><td>新层更新</td><td>AdamW 1e−4，WD 0.01</td><td>新线性层位于 head，归入非主干组。主干 1e−5，预热、余弦和裁剪继承 V0。</td></tr>
+<tr><td>选择</td><td>最终 EMA，10,548 次更新</td><td>初始计数偏置沿用 V0，全程连续更新。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">内置末尾验证遇到框架兼容问题，全部训练更新和权重保存已完成。独立验证覆盖 6,019 帧，5,119 完整帧平均 L2 为 0.32299 m。两次训练的 EMA 历史不同。</p>
+<div class="links"><a href="baseline.md">实验记录 ↗</a><a href="ablation.md">ablation.md</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/bev_next/bev_planner_ego_query.py</summary>
+<pre>_base_ = &#x27;./bev_planner.py&#x27;
+
+# Ego state conditions the planning query after Command MLN.
+model = dict(
+    with_ego_status=False,
+    planner_head=dict(
+        with_ego_status=True,
+        ego_status_fusion=&#x27;query&#x27;,
+    ),
+)</pre></details>
+<details><summary>状态字段与缺失回退 <small>nuscenes_converter.py · L515–569</small></summary>
+<div class="file"><a href="../../tools/data_converter/nuscenes_converter.py">tools/data_converter/nuscenes_converter.py</a></div>
+<pre><i> 515</i>
+<i> 516</i>             ### ego lcf feat (vx, vy, ax, ay, w, length, width, vel, steer), w: yaw角速度
+<i> 517</i>             ego_lcf_feat = np.zeros(9)
+<i> 518</i>             # 根据odom推算自车速度及加速度
+<i> 519</i>             _, _, ego_yaw = quart_to_rpy(pose_record[&#x27;rotation&#x27;])
+<i> 520</i>             ego_pos = np.array(pose_record[&#x27;translation&#x27;])
+<i> 521</i>             if pose_record_prev is not None:
+<i> 522</i>                 _, _, ego_yaw_prev = quart_to_rpy(pose_record_prev[&#x27;rotation&#x27;])
+<i> 523</i>                 ego_pos_prev = np.array(pose_record_prev[&#x27;translation&#x27;])
+<i> 524</i>             if pose_record_next is not None:
+<i> 525</i>                 _, _, ego_yaw_next = quart_to_rpy(pose_record_next[&#x27;rotation&#x27;])
+<i> 526</i>                 ego_pos_next = np.array(pose_record_next[&#x27;translation&#x27;])
+<i> 527</i>             assert (pose_record_prev is not None) or (pose_record_next is not None), &#x27;prev token and next token all empty&#x27;
+<i> 528</i>             if pose_record_prev is not None:
+<i> 529</i>                 ego_w = (ego_yaw - ego_yaw_prev) / 0.5
+<i> 530</i>                 ego_v = np.linalg.norm(ego_pos[:2] - ego_pos_prev[:2]) / 0.5
+<i> 531</i>                 ego_vy, ego_vx = ego_v * math.cos(ego_yaw + np.pi/2), ego_v * math.sin(ego_yaw + np.pi/2)
+<i> 532</i>             else:
+<i> 533</i>                 ego_w = (ego_yaw_next - ego_yaw) / 0.5
+<i> 534</i>                 ego_v = np.linalg.norm(ego_pos_next[:2] - ego_pos[:2]) / 0.5
+<i> 535</i>                 ego_vy, ego_vx = ego_v * math.cos(ego_yaw + np.pi/2), ego_v * math.sin(ego_yaw + np.pi/2)
+<i> 536</i>
+<i> 537</i>             ref_scene = nusc.get(&quot;scene&quot;, sample[&#x27;scene_token&#x27;])
+<i> 538</i>             try:
+<i> 539</i>                 pose_msgs = nusc_can_bus.get_messages(ref_scene[&#x27;name&#x27;],&#x27;pose&#x27;)
+<i> 540</i>                 steer_msgs = nusc_can_bus.get_messages(ref_scene[&#x27;name&#x27;], &#x27;steeranglefeedback&#x27;)
+<i> 541</i>                 pose_uts = [msg[&#x27;utime&#x27;] for msg in pose_msgs]
+<i> 542</i>                 steer_uts = [msg[&#x27;utime&#x27;] for msg in steer_msgs]
+<i> 543</i>                 ref_utime = sample[&#x27;timestamp&#x27;]
+<i> 544</i>                 pose_index = locate_message(pose_uts, ref_utime)
+<i> 545</i>                 pose_data = pose_msgs[pose_index]
+<i> 546</i>                 steer_index = locate_message(steer_uts, ref_utime)
+<i> 547</i>                 steer_data = steer_msgs[steer_index]
+<i> 548</i>                 # initial speed
+<i> 549</i>                 v0 = pose_data[&quot;vel&quot;][0]  # [0] means longitudinal velocity  m/s
+<i> 550</i>                 # curvature (positive: turn left)
+<i> 551</i>                 steering = steer_data[&quot;value&quot;]
+<i> 552</i>                 # flip x axis if in left-hand traffic (singapore)
+<i> 553</i>                 map_location = nusc.get(&#x27;log&#x27;, nusc.get(&#x27;scene&#x27;, sample[&#x27;scene_token&#x27;])[&#x27;log_token&#x27;])[&#x27;location&#x27;]
+<i> 554</i>                 flip_flag = True if map_location.startswith(&#x27;singapore&#x27;) else False
+<i> 555</i>                 if flip_flag:
+<i> 556</i>                     steering *= -1
+<i> 557</i>                 Kappa = 2 * steering / 2.588
+<i> 558</i>             except:
+<i> 559</i>                 delta_x = ego_his_trajs[-1, 0] + ego_fut_trajs[0, 0]
+<i> 560</i>                 delta_y = ego_his_trajs[-1, 1] + ego_fut_trajs[0, 1]
+<i> 561</i>                 v0 = np.sqrt(delta_x**2 + delta_y**2)
+<i> 562</i>                 Kappa = 0
+<i> 563</i>
+<i> 564</i>             ego_lcf_feat[:2] = np.array([ego_vx, ego_vy]) # can_bus[13:15]
+<i> 565</i>             ego_lcf_feat[2:4] = can_bus[7:9]
+<i> 566</i>             ego_lcf_feat[4] = ego_w # can_bus[12]
+<i> 567</i>             ego_lcf_feat[5:7] = np.array([ego_length, ego_width])
+<i> 568</i>             ego_lcf_feat[7] = v0
+<i> 569</i>             ego_lcf_feat[8] = Kappa</pre></details>
+<details><summary>MLN 后加法及条件路由 <small>naive_planner.py · L278–312</small></summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/naive_planner.py">mmdet3d/models/fbbev/planner_head/naive_planner.py</a></div>
+<pre><i> 278</i>         self.pre_update_memory(data, fut_traj_from_velo)
+<i> 279</i>         bs = img_context.size(0)
+<i> 280</i>         ego_query = self.query_feat_embedding.weight.repeat(bs, 1)
+<i> 281</i>         ego_query = self.ego_info(ego_query, gt_ego_fut_cmd.to(ego_query.dtype))
+<i> 282</i>         if self.with_ego_status and self.ego_status_fusion == &#x27;query&#x27;:
+<i> 283</i>             ego_query = ego_query + self.ego_status_encoder(gt_ego_lcf_feat.to(ego_query))
+<i> 284</i>         ego_query = ego_query.unsqueeze(1)
+<i> 285</i>
+<i> 286</i>         init_ego_traj =  self.memory_traj[:, 0:1]
+<i> 287</i>
+<i> 288</i>         if self.use_map_info:
+<i> 289</i>             ego_query = (1-self.gamma) * self.ego_agent_decoder(
+<i> 290</i>                 query = ego_query,
+<i> 291</i>                 key = map_queries,
+<i> 292</i>                 val = map_queries,
+<i> 293</i>                 reference_points_q=init_ego_traj,
+<i> 294</i>                 reference_points_v=map_lines,
+<i> 295</i>                 pc_range=self.pc_range,
+<i> 296</i>                 map_scores=map_scores
+<i> 297</i>                 )   + self.gamma * self.ego_img_decoder(
+<i> 298</i>                 query = ego_query,
+<i> 299</i>                 key = img_context,
+<i> 300</i>                 val = img_context,
+<i> 301</i>                 # query_pos = ego_pose
+<i> 302</i>                 )
+<i> 303</i>         else:
+<i> 304</i>             ego_query =self.ego_img_decoder(
+<i> 305</i>                 query = ego_query,
+<i> 306</i>                 key = img_context,
+<i> 307</i>                 val = img_context,
+<i> 308</i>                 )
+<i> 309</i>         if self.with_ego_status and self.ego_status_fusion == &#x27;late&#x27;:
+<i> 310</i>             ego_query = torch.cat([ego_query[:, 0], gt_ego_lcf_feat], -1)
+<i> 311</i>         outputs_ego_trajs = self.ego_fut_decoder(ego_query)
+<i> 312</i>         outputs_ego_trajs = outputs_ego_trajs.reshape(outputs_ego_trajs.shape[0], </pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

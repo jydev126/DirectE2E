@@ -37,7 +37,7 @@
   - `reports/v4_kinematic/`：V4 运动学控制、EPDMS 对照与 nuScenes 迁移
   - `reports/v4a_mixed_res/`：V4-A 混分辨率视觉对照
   - `reports/v5_perception/`：V5 双教师感知替代系列（V5-A / V5-B / V5-C）
-  - `reports/weekly/`：对外周报、阶段评审稿
+  - `reports/weekly/` 存放对外周报和阶段评审稿。文件名用 `YYYY-MM-DD_主题.md`，一级标题以同一署期起头。汇报覆盖的工作周期另在正文说明。
 - **相对路径约定**：子目录内引用项目图件或数据时使用 `../../figure/...`、`../../eval_results/...`；单份实验报告只原位更新，不按日期拆快照。
 
 ---

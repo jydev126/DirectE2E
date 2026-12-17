@@ -1,4 +1,5 @@
 """V4-A only. Shared camera encoder, native-resolution dual lifting, unchanged V4 head."""
+import copy
 import hashlib
 
 import torch
@@ -126,6 +127,30 @@ def backward_bev(module, groups):
     return module.alpha*F.interpolate(module.refine(bev), size=(128, 128), mode='bilinear', align_corners=False)
 
 
+class SplitBatchNorm2d(nn.Module):
+    """Maintain independent BatchNorm2d stats/affine for 32x88 front vs 16x44 surround."""
+    def __init__(self, bn: nn.BatchNorm2d):
+        super().__init__()
+        self.front = copy.deepcopy(bn)
+        self.other = copy.deepcopy(bn)
+        self.branch = 'other'
+
+    def forward(self, x):
+        return (self.front if self.branch == 'front' else self.other)(x)
+
+
+def _replace_depth_bn2d(module: nn.Module):
+    replaced = []
+    for name, child in list(module.named_children()):
+        if isinstance(child, nn.BatchNorm2d):
+            split = SplitBatchNorm2d(child)
+            setattr(module, name, split)
+            replaced.append(split)
+        else:
+            replaced.extend(_replace_depth_bn2d(child))
+    return replaced
+
+
 class NavsimPlannerV4A(NavsimPlannerV2A):
     def __init__(self, cfg, controls):
         spec = cfg['v4a']
@@ -137,6 +162,7 @@ class NavsimPlannerV4A(NavsimPlannerV2A):
         # V4 CustomFPN uses the two deepest levels, with a single stride-16 output.
         self.img_neck = build_neck(dict(cfg['model']['img_neck'], in_channels=spec['in_channels'][2:]))
         self.front_projection = FrontLSS()
+        self._split_bns = _replace_depth_bn2d(self.depth_net)
         self.image_mean = torch.tensor(spec['rgb_mean']).view(1, 3, 1, 1)
         self.image_std = torch.tensor(spec['rgb_std']).view(1, 3, 1, 1)
 
@@ -149,29 +175,11 @@ class NavsimPlannerV4A(NavsimPlannerV2A):
             self.img_backbone.eval()
         return self
 
-    def depth_context(self, feature, mlp):
-        if self.backbone_mode != 'stage4_detach_depth' or not torch.is_grad_enabled():
-            return self.depth_net(feature, mlp)
+    def _set_depth_bn_branch(self, branch):
+        for bn in self._split_bns:
+            bn.branch = branch
 
-        # CM_DepthNet shares its reduction between depth and appearance. Feed
-        # detached pixels to the original depth net, then replay just the
-        # appearance path with the same weights and private BN buffers. Only
-        # the first call updates running stats. The context MLP has dropout=0.
-        net = self.depth_net
-        _, depth = net(feature.detach(), mlp)
-
-        def replay(module, x):
-            buffers = {key: value.clone() for key, value in module.named_buffers()}
-            return torch.func.functional_call(module, buffers, (x,))
-
-        b, n, _, h, w = feature.shape
-        reduced = replay(net.reduce_conv, feature.flatten(0, 1))
-        calibration = replay(net.bn, mlp.flatten(0, 1))
-        se = net.context_mlp(calibration)[..., None, None]
-        context = net.context_conv(net.context_se(reduced, se))
-        return context.view(b, n, net.context_channels, h, w), depth
-
-    def encode_group(self, rgb, k, pose, projection):
+    def _encode_visual(self, rgb):
         b, n = rgb.shape[:2]
         if self.backbone_mode == 'frozen':
             with torch.no_grad():
@@ -180,21 +188,64 @@ class NavsimPlannerV4A(NavsimPlannerV2A):
             pyramid = self.img_backbone(self.normalize(rgb))
         feature = self.img_neck(pyramid[2:])
         del pyramid
-        params = camera_params(k, pose)
-        context, depth = self.depth_context(feature.reshape(b, n, *feature.shape[1:]),
-                                            self.depth_net.get_mlp_input(*params))
-        return projection(context, depth, k, pose), (context, depth, params)
+        return feature.reshape(b, n, *feature.shape[1:])
+
+    def _joint_camera_se(self, intrinsic, extrinsic):
+        """Normalize all 8 cameras jointly through BatchNorm1d(27) to preserve 2x focal ratio."""
+        net = self.depth_net
+        b, n = intrinsic.shape[:2]
+        params = camera_params(intrinsic, extrinsic)
+        mlp_input = net.get_mlp_input(*params)
+        calibration = net.bn(mlp_input.reshape(b*n, -1))
+        context_se = net.context_mlp(calibration).view(b, n, -1, 1, 1)
+        depth_se = net.depth_mlp(calibration).view(b, n, -1, 1, 1)
+        return context_se, depth_se
+
+    def depth_context_branch(self, feature, context_se, depth_se, branch):
+        net = self.depth_net
+        b, n, c, h, w = feature.shape
+        x = feature.to(torch.float32).reshape(b*n, c, h, w)
+        c_se = context_se.reshape(b*n, -1, 1, 1)
+        d_se = depth_se.reshape(b*n, -1, 1, 1)
+        self._set_depth_bn_branch(branch)
+        if self.backbone_mode == 'stage4_detach_depth' and torch.is_grad_enabled():
+            # CM_DepthNet shares its reduction between depth and appearance. Feed
+            # detached pixels to the depth path (which updates BN stats once),
+            # then replay only reduce_conv with cloned BN buffers for context.
+            reduced_det = net.reduce_conv(x.detach())
+            depth = net.depth_conv(net.depth_se(reduced_det, d_se)).softmax(dim=1)
+            buffers = {key: value.clone() for key, value in net.reduce_conv.named_buffers()}
+            reduced = torch.func.functional_call(net.reduce_conv, buffers, (x,))
+            context = net.context_conv(net.context_se(reduced, c_se))
+        else:
+            reduced = net.reduce_conv(x)
+            context = net.context_conv(net.context_se(reduced, c_se))
+            depth = net.depth_conv(net.depth_se(reduced, d_se)).softmax(dim=1)
+        return context.view(b, n, net.context_channels, h, w), depth.view(b, n, net.depth_channels, h, w)
 
     def encode_sweep(self, front, images, intrinsic, extrinsic, return_depth=False):
-        a, high = self.encode_group(front, intrinsic[:, :1], extrinsic[:, :1], self.front_projection)
-        b, low = self.encode_group(images, intrinsic[:, 1:], extrinsic[:, 1:], self.forward_projection)
-        bev = a + b + backward_bev(self.backward_projection, (high, low))
+        context_se, depth_se = self._joint_camera_se(intrinsic, extrinsic)
+
+        front_feat = self._encode_visual(front)
+        front_ctx, front_depth = self.depth_context_branch(front_feat, context_se[:, :1], depth_se[:, :1], 'front')
+        del front_feat
+        front_params = camera_params(intrinsic[:, :1], extrinsic[:, :1])
+        a = self.front_projection(front_ctx, front_depth, intrinsic[:, :1], extrinsic[:, :1])
+
+        other_feat = self._encode_visual(images)
+        other_ctx, other_depth = self.depth_context_branch(other_feat, context_se[:, 1:], depth_se[:, 1:], 'other')
+        del other_feat
+        other_params = camera_params(intrinsic[:, 1:], extrinsic[:, 1:])
+        b = self.forward_projection(other_ctx, other_depth, intrinsic[:, 1:], extrinsic[:, 1:])
+
+        bev = a + b + backward_bev(self.backward_projection,
+                                   ((front_ctx, front_depth, front_params), (other_ctx, other_depth, other_params)))
         if not return_depth:
             return bev
         # Only the auxiliary BCE reads this tensor. Keep V4's exact targets and
         # counts per camera. Both BEV paths above have already used all 32x88 rays.
-        prob = high[1].reshape(len(front), 1, 118, 16, 2, 44, 2).mean((4, 6))
-        return bev, torch.cat((prob, low[1]), 1)
+        prob = front_depth.reshape(len(front), 1, 118, 16, 2, 44, 2).mean((4, 6))
+        return bev, torch.cat((prob, other_depth), 1)
 
     def encode_bev(self, features, return_depth=False):
         front, images = features['front'], features['images']

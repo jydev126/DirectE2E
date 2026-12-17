@@ -7,6 +7,7 @@
 .env.*
 # Local environments and caches
 .venv
+.venv-5090
 venv
 .cache/
 __pycache__/

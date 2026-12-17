@@ -122,7 +122,7 @@ def check_mode(mode, device, a, y, reference):
     assert shapes(pred) == reference
     assert shapes(fpn) == [[2, 256, 32, 88], [14, 256, 16, 44]]
     assert trace == ([(False, False)]*4 + [(bool(trainable), bool(trainable))])*2 + [(False, False)]*30
-    assert all(int(m.num_batches_tracked) == 8 for m in model.depth_net.modules()
+    assert all(int(m.num_batches_tracked) == 4 for m in model.depth_net.modules()
                if isinstance(m, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)))
     result = dict(learning_rates=by_group, trainable=sum(p.numel() for p in model.parameters() if p.requires_grad),
                   backbone_eval=not backbone.training, grad_mode_checks=len(trace),
@@ -179,8 +179,17 @@ def main(modes=False):
     torch.manual_seed(0)
     ref = build_v4(read(cfg['v4a']['base']), ref_ckpt).eval()
     current = model.state_dict()
-    unchanged = [k for k, v in ref.state_dict().items() if not k.startswith(('img_backbone.', 'img_neck.', 'image_'))]
-    assert all(torch.equal(current[k], ref.state_dict()[k]) for k in unchanged)
+    ref_state = ref.state_dict()
+    unchanged = [k for k in ref_state if not k.startswith(('img_backbone.', 'img_neck.', 'image_'))]
+    for k in unchanged:
+        if k in current:
+            assert torch.equal(current[k], ref_state[k]), k
+        else:
+            # SplitBatchNorm2d replaces depth_net BatchNorm2d with .front/.other copies.
+            prefix, leaf = k.rsplit('.', 1)
+            for branch in ('front', 'other'):
+                split_k = f'{prefix}.{branch}.{leaf}'
+                assert split_k in current and torch.equal(current[split_k], ref_state[k]), split_k
     proof['unchanged_state_entries'] = len(unchanged)
     print('CPU checks passed', proof['projection'], flush=True)
     device, proof['device'] = setup()

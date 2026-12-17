@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 · Listwise · 冻结生成器，学习同帧相对排序 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">训练表与候选身份</a><a href="#s2">怎样表示同一帧的 64 条路</a><a href="#s3">三个目标如何分工</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V2 · Listwise</span><em>NAVSIM</em><strong>Listwise v1</strong></div>
+
+<h1>冻结生成器，学习同帧相对排序</h1>
+
+<p class="lead">固定每帧的 64 条候选，问题收敛到能否从相同视觉证据中选出更高分的一条。候选逐条接受官方子项监督，整组再匹配官方得分分布。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>Listwise · 固定候选与可训练评分器的边界</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 888" role="group" aria-label="Listwise · 固定候选与可训练评分器的边界" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 183 94 183 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M664 81 C664 110 470 94 470 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M706 81 C706 110 756 94 756 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M162 195 C162 224 183 208 183 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M204 195 C204 224 449 208 449 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M470 195 C470 224 491 208 491 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M183 309 C183 338 449 322 449 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 309 C470 338 491 322 491 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 309 V322 H925 V452 H706 V464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M449 423 C449 452 255 436 255 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M491 423 C491 452 664 436 664 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M234 537 C234 566 162 550 162 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M276 537 C276 566 449 550 449 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M664 537 C664 566 491 550 491 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M706 537 C706 566 735 550 735 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M714 195 V208 H15 V566 H204 V578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M798 195 V216 H912 V558 H777 V578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M756 195 V208 H925 V680 H491 V692" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M470 651 C470 680 449 664 449 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M183 651 V664 H15 V794 H428 V806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 651 V664 H925 V794 H512 V806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 765 C470 794 470 778 470 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><a href="#fn2" class="node I" aria-label="当前帧和历史 · 冻结到底包括哪些状态"><title>当前帧和历史 · 冻结到底包括哪些状态</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">当前帧和历史</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">四帧八摄</text></a><a href="#fn1" class="node I" aria-label="同一 token 的缓存 · 绑定候选行和标签列"><title>同一 token 的缓存 · 绑定候选行和标签列</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">同一 token 的缓存</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">64 条轨迹 + 七列指标</text></a><a href="#fn2" class="node D" aria-label="frozen_bev · 冻结到底包括哪些状态"><title>frozen_bev · 冻结到底包括哪些状态</title><rect x="50.0" y="124" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="183" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">frozen_bev</text><text x="183" y="177" font-size="14" text-anchor="middle" fill="#77460b">生成器 eval · no_grad</text></a><a href="#fn1" class="node D" aria-label="固定 poses64 · 绑定候选行和标签列"><title>固定 poses64 · 绑定候选行和标签列</title><rect x="337.0" y="124" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">固定 poses64</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#77460b">[B,64,8,3]</text></a><a href="#fn1" class="node I" aria-label="官方指标与 ADE · 绑定候选行和标签列"><title>官方指标与 ADE · 绑定候选行和标签列</title><rect x="623.0" y="124" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">官方指标与 ADE</text><text x="756" y="177" font-size="14" text-anchor="middle" fill="#1f4763">[B,64,7] / [B,64]</text></a><a href="#fn3" class="node M" aria-label="全局图像表示 · 一条候选构成一个查询"><title>全局图像表示 · 一条候选构成一个查询</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">全局图像表示</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">16² token</text></a><a href="#fn3" class="node M" aria-label="局部与轨迹表示 · 一条候选构成一个查询"><title>局部与轨迹表示 · 一条候选构成一个查询</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">局部与轨迹表示</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">每条 72 点 + 状态</text></a><a href="#fn3" class="node I" aria-label="当前命令 · 一条候选构成一个查询"><title>当前命令 · 一条候选构成一个查询</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">当前命令</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#1f4763">独立置空</text></a><a href="#fn4" class="node M" aria-label="InteractionBlock × 2 · 算清交叉注意力和自注意力的轴"><title>InteractionBlock × 2 · 算清交叉注意力和自注意力的轴</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">InteractionBlock × 2</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">交叉注意力 → 候选互读</text></a><a href="#fn3" class="node M" aria-label="五个子头 · 一条候选构成一个查询"><title>五个子头 · 一条候选构成一个查询</title><rect x="100.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">五个子头</text><text x="255" y="519" font-size="14" text-anchor="middle" fill="#00594f">NC · DAC · EP · TTC · C</text></a><a href="#fn3" class="node M" aria-label="模仿头 · 一条候选构成一个查询"><title>模仿头 · 一条候选构成一个查询</title><rect x="530.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">模仿头</text><text x="685" y="519" font-size="14" text-anchor="middle" fill="#00594f">门控命令 → 64 logits</text></a><a href="#fn5" class="node L" aria-label="BCE · 先算概率，再检查 KL 的方向"><title>BCE · 先算概率，再检查 KL 的方向</title><rect x="50.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="183" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">BCE</text><text x="183" y="633" font-size="14" text-anchor="middle" fill="#603887">5 列均值</text></a><a href="#fn7" class="node M" aria-label="listwise_score · 从五个预测恢复可微的综合分"><title>listwise_score · 从五个预测恢复可微的综合分</title><rect x="337.0" y="580" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">listwise_score</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">可微的 S</text></a><a href="#fn5" class="node L" aria-label="软模仿交叉熵 · 先算概率，再检查 KL 的方向"><title>软模仿交叉熵 · 先算概率，再检查 KL 的方向</title><rect x="623.0" y="580" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="756" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">软模仿交叉熵</text><text x="756" y="633" font-size="14" text-anchor="middle" fill="#603887">σ = 0.5 m</text></a><a href="#fn5" class="node L" aria-label="列表 KL · 先算概率，再检查 KL 的方向"><title>列表 KL · 先算概率，再检查 KL 的方向</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">列表 KL</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">PDMS 与 S 的温度均为 0.1</text></a><a href="#fn6" class="node L" aria-label="三项相加 · 确保优化器只推进新评分器"><title>三项相加 · 确保优化器只推进新评分器</title><rect x="315.0" y="808" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">三项相加</text><text x="470" y="861" font-size="14" text-anchor="middle" fill="#603887">仅评分器更新 · clip 5</text></a></svg>
+</div>
+<figcaption>同一行的轨迹、分项、总分和 ADE 必须同序。外层模型进入 train 后仍把冻结生成器设回 eval。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;当前帧和历史&lt;br/&gt;四帧八摄&quot;]
+    b[&quot;同一 token 的缓存&lt;br/&gt;64 条轨迹 + 七列指标&quot;]
+    c[&quot;frozen_bev&lt;br/&gt;生成器 eval · no_grad&quot;]
+    d[&quot;固定 poses64&lt;br/&gt;[B,64,8,3]&quot;]
+    e[&quot;官方指标与 ADE&lt;br/&gt;[B,64,7] / [B,64]&quot;]
+    f[&quot;全局图像表示&lt;br/&gt;16² token&quot;]
+    g[&quot;局部与轨迹表示&lt;br/&gt;每条 72 点 + 状态&quot;]
+    h[&quot;当前命令&lt;br/&gt;独立置空&quot;]
+    i[&quot;InteractionBlock × 2&lt;br/&gt;交叉注意力 → 候选互读&quot;]
+    j[&quot;五个子头&lt;br/&gt;NC · DAC · EP · TTC · C&quot;]
+    k[&quot;模仿头&lt;br/&gt;门控命令 → 64 logits&quot;]
+    l[&quot;BCE&lt;br/&gt;5 列均值&quot;]
+    m[&quot;listwise_score&lt;br/&gt;可微的 S&quot;]
+    n[&quot;软模仿交叉熵&lt;br/&gt;σ = 0.5 m&quot;]
+    o[&quot;列表 KL&lt;br/&gt;PDMS 与 S 的温度均为 0.1&quot;]
+    p[&quot;三项相加&lt;br/&gt;仅评分器更新 · clip 5&quot;]
+    a --&gt; c
+    b --&gt; d
+    b --&gt; e
+    c -.-&gt; f
+    c -.-&gt; g
+    d -.-&gt; g
+    f --&gt; i
+    g --&gt; i
+    h --&gt; k
+    i --&gt; j
+    i --&gt; k
+    j --&gt; l
+    j --&gt; m
+    k --&gt; m
+    k --&gt; n
+    e --&gt; l
+    e --&gt; n
+    e --&gt; o
+    m --&gt; o
+    l --&gt; p
+    n --&gt; p
+    o --&gt; p</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>BEV 和位姿都 detach。只有新评分器更新，候选的位置、顺序以及视觉特征保持冻结。排名损失也经综合分进入模仿头。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="navsim_depth.html">V2 · Depth · NAVSIM Depth</a></div>
+<p>加载 Depth 第 8 轮 EMA，整网 eval、requires_grad=False，无 BN 重校准。新建 3,665,958 参数的打分器。原质量头和原选轨走廊均不参与新分数。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/navsim_depth_listwise_scorer.json">configs/e2e/navsim_depth_listwise_scorer.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>绑定候选行和标签列</b><code>validate_arrays</code></div>
+</a><a href="#fn2"><span>02</span><div><b>冻结到底包括哪些状态</b><code>NavsimListwisePlanner.__init__</code></div>
+</a><a href="#fn3"><span>03</span><div><b>一条候选构成一个查询</b><code>NavsimListwiseScorer.forward</code></div>
+</a><a href="#fn4"><span>04</span><div><b>算清交叉注意力和自注意力的轴</b><code>InteractionBlock.__init__</code></div>
+</a><a href="#fn7"><span>05</span><div><b>从五个预测恢复可微的综合分</b><code>listwise_score</code></div>
+</a><a href="#fn5"><span>06</span><div><b>先算概率，再检查 KL 的方向</b><code>listwise_losses</code></div>
+</a><a href="#fn6"><span>07</span><div><b>确保优化器只推进新评分器</b><code>main</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">generator.eval().requires_grad_(False)
+bev = frozen_bev(x)
+poses, metrics, ade = y.poses64, y.metrics, y.ade
+out = scorer(bev, poses, x.ego_status, x.command, command_null)
+S = listwise_score(out.z_sub, out.z_im)
+sub = BCEWithLogits(out.z_sub, metrics[..., :5])
+P = softmax(metrics[..., 6] / 0.1, dim=-1)
+rank = mean(sum_last(P * (log(P) - log_softmax(S / 0.1))))
+im = soft_CE(softmax(-ade**2 / 0.5), out.z_im)
+scorer_step_and_ema(sub + rank + im, clip=5)</pre><p class="note">逐帧打乱 64 条候选时，要对轨迹和两套监督同步重排。关闭随机置空后，输出应按相同顺序置换，三个标量损失保持不变。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>训练表与候选身份</h2>
+<p>对每个 token 固化轨迹和分数，按 256 个 token 分片并核对校验和。计算官方标签时每个候选分别与参考轨迹成对评分，维持进度归一规则。训练在线取冻结 BEV，使用缓存里的标准候选，避免重新生成的浮点差异改变监督对应关系。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>候选</td><td>[B,64,8,3] FP32</td><td>x、y、yaw。ADE [B,64] 是 8 步 xy 欧氏误差均值，单位 m。</td></tr>
+<tr><td>官方指标</td><td>[B,64,7]</td><td>NC、DAC、EP、TTC、Comfort、DDC、PDMS。EP 在 TTC 前，和 Base 质量头的通道顺序不同。</td></tr>
+<tr><td>取列规则</td><td>前 5 列做子项，第 7 列做排序</td><td>DDC 单独系数为 0。没有新增第六个预测头，也没有混入原打分残差。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>怎样表示同一帧的 64 条路</h2>
+<p>每条轨迹构造一个 token，局部读取刻画车身附近的内容，全局读取提供场景背景，候选自注意力使每条轨迹能与同帧其他轨迹比较。</p>
+<figure><strong>局部采样模板 · 车体坐标</strong><svg viewBox="0 0 680 230" role="img" aria-label="局部采样模板 · 车体坐标" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots4" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots4)"/><rect x="165" y="81" width="200" height="80" rx="14" fill="#e1edf2" stroke="#65859b" stroke-width="1.5"/><path d="M45 121H647 M205 25V217" stroke="#7898a6" stroke-dasharray="4 4"/><text x="645" y="111" text-anchor="end" fill="#19364b" font-size="15">+x</text><text x="186" y="26" text-anchor="middle" fill="#19364b" font-size="15">+y</text><text x="185.0" y="18" text-anchor="middle" fill="#19364b" font-size="15">-0.5 m</text><circle cx="185.0" cy="161" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="185.0" cy="121" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="185.0" cy="81" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><text x="265.0" y="18" text-anchor="middle" fill="#19364b" font-size="15">1.5 m</text><circle cx="265.0" cy="161" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="265.0" cy="121" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="265.0" cy="81" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><text x="345.0" y="18" text-anchor="middle" fill="#19364b" font-size="15">3.5 m</text><circle cx="345.0" cy="161" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="345.0" cy="121" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><circle cx="345.0" cy="81" r="6.4" fill="#008674" stroke="white" stroke-width="2"/><text x="70" y="166" text-anchor="end" fill="#19364b" font-size="15">-1 m</text><text x="70" y="126" text-anchor="end" fill="#19364b" font-size="15">0 m</text><text x="70" y="86" text-anchor="end" fill="#19364b" font-size="15">1 m</text></svg>
+<figcaption>后轴参考点周围九点，八步共 72 点。先在冻结 BEV 上采样，再用可训练层压缩，免去对采样位置求导。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>轨迹与局部</td><td>32→1024→256，2304→256</td><td>每步 [x/50,y/50,sinθ,cosθ]。局部每点 256→32，8×9×32=2304。再加 [vx,vy,ax,ay,0] 的 5→128→256 编码。</td></tr>
+<tr><td>全局</td><td>平均池化至 16²，加线性坐标编码</td><td>两层 Pre-LN 交互，每层为 8 头交叉注意力、8 头候选自注意力和 1024 宽 FFN，残差连接，注意力 dropout 0。</td></tr>
+<tr><td>分支</td><td>5 个独立 256→256→1 头</td><td>四维命令带 0.4 dropout 与缺失位，只通过 sigmoid 门加入模仿头。其余子头不接收指令。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s3"><h2><em>03</em>三个目标如何分工</h2>
+<p>子项对齐绝对值，KL 约束组内相对次序，模仿项保留专家偏好。训练与推理使用同一 S，采用 log-sigmoid 与 logsumexp 避免小概率相乘下溢。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>listwise_losses · 排名梯度怎样同时流向两类头</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 546" role="group" aria-label="listwise_losses · 排名梯度怎样同时流向两类头" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 255 94 255 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 81 C685 110 685 94 685 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 195 C255 224 234 208 234 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 195 C685 224 276 208 276 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 309 C255 338 449 322 449 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 309 C685 338 491 322 491 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M470 423 C470 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn3" class="node M" aria-label="子项 z_sub · 一条候选构成一个查询"><title>子项 z_sub · 一条候选构成一个查询</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">子项 z_sub</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#00594f">64 × 5</text></a><a href="#fn3" class="node M" aria-label="模仿 z_im · 一条候选构成一个查询"><title>模仿 z_im · 一条候选构成一个查询</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">模仿 z_im</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#00594f">64</text></a><a href="#fn7" class="node M" aria-label="logsigmoid 与加权和 · 从五个预测恢复可微的综合分"><title>logsigmoid 与加权和 · 从五个预测恢复可微的综合分</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">logsigmoid 与加权和</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">NC · DAC · 5∶5∶2</text></a><a href="#fn7" class="node M" aria-label="log_softmax · 从五个预测恢复可微的综合分"><title>log_softmax · 从五个预测恢复可微的综合分</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">log_softmax</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#00594f">沿候选维 · 权重 0.01</text></a><a href="#fn7" class="node M" aria-label="预测综合分 S · 从五个预测恢复可微的综合分"><title>预测综合分 S · 从五个预测恢复可微的综合分</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">预测综合分 S</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#00594f">除 0.1 后取 log_softmax</text></a><a href="#fn5" class="node I" aria-label="PDMS 真实分布 P · 先算概率，再检查 KL 的方向"><title>PDMS 真实分布 P · 先算概率，再检查 KL 的方向</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">PDMS 真实分布 P</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#1f4763">同温度 · 官方第 7 列</text></a><a href="#fn5" class="node L" aria-label="KL(P ‖ Q) · 先算概率，再检查 KL 的方向"><title>KL(P ‖ Q) · 先算概率，再检查 KL 的方向</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">KL(P ‖ Q)</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#603887">先对 64 项求和</text></a><a href="#fn5" class="node L" aria-label="mean_B · 先算概率，再检查 KL 的方向"><title>mean_B · 先算概率，再检查 KL 的方向</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">mean_B</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">加入独立的 BCE 和模仿 CE</text></a></svg>
+</div>
+<figcaption>只画 KL 子图。即使关掉独立模仿 CE，S 中仍含模仿分，KL 仍会更新模仿头。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;子项 z_sub&lt;br/&gt;64 × 5&quot;]
+    b[&quot;模仿 z_im&lt;br/&gt;64&quot;]
+    c[&quot;logsigmoid 与加权和&lt;br/&gt;NC · DAC · 5∶5∶2&quot;]
+    d[&quot;log_softmax&lt;br/&gt;沿候选维 · 权重 0.01&quot;]
+    e[&quot;预测综合分 S&lt;br/&gt;除 0.1 后取 log_softmax&quot;]
+    f[&quot;PDMS 真实分布 P&lt;br/&gt;同温度 · 官方第 7 列&quot;]
+    g[&quot;KL(P ‖ Q)&lt;br/&gt;先对 64 项求和&quot;]
+    h[&quot;mean_B&lt;br/&gt;加入独立的 BCE 和模仿 CE&quot;]
+    a --&gt; c
+    b --&gt; d
+    c --&gt; e
+    d --&gt; e
+    e --&gt; g
+    f --&gt; g
+    g --&gt; h</pre></details>
+</figure>
+<div class="eq"><div>S = log NC + log DAC + log((5EP + 5TTC + 2Comfort)/12) + 0.01 log p_im</div>
+ <div>L = BCE_logits(z_sub, y₁:₅) + KL(softmax(PDMS/0.1) ‖ softmax(S/0.1))</div>
+ <div>    + CE(softmax(−ADE²/(2·0.5²)), z_im)</div>
+</div>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>排序温度</td><td>τ_GT=τ_S=0.1</td><td>固定配方，分差 0.10 对应目标概率比 e，强调高分候选。</td></tr>
+<tr><td>模仿尺度</td><td>σ=0.5 m</td><td>同帧以距离高斯权重归一，允许多个接近专家的候选分摊质量。</td></tr>
+<tr><td>损失比例</td><td>1∶1∶1</td><td>梯度审计中 rank / sub 范数比 1.683521，处于既定 [0.1,10] 范围。验证量级，不证明最优。</td></tr>
+</tbody>
+</table>
+</div>
+<figure><strong>完整 navtrain-val · EMA PDMS</strong><svg viewBox="0 0 680 230" role="img" aria-label="完整 navtrain-val · EMA PDMS" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots5" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots5)"/><text x="65" y="195.0" text-anchor="end" fill="#19364b" font-size="13">0.850</text><path d="M75 190.0H635" stroke="#d1dfe5"/><text x="65" y="123.00000000000026" text-anchor="end" fill="#19364b" font-size="13">0.866</text><path d="M75 118.00000000000026H635" stroke="#d1dfe5"/><text x="65" y="51.0" text-anchor="end" fill="#19364b" font-size="13">0.882</text><path d="M75 46.0H635" stroke="#d1dfe5"/><polyline stroke="#087f74" stroke-width="3" fill="none" points="75.0,190.0 155.0,102.37771073448009 235.0,71.82658621598414 315.0,61.10498045498073 395.0,46.0 475.0,47.04505616116171 555.0,49.96386009182669 635.0,46.50688174137767"/><circle fill="#087f74" cx="75.0" cy="190.0" r="5"><title>Ep 1 · 0.850393</title></circle><text x="75.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E1</text><text x="75.0" y="177.0" text-anchor="middle" fill="#006956" font-size="14">0.8504</text><circle fill="#087f74" cx="155.0" cy="102.37771073448009" r="5"><title>Ep 2 · 0.869490</title></circle><text x="155.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E2</text><circle fill="#087f74" cx="235.0" cy="71.82658621598414" r="5"><title>Ep 3 · 0.876148</title></circle><text x="235.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E3</text><circle fill="#087f74" cx="315.0" cy="61.10498045498073" r="5"><title>Ep 4 · 0.878485</title></circle><text x="315.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E4</text><circle fill="#087f74" cx="395.0" cy="46.0" r="5"><title>Ep 5 · 0.881777</title></circle><text x="395.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E5</text><text x="395.0" y="33.0" text-anchor="middle" fill="#006956" font-size="14">0.8818</text><circle fill="#087f74" cx="475.0" cy="47.04505616116171" r="5"><title>Ep 6 · 0.881549</title></circle><text x="475.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E6</text><circle fill="#087f74" cx="555.0" cy="49.96386009182669" r="5"><title>Ep 7 · 0.880913</title></circle><text x="555.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E7</text><circle fill="#087f74" cx="635.0" cy="46.50688174137767" r="5"><title>Ep 8 · 0.881666</title></circle><text x="635.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E8</text><text x="635.0" y="33.50688174137767" text-anchor="middle" fill="#006956" font-size="14">0.8817</text></svg>
+<figcaption>来源为 depth_listwise_scorer.md 的逐轮表。最高分在第 5 轮，训练持续到第 8 轮。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>两个候选的 KL 和分数梯度</strong><label><span>官方分 A</span><input aria-label="官方分 A" type="range" min="0" max="1" step="0.01" value="0.9"><b>0.9</b></label>
+<label><span>官方分 B</span><input aria-label="官方分 B" type="range" min="0" max="1" step="0.01" value="0.8"><b>0.8</b></label>
+<label><span>预测 S_A−S_B</span><input aria-label="预测 S_A−S_B" type="range" min="-0.5" max="0.5" step="0.01" value="-0.1"><b>-0.1</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。缩小为两条候选，温度都为 0.1。将预测差设置成官方差时，KL 与两项导数同时为零。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ let p=sig((a-b)/.1),q=sig(c/.1);show('P(A) =',fmt(p),'Q(A) =',fmt(q));show('KL(P ‖ Q) =',fmt(p*log(p/q)+(1-p)*log((1-p)/(1-q))));show('对 S_A 的导数',fmt((q-p)/.1),'对 S_B 的导数',fmt((p-q)/.1))
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>绑定候选行和标签列</h3>
+<div class="signature">validate_arrays(arrays, tokens, scored=False)</div>
+<p>在分片中同时校验 token 顺序、重复项、候选 [N,64,8,3]、原分 [N,64]、最优下标 [N] 和七列官方标签。重新用前两维坐标计算 ADE，与缓存逐元素比较，绝对容差 10⁻⁵。</p>
+<div class="explain">若将候选重排，第 k 条的 poses、ADE 和 metrics 必须共享相同置换。只重排轨迹会产生合法形状和有限损失，却让标签失去含义。原 selected 应等于原分 argmax。</div>
+<details><summary>对照实现　listwise_cache.py · L86–110</summary>
+<div class="file"><a href="../../env/e2e/listwise_cache.py">env/e2e/listwise_cache.py</a></div>
+<pre><i>  86</i> def validate_arrays(arrays, tokens, scored=False):
+<i>  87</i>     n = len(tokens)
+<i>  88</i>     if arrays[&#x27;tokens&#x27;].tolist() != list(tokens) or len(set(tokens)) != n:
+<i>  89</i>         raise ValueError(&#x27;Token/order mismatch&#x27;)
+<i>  90</i>     expected = {&#x27;poses64&#x27;: (n, 64, 8, 3), &#x27;target&#x27;: (n, 8, 3), &#x27;ade&#x27;: (n, 64),
+<i>  91</i>                 &#x27;selected&#x27;: (n,), &#x27;native_score&#x27;: (n, 64), &#x27;ego_status&#x27;: (n, 4), &#x27;command&#x27;: (n, 4)}
+<i>  92</i>     if scored:
+<i>  93</i>         expected[&#x27;metrics&#x27;] = (n, 64, 7)
+<i>  94</i>         if arrays[&#x27;metric_names&#x27;].tolist() != list(METRICS):
+<i>  95</i>             raise ValueError(&#x27;Metric column order mismatch&#x27;)
+<i>  96</i>     for key, shape in expected.items():
+<i>  97</i>         x = arrays[key]
+<i>  98</i>         if x.shape != shape or not np.isfinite(x).all():
+<i>  99</i>             raise ValueError(f&#x27;Invalid {key}: {x.shape}&#x27;)
+<i> 100</i>     if not np.issubdtype(arrays[&#x27;selected&#x27;].dtype, np.integer):
+<i> 101</i>         raise ValueError(&#x27;Noninteger candidate index&#x27;)
+<i> 102</i>     if not np.array_equal(arrays[&#x27;selected&#x27;], arrays[&#x27;native_score&#x27;].argmax(-1)):
+<i> 103</i>         raise ValueError(&#x27;Native selection mismatch&#x27;)
+<i> 104</i>     ade = np.linalg.norm(arrays[&#x27;poses64&#x27;][..., :2] - arrays[&#x27;target&#x27;][:, None, :, :2], axis=-1).mean(-1)
+<i> 105</i>     if not np.allclose(ade, arrays[&#x27;ade&#x27;], rtol=0, atol=1e-5):
+<i> 106</i>         raise ValueError(&#x27;ADE mismatch&#x27;)
+<i> 107</i>     if scored and ((arrays[&#x27;metrics&#x27;] &lt; 0).any() or (arrays[&#x27;metrics&#x27;] &gt; 1).any()):
+<i> 108</i>         raise ValueError(&#x27;Metric range invalid&#x27;)
+<i> 109</i>
+<i> 110</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">→ 冻结到底包括哪些状态</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>02</em>冻结到底包括哪些状态</h3>
+<div class="signature">NavsimListwisePlanner.__init__(generator, scorer=None)<br>NavsimListwisePlanner.train(mode=True)<br>NavsimListwisePlanner.frozen_bev(features)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="navsim_base.html#fn2" title="V2 · Base · 从单卡四个样本算到时序层">self.generator.encode_bev() ↗ V2 · Base</a><a class="call" href="#fn3" title="一条候选构成一个查询">self.scorer() ↓</a></div>
+<p>外层 train() 会递归切换子模块，包装器必须再把生成器设回 eval。requires_grad_(False) 排除参数梯度，no_grad 禁止记录前向图，eval 关闭随机分支和 BN 统计更新。三者处理的是不同问题。</p>
+<div class="explain">核对一次 step 前后 generator.state_dict() 全部条目，含 BN buffers。另检查所有 generator 参数 grad=None，评分器所有待训参数均有有限梯度。</div>
+<details><summary>对照实现　navsim_listwise_planner.py · L8–30</summary>
+<div class="file"><a href="../../mmdet3d/models/navsim_listwise_planner.py">mmdet3d/models/navsim_listwise_planner.py</a></div>
+<pre><i>   8</i> class NavsimListwisePlanner(nn.Module):
+<i>   9</i>     def __init__(self, generator, scorer=None):
+<i>  10</i>         super().__init__()
+<i>  11</i>         self.generator = generator.requires_grad_(False).eval()
+<i>  12</i>         self.scorer = NavsimListwiseScorer() if scorer is None else scorer
+<i>  13</i>
+<i>  14</i>     def train(self, mode=True):
+<i>  15</i>         super().train(mode)
+<i>  16</i>         self.generator.eval()
+<i>  17</i>         return self
+<i>  18</i>
+<i>  19</i>     @torch.no_grad()
+<i>  20</i>     def frozen_bev(self, features):
+<i>  21</i>         self.generator.eval()
+<i>  22</i>         return <a class="call" href="navsim_base.html#fn2" title="V2 · Base · 从单卡四个样本算到时序层">self.generator.encode_bev</a>(features).detach()
+<i>  23</i>
+<i>  24</i>     @torch.no_grad()
+<i>  25</i>     def online(self, features):
+<i>  26</i>         self.generator.eval()
+<i>  27</i>         return self.generator(features, return_details=True)
+<i>  28</i>
+<i>  29</i>     def forward(self, features, canonical_poses):
+<i>  30</i>         return <a class="call" href="#fn3" title="一条候选构成一个查询">self.scorer</a>(self.frozen_bev(features), canonical_poses.detach(), features[&#x27;ego_status&#x27;], features[&#x27;command&#x27;])</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 绑定候选行和标签列</a><a href="#fn3">→ 一条候选构成一个查询</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>03</em>一条候选构成一个查询</h3>
+<div class="signature">NavsimListwiseScorer.forward(bev, poses, ego_status, command, command_null=None)<br>NavsimListwiseScorer.body_points(poses)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev() ↗ V1</a><a class="call" href="#fn4" title="算清交叉注意力和自注意力的轴">block() ↓</a><a class="call" href="#fn7" title="从五个预测恢复可微的综合分">listwise_score() ↓</a></div>
+<p>原始米制 xy 负责旋转后的模板采样，除以 50 的 xy 只负责 MLP 特征。将局部 8×9×256 先逐点压到 32，再展平 2304。BEV 平均池化每 8×8 个格为一个全局 token，线性位置取 x/8−15/16、y 同理。</p>
+<div class="explain">先把归一化 xy 拿去采样会让全部候选挤在原点附近。核对 25 m 的点送轨迹 MLP 时为 0.5，送 sample_bev 时仍为 25。</div>
+<details><summary>对照实现　navsim_listwise_scorer.py · L65–97</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py">mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py</a></div>
+<pre><i>  65</i>         self.register_buffer(&#x27;global_coords&#x27;, torch.stack((x, y), -1).reshape(256, 2).float() / 8 - 15 / 16)
+<i>  66</i>
+<i>  67</i>     def body_points(self, poses):
+<i>  68</i>         yaw = poses[..., 2, None]
+<i>  69</i>         offsets = self.body_offsets
+<i>  70</i>         rotated = torch.stack((offsets[:, 0] * yaw.cos() - offsets[:, 1] * yaw.sin(),
+<i>  71</i>                                offsets[:, 0] * yaw.sin() + offsets[:, 1] * yaw.cos()), -1)
+<i>  72</i>         return poses[..., None, :2] + rotated
+<i>  73</i>
+<i>  74</i>     def forward(self, bev, poses, ego_status, command, command_null=None):
+<i>  75</i>         # Sample detached BEV before the learned projection: no grid_sample backward,
+<i>  76</i>         # no coordinate optimization and no gradients to the frozen generator.
+<i>  77</i>         bev, poses = bev.detach(), poses.detach()
+<i>  78</i>         xy, yaw = poses[..., :2] / 50., poses[..., 2:3]
+<i>  79</i>         q = self.trajectory(torch.cat((xy, yaw.sin(), yaw.cos()), -1).flatten(2))
+<i>  80</i>         local = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev</a>(bev, self.body_points(poses))
+<i>  81</i>         q = q + self.local_embed(self.local_reduce(local).flatten(2))
+<i>  82</i>         null_ego = torch.zeros_like(ego_status[:, :1])
+<i>  83</i>         q = q + self.ego_embed(torch.cat((ego_status, null_ego), -1))[:, None]
+<i>  84</i>         glob = F.adaptive_avg_pool2d(bev, (16, 16)).flatten(2).transpose(1, 2)
+<i>  85</i>         glob = self.global_embed(glob) + self.global_position(self.global_coords)[None]
+<i>  86</i>         for block in self.blocks:
+<i>  87</i>             q = <a class="call" href="#fn4" title="算清交叉注意力和自注意力的轴">block</a>(q, glob)
+<i>  88</i>         q = self.out_norm(q)
+<i>  89</i>         z_sub = torch.cat([head(q) for head in self.sub_heads], -1)
+<i>  90</i>         if command_null is None:
+<i>  91</i>             command_null = torch.zeros_like(command[:, :1])
+<i>  92</i>             if self.training:
+<i>  93</i>                 command_null = (torch.rand_like(command_null) &lt; self.command_dropout).to(command)
+<i>  94</i>         cmd = self.command_norm(self.command_embed(torch.cat((command * (1 - command_null), command_null), -1)))[:, None]
+<i>  95</i>         z_im = self.im_head(q + self.command_gate(cmd).sigmoid() * cmd)[..., 0]
+<i>  96</i>         score = <a class="call" href="#fn7" title="从五个预测恢复可微的综合分">listwise_score</a>(z_sub, z_im)
+<i>  97</i>         return dict(z_sub=z_sub, z_im=z_im, score=score, selected=score.argmax(-1))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 冻结到底包括哪些状态</a><a href="#fn4">→ 算清交叉注意力和自注意力的轴</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>04</em>算清交叉注意力和自注意力的轴</h3>
+<div class="signature">InteractionBlock.__init__(self)<br>InteractionBlock.forward(q, global_tokens)</div>
+<p>B=8，交叉注意力每头分数为 [8,64,256]，每条候选读一遍全局。接下来将更新后的 64 个 token 自身作为 Q、K、V，每头分数 [8,64,64]。最后逐候选过 FFN。第二个 block 不共享第一个的参数。</p>
+<div class="explain">这里没有独立的候选编号 embedding。固定 eval 时同步置换 64 条输入，输出应以相同置换变化，池化结果和 ego 条件则不变。</div>
+<details><summary>对照实现　navsim_listwise_scorer.py · L26–43</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py">mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py</a></div>
+<pre><i>  26</i> class InteractionBlock(nn.Module):
+<i>  27</i>     def __init__(self):
+<i>  28</i>         super().__init__()
+<i>  29</i>         self.cross_norm = nn.LayerNorm(256)
+<i>  30</i>         self.kv_norm = nn.LayerNorm(256)
+<i>  31</i>         self.cross = nn.MultiheadAttention(256, 8, dropout=0., batch_first=True)
+<i>  32</i>         self.self_norm = nn.LayerNorm(256)
+<i>  33</i>         self.self_attn = nn.MultiheadAttention(256, 8, dropout=0., batch_first=True)
+<i>  34</i>         self.ffn_norm = nn.LayerNorm(256)
+<i>  35</i>         self.ffn = mlp(256, 1024, 256)
+<i>  36</i>
+<i>  37</i>     def forward(self, q, global_tokens):
+<i>  38</i>         context = self.kv_norm(global_tokens)
+<i>  39</i>         q = q + self.cross(self.cross_norm(q), context, context, need_weights=False)[0]
+<i>  40</i>         normalized = self.self_norm(q)
+<i>  41</i>         q = q + self.self_attn(normalized, normalized, normalized, need_weights=False)[0]
+<i>  42</i>         return q + self.ffn(self.ffn_norm(q))
+<i>  43</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 一条候选构成一个查询</a><a href="#fn7">→ 从五个预测恢复可微的综合分</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>05</em>从五个预测恢复可微的综合分</h3>
+<div class="signature">listwise_score(z_sub, z_im)</div>
+<p>对五个 logit 逐项做 logsigmoid。后三项分别加 log5、log5、log2，再用 logsumexp 求和并减 log12。NC 与 DAC 是乘性系数，所以各自直接加 log 概率。模仿头沿候选维做 log_softmax 再乘 0.01。</p>
+<div class="explain">若五个 logit 全为 0 且 64 条模仿值相同，每条 S=3log(0.5)−0.01log64，约 −2.12103。排序分布应均匀，若 EP 与 TTC 等权，单看 S 查不出这两列被调换，需检查逐列 BCE。</div>
+<details><summary>对照实现　navsim_listwise_scorer.py · L17–23</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py">mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py</a></div>
+<pre><i>  17</i> def listwise_score(z_sub, z_im):
+<i>  18</i>     &quot;&quot;&quot;The sole training/inference S; no DDC, corridor or residual score.&quot;&quot;&quot;
+<i>  19</i>     if z_sub.shape[-1] != 5 or z_sub.shape[:-1] != z_im.shape:
+<i>  20</i>         raise ValueError(&#x27;Expected NC/DAC/EP/TTC/Comfort and one imitation logit&#x27;)
+<i>  21</i>     logq = F.logsigmoid(z_sub.float())
+<i>  22</i>     weighted = logq[..., 2:5] + logq.new_tensor([5., 5., 2.]).log()
+<i>  23</i>     return logq[..., 0] + logq[..., 1] + torch.logsumexp(weighted, -1) - math.log(12.) + .01 * F.log_softmax(z_im.float(), -1)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 算清交叉注意力和自注意力的轴</a><a href="#fn5">→ 先算概率，再检查 KL 的方向</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>06</em>先算概率，再检查 KL 的方向</h3>
+<div class="signature">listwise_losses(output, metrics, ade, tau_gt=0.1, tau_s=0.1, sigma=0.5)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn7" title="从五个预测恢复可微的综合分">listwise_score() ↓</a></div>
+<p>记 P=softmax(PDMS/τ_GT)，Q=softmax(S/τ_S)，则 KL(P‖Q)=ΣP(logP−logQ)。单帧对 S 的导数为 (Q−P)/τ_S。模型过度偏好某候选时对应导数为正，梯度下降会压低它。</p>
+<div class="explain">常见错误是把 P 与 Q 对换、先把 PDMS 取对数或把 KL 除以 64。代码先 sum 候选再 mean 样本；子项 BCE 则对 B×64×5 全均值。</div>
+<details><summary>对照实现　navsim_listwise_losses.py · L8–23</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_listwise_losses.py">mmdet3d/models/fbbev/planner_head/navsim_listwise_losses.py</a></div>
+<pre><i>   8</i> def imitation_target(ade, sigma=.5):
+<i>   9</i>     return F.softmax(-ade.float().square() / (2 * sigma ** 2), -1)
+<i>  10</i>
+<i>  11</i>
+<i>  12</i> def listwise_losses(output, metrics, ade, tau_gt=.1, tau_s=.1, sigma=.5):
+<i>  13</i>     if metrics.shape[-1] != 7:
+<i>  14</i>         raise ValueError(&#x27;Expected official NC,DAC,EP,TTC,Comfort,DDC,PDMS cache&#x27;)
+<i>  15</i>     z_sub, z_im = output[&#x27;z_sub&#x27;].float(), output[&#x27;z_im&#x27;].float()
+<i>  16</i>     score = <a class="call" href="#fn7" title="从五个预测恢复可微的综合分">listwise_score</a>(z_sub, z_im)
+<i>  17</i>     sub = F.binary_cross_entropy_with_logits(z_sub, metrics[..., :5].float())
+<i>  18</i>     gt_log = F.log_softmax(metrics[..., 6].float() / tau_gt, -1)
+<i>  19</i>     pred_log = F.log_softmax(score / tau_s, -1)
+<i>  20</i>     rank = (gt_log.exp() * (gt_log - pred_log)).sum(-1).mean()
+<i>  21</i>     im = -(imitation_target(ade, sigma) * F.log_softmax(z_im, -1)).sum(-1).mean()
+<i>  22</i>     return dict(sub=sub, rank=rank, im=im, total=sub + rank + im)
+<i>  23</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 从五个预测恢复可微的综合分</a><a href="#fn6">→ 确保优化器只推进新评分器</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>07</em>确保优化器只推进新评分器</h3>
+<div class="signature">main()</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="冻结到底包括哪些状态">ddp() ↓</a><a class="call" href="#fn5" title="先算概率，再检查 KL 的方向">listwise_losses() ↓</a></div>
+<p>每次先取冻结 BEV 和缓存轨迹，每帧抽取一次 command_null，64 个候选共用。三项相加反传，裁剪前保存范数。检查生成器未进训练态后更新评分器，再把评分器参数以 0.001 比例混入 EMA。</p>
+<div class="explain">评分器训练批不完整时丢弃末尾 21 帧。每轮重新洗牌，验证不能复用该 drop_last。核对第 5 轮累计更新恰为 13,295。</div>
+<details><summary>对照实现　train_navsim_listwise.py · L165–181</summary>
+<div class="file"><a href="../../env/e2e/train_navsim_listwise.py">env/e2e/train_navsim_listwise.py</a></div>
+<pre><i> 165</i>             opt.zero_grad(set_to_none=True)
+<i> 166</i>             output = <a class="call" href="#fn2" title="冻结到底包括哪些状态">ddp</a>(bev, labels[&#x27;poses64&#x27;], x[&#x27;ego_status&#x27;], x[&#x27;command&#x27;], command_null)
+<i> 167</i>             losses = <a class="call" href="#fn5" title="先算概率，再检查 KL 的方向">listwise_losses</a>(output, labels[&#x27;metrics&#x27;], labels[&#x27;ade&#x27;])
+<i> 168</i>             losses[&#x27;total&#x27;].backward()
+<i> 169</i>             grad_norm = torch.nn.utils.clip_grad_norm_(model.scorer.parameters(), config[&#x27;gradient_clip&#x27;], error_if_nonfinite=True)
+<i> 170</i>             if any(p.grad is None or not torch.isfinite(p.grad).all() for p in model.scorer.parameters()):
+<i> 171</i>                 raise RuntimeError(&#x27;Missing or nonfinite scorer gradient&#x27;)
+<i> 172</i>             if any(p.grad is not None for p in model.generator.parameters()) or any(m.training for m in model.generator.modules()):
+<i> 173</i>                 raise RuntimeError(&#x27;Frozen generator entered training or received gradients&#x27;)
+<i> 174</i>             lr = learning_rate(update, config, updates_per_epoch)
+<i> 175</i>             for group in opt.param_groups:
+<i> 176</i>                 group[&#x27;lr&#x27;] = lr
+<i> 177</i>             opt.step()
+<i> 178</i>             with torch.no_grad():
+<i> 179</i>                 for dest, src in zip(ema.parameters(), model.scorer.parameters()):
+<i> 180</i>                     dest.lerp_(src, 1 - config[&#x27;ema_decay&#x27;])
+<i> 181</i>             update += 1</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 先算概率，再检查 KL 的方向</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>采样</td><td>4×8，seed 0，确定性 FP32/TF32</td><td>每轮打乱后丢弃尾部不完整批次，85,088/85,109 帧。8×2,659=21,272 次更新。</td></tr>
+<tr><td>专用优化器</td><td>AdamW 1e−4，WD 0.01，clip 5</td><td>只有评分器一个参数组，预热 500 步，余弦至 0.01 倍。EMA 0.999。</td></tr>
+<tr><td>选择</td><td>第 5 轮 EMA，13,295 步</td><td>逐轮比较完整 18,179 帧的官方查表分，锁定后仅此权重做 navtest。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">navtest PDMS 0.887721，相对 Depth 原生选择增加 0.6038 个百分点，按 log 配对的区间跨零。训练目标改善不足以证明跨场景稳定获益。</p>
+<div class="links"><a href="depth_listwise_scorer.md">实验记录 ↗</a><a href="../../env/e2e/listwise_cache.py">listwise_cache.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/navsim_depth_listwise_scorer.json</summary>
+<pre>{
+  &quot;schema&quot;: 1,
+  &quot;seed&quot;: 0,
+  &quot;stage1_root&quot;: &quot;work_dirs/e2e/navsim_depth_listwise_scorer&quot;,
+  &quot;stage1_identity&quot;: &quot;ceeb11fe74275f90477aa8bba5e53fffc1169a6a770264652c0b45e8e5bb8dfa&quot;,
+  &quot;train_manifest_sha256&quot;: &quot;7d10c62c41a508ed2262972f7b1b9463de2d2cd7ef52bf81978c1cb4dcfe5123&quot;,
+  &quot;val_manifest_sha256&quot;: &quot;7d50c2c5fad353a700b7b84d38cb79cc266874e3f75db80cf9ca74d5451db4df&quot;,
+  &quot;subscore_order&quot;: [&quot;NC&quot;, &quot;DAC&quot;, &quot;EP&quot;, &quot;TTC&quot;, &quot;Comfort&quot;],
+  &quot;scorer_parameters&quot;: 3665958,
+  &quot;ddc_weight&quot;: 0.0,
+  &quot;imitation_score_weight&quot;: 0.01,
+  &quot;residual&quot;: false,
+  &quot;command_dropout&quot;: 0.4,
+  &quot;tau_gt&quot;: 0.1,
+  &quot;tau_s&quot;: 0.1,
+  &quot;sigma_m&quot;: 0.5,
+  &quot;loss_weights&quot;: [1.0, 1.0, 1.0],
+  &quot;learning_rate&quot;: 0.0001,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;gradient_clip&quot;: 5.0,
+  &quot;global_batch&quot;: 32,
+  &quot;per_gpu_batch&quot;: 8,
+  &quot;physical_gpus&quot;: [4, 5, 6, 7],
+  &quot;workers_per_rank&quot;: 4,
+  &quot;epochs&quot;: 8,
+  &quot;warmup_updates&quot;: 500,
+  &quot;minimum_lr_ratio&quot;: 0.01,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;amp&quot;: false,
+  &quot;allow_tf32&quot;: true,
+  &quot;deterministic_algorithms&quot;: true,
+  &quot;checkpoint_selection&quot;: &quot;full_val_ema_PDMS&quot;,
+  &quot;native_alternative&quot;: {&quot;ddc_weight&quot;: 0.0, &quot;imitation_weight&quot;: 0.03, &quot;corridor_weight&quot;: 0.2},
+  &quot;stage2_updates&quot;: 100,
+  &quot;auto_release_rank_sub_ratio&quot;: [0.1, 10.0]
+}</pre></details>
+<details><summary>冻结控制与标准轨迹 <small>navsim_listwise_planner.py · L1–30</small></summary>
+<div class="file"><a href="../../mmdet3d/models/navsim_listwise_planner.py">mmdet3d/models/navsim_listwise_planner.py</a></div>
+<pre><i>   1</i> &quot;&quot;&quot;Freeze and lock the complete depth generator, including its native scorer.&quot;&quot;&quot;
+<i>   2</i> import torch
+<i>   3</i> from torch import nn
+<i>   4</i>
+<i>   5</i> from .fbbev.planner_head.navsim_listwise_scorer import NavsimListwiseScorer
+<i>   6</i>
+<i>   7</i>
+<i>   8</i> class NavsimListwisePlanner(nn.Module):
+<i>   9</i>     def __init__(self, generator, scorer=None):
+<i>  10</i>         super().__init__()
+<i>  11</i>         self.generator = generator.requires_grad_(False).eval()
+<i>  12</i>         self.scorer = NavsimListwiseScorer() if scorer is None else scorer
+<i>  13</i>
+<i>  14</i>     def train(self, mode=True):
+<i>  15</i>         super().train(mode)
+<i>  16</i>         self.generator.eval()
+<i>  17</i>         return self
+<i>  18</i>
+<i>  19</i>     @torch.no_grad()
+<i>  20</i>     def frozen_bev(self, features):
+<i>  21</i>         self.generator.eval()
+<i>  22</i>         return self.generator.encode_bev(features).detach()
+<i>  23</i>
+<i>  24</i>     @torch.no_grad()
+<i>  25</i>     def online(self, features):
+<i>  26</i>         self.generator.eval()
+<i>  27</i>         return self.generator(features, return_details=True)
+<i>  28</i>
+<i>  29</i>     def forward(self, features, canonical_poses):
+<i>  30</i>         return self.scorer(self.frozen_bev(features), canonical_poses.detach(), features[&#x27;ego_status&#x27;], features[&#x27;command&#x27;])</pre></details>
+<details><summary>局部模板与两个交互块 <small>navsim_listwise_scorer.py · L45–97</small></summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py">mmdet3d/models/fbbev/planner_head/navsim_listwise_scorer.py</a></div>
+<pre><i>  45</i> class NavsimListwiseScorer(nn.Module):
+<i>  46</i>     def __init__(self, command_dropout=.4):
+<i>  47</i>         super().__init__()
+<i>  48</i>         self.command_dropout = float(command_dropout)
+<i>  49</i>         self.trajectory = mlp(32, 1024, 256)
+<i>  50</i>         self.local_reduce = nn.Linear(256, 32)
+<i>  51</i>         self.local_embed = nn.Sequential(nn.Linear(8 * 9 * 32, 256), nn.LayerNorm(256), nn.ReLU())
+<i>  52</i>         self.global_embed = nn.Linear(256, 256)
+<i>  53</i>         self.global_position = nn.Linear(2, 256)
+<i>  54</i>         self.ego_embed = mlp(5, 128, 256)
+<i>  55</i>         self.blocks = nn.ModuleList([InteractionBlock(), InteractionBlock()])
+<i>  56</i>         self.out_norm = nn.LayerNorm(256)
+<i>  57</i>         self.sub_heads = nn.ModuleList([mlp(256, 256, 1) for _ in SUBSCORES])
+<i>  58</i>         self.command_embed = mlp(5, 128, 256)
+<i>  59</i>         self.command_norm = nn.LayerNorm(256)
+<i>  60</i>         self.command_gate = nn.Linear(256, 256)
+<i>  61</i>         self.im_head = nn.Sequential(nn.Linear(256, 256), nn.ReLU(), nn.Linear(256, 256), nn.ReLU(), nn.Linear(256, 1))
+<i>  62</i>         x, y = torch.meshgrid(torch.tensor([-.5, 1.5, 3.5]), torch.tensor([-1., 0., 1.]), indexing=&#x27;ij&#x27;)
+<i>  63</i>         self.register_buffer(&#x27;body_offsets&#x27;, torch.stack((x, y), -1).reshape(9, 2))
+<i>  64</i>         y, x = torch.meshgrid(torch.arange(16), torch.arange(16), indexing=&#x27;ij&#x27;)
+<i>  65</i>         self.register_buffer(&#x27;global_coords&#x27;, torch.stack((x, y), -1).reshape(256, 2).float() / 8 - 15 / 16)
+<i>  66</i>
+<i>  67</i>     def body_points(self, poses):
+<i>  68</i>         yaw = poses[..., 2, None]
+<i>  69</i>         offsets = self.body_offsets
+<i>  70</i>         rotated = torch.stack((offsets[:, 0] * yaw.cos() - offsets[:, 1] * yaw.sin(),
+<i>  71</i>                                offsets[:, 0] * yaw.sin() + offsets[:, 1] * yaw.cos()), -1)
+<i>  72</i>         return poses[..., None, :2] + rotated
+<i>  73</i>
+<i>  74</i>     def forward(self, bev, poses, ego_status, command, command_null=None):
+<i>  75</i>         # Sample detached BEV before the learned projection: no grid_sample backward,
+<i>  76</i>         # no coordinate optimization and no gradients to the frozen generator.
+<i>  77</i>         bev, poses = bev.detach(), poses.detach()
+<i>  78</i>         xy, yaw = poses[..., :2] / 50., poses[..., 2:3]
+<i>  79</i>         q = self.trajectory(torch.cat((xy, yaw.sin(), yaw.cos()), -1).flatten(2))
+<i>  80</i>         local = sample_bev(bev, self.body_points(poses))
+<i>  81</i>         q = q + self.local_embed(self.local_reduce(local).flatten(2))
+<i>  82</i>         null_ego = torch.zeros_like(ego_status[:, :1])
+<i>  83</i>         q = q + self.ego_embed(torch.cat((ego_status, null_ego), -1))[:, None]
+<i>  84</i>         glob = F.adaptive_avg_pool2d(bev, (16, 16)).flatten(2).transpose(1, 2)
+<i>  85</i>         glob = self.global_embed(glob) + self.global_position(self.global_coords)[None]
+<i>  86</i>         for block in self.blocks:
+<i>  87</i>             q = block(q, glob)
+<i>  88</i>         q = self.out_norm(q)
+<i>  89</i>         z_sub = torch.cat([head(q) for head in self.sub_heads], -1)
+<i>  90</i>         if command_null is None:
+<i>  91</i>             command_null = torch.zeros_like(command[:, :1])
+<i>  92</i>             if self.training:
+<i>  93</i>                 command_null = (torch.rand_like(command_null) &lt; self.command_dropout).to(command)
+<i>  94</i>         cmd = self.command_norm(self.command_embed(torch.cat((command * (1 - command_null), command_null), -1)))[:, None]
+<i>  95</i>         z_im = self.im_head(q + self.command_gate(cmd).sigmoid() * cmd)[..., 0]
+<i>  96</i>         score = listwise_score(z_sub, z_im)
+<i>  97</i>         return dict(z_sub=z_sub, z_im=z_im, score=score, selected=score.argmax(-1))</pre></details>
+<details><summary>冻结的生成器与数据集 <small>train_navsim_listwise.py · L112–119</small></summary>
+<div class="file"><a href="../../env/e2e/train_navsim_listwise.py">env/e2e/train_navsim_listwise.py</a></div>
+<pre><i> 112</i>     dataset = CanonicalDataset(config, &#x27;train&#x27;)
+<i> 113</i>     model = NavsimListwisePlanner(load_generator(dataset.manifest[&#x27;identity&#x27;], device)).to(device).train()
+<i> 114</i>     if sum(p.numel() for p in model.scorer.parameters()) != config[&#x27;scorer_parameters&#x27;]:
+<i> 115</i>         raise ValueError(&#x27;Scorer parameter count drift&#x27;)
+<i> 116</i>     frozen_digest = state_digest(model.generator)
+<i> 117</i>     ddp = DDP(model.scorer, device_ids=[device.index], broadcast_buffers=False)
+<i> 118</i>     ema = copy.deepcopy(model.scorer).requires_grad_(False).eval()
+<i> 119</i>     # Separate parameters avoid autograd.grad interacting with DDP&#x27;s reducer.</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

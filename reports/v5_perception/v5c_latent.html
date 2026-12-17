@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V5-C · 把八摄信息写入场景槽，再沿轨迹查询 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">双教师怎样对齐到同一块</a><a href="#s2">把 3,584 个位置压到 456 个场景槽</a><a href="#s3">把每个车身点送回八个相机</a><a href="#s4">地面流与障碍流为何分开</a><a href="#s5">两路在哪里汇合</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V5-C</span><em>NAVSIM</em><strong>场景编码与双高度采样</strong></div>
+
+<h1>把八摄信息写入场景槽，再沿轨迹查询</h1>
+
+<p class="lead">候选需要两类证据。全局读取回答周围场景怎样组织，局部读取回答这一个车身点在各个相机里是否真的可见。先分开跟踪两条数据路径，再看它们怎样共同训练生成器和评分器。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>SceneLatentV5CHead · 可见性采样与全局场景记忆</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 1002" role="group" aria-label="SceneLatentV5CHead · 可见性采样与全局场景记忆" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M183 81 C183 110 234 94 234 122" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M470 81 C470 110 276 94 276 122" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M756 81 C756 110 685 94 685 122" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M234 195 C234 224 183 208 183 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M664 195 C664 224 470 208 470 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M706 195 C706 224 756 208 756 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 309 C183 338 234 322 234 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 309 C470 338 276 322 276 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M756 309 C756 338 706 322 706 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M276 195 V208 H925 V338 H664 V350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 423 C255 452 255 436 255 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 423 C685 452 685 436 685 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M234 537 C234 566 449 550 449 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M664 537 C664 566 491 550 491 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 651 C470 680 255 664 255 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M410.0 729.0 H528.0" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M276 537 V550 H15 V680 H685 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M706 537 V550 H925 V680 H727 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M234 765 C234 794 255 778 255 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 765 C685 794 685 778 685 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 879 C255 908 449 892 449 920" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 879 C685 908 491 892 491 920" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node D" aria-label="DINOv3 · 32 × 56 · 先生成逐摄语义、特征和深度"><title>DINOv3 · 32 × 56 · 先生成逐摄语义、特征和深度</title><rect x="50.0" y="10" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="183" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">DINOv3 · 32 × 56</text><text x="183" y="63" font-size="14" text-anchor="middle" fill="#77460b">2 × 2 平均池化</text></a><a href="#fn2" class="node D" aria-label="Depth Pro 编码器 · 为什么不能把 68×120 当作等面积的原图"><title>Depth Pro 编码器 · 为什么不能把 68×120 当作等面积的原图</title><rect x="337.0" y="10" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">Depth Pro 编码器</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#77460b">68 × 120 面积对齐</text></a><a href="#fn1" class="node D" aria-label="光轴深度 · 先生成逐摄语义、特征和深度"><title>光轴深度 · 先生成逐摄语义、特征和深度</title><rect x="623.0" y="10" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="756" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">光轴深度</text><text x="756" y="63" font-size="14" text-anchor="middle" fill="#77460b">1080 × 1920</text></a><a href="#fn14" class="node M" aria-label="DualProjection · DualProjection 如何同时服务两个消费者"><title>DualProjection · DualProjection 如何同时服务两个消费者</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">DualProjection</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">双 LN → 768 → 256</text></a><a href="#fn3" class="node D" aria-label="median_shell · 深度回波怎样绑定像素位置"><title>median_shell · 深度回波怎样绑定像素位置</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">median_shell</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#77460b">64 × 112 中位数深度</text></a><a href="#fn11" class="node M" aria-label="raw_tokens · 在融合后复用同一幅视觉特征"><title>raw_tokens · 在融合后复用同一幅视觉特征</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">raw_tokens</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">3,584 × 256</text></a><a href="#fn3" class="node I" aria-label="global_points · 深度回波怎样绑定像素位置"><title>global_points · 深度回波怎样绑定像素位置</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">global_points</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#1f4763">4 × 4 内选点与反投影</text></a><a href="#fn7" class="node I" aria-label="标定与深度图 · 在两个高度投影同一个局部 xy"><title>标定与深度图 · 在两个高度投影同一个局部 xy</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">标定与深度图</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#1f4763">ego2cam · K · shell</text></a><a href="#fn5" class="node M" aria-label="SceneLatentEncoder · 从固定坐标构造可学场景变量"><title>SceneLatentEncoder · 从固定坐标构造可学场景变量</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">SceneLatentEncoder</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#00594f">456 个槽 · 两层交互</text></a><a href="#fn8" class="node M" aria-label="PerspectiveShellSampler · 分离三条可微性不同的路径"><title>PerspectiveShellSampler · 分离三条可微性不同的路径</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">PerspectiveShellSampler</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#00594f">两高度 · 八摄投影</text></a><a href="#fn6" class="node M" aria-label="场景记忆 · 推导两种注意力的张量形状"><title>场景记忆 · 推导两种注意力的张量形状</title><rect x="100.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">场景记忆</text><text x="255" y="519" font-size="14" text-anchor="middle" fill="#00594f">456 × 256</text></a><a href="#fn11" class="node M" aria-label="地面与障碍融合 · 在融合后复用同一幅视觉特征"><title>地面与障碍融合 · 在融合后复用同一幅视觉特征</title><rect x="530.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">地面与障碍融合</text><text x="685" y="519" font-size="14" text-anchor="middle" fill="#00594f">双状态 → 512 → 256</text></a><a href="#fn15" class="node M" aria-label="ShellControlLayer × 3 · ShellControlLayer 在每次精修中重复哪些操作"><title>ShellControlLayer × 3 · ShellControlLayer 在每次精修中重复哪些操作</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ShellControlLayer × 3</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">每层重查局部并更新控制</text></a><a href="#fn12" class="node M" aria-label="三层控制与轨迹 · 每层重查局部，场景槽只算一次"><title>三层控制与轨迹 · 每层重查局部，场景槽只算一次</title><rect x="100.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">三层控制与轨迹</text><text x="255" y="747" font-size="14" text-anchor="middle" fill="#00594f">V4 锚表 · 从零训练</text></a><a href="#fn16" class="node M" aria-label="ShellScorer · ShellScorer 把什么留到安全头之前"><title>ShellScorer · ShellScorer 把什么留到安全头之前</title><rect x="530.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">ShellScorer</text><text x="685" y="747" font-size="14" text-anchor="middle" fill="#00594f">独立评分 · 末层九点</text></a><a href="#fn17" class="node L" aria-label="V4 生成损失 · 进入共享的 training_forward 核对五项损失"><title>V4 生成损失 · 进入共享的 training_forward 核对五项损失</title><rect x="100.0" y="808" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="255" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">V4 生成损失</text><text x="255" y="861" font-size="14" text-anchor="middle" fill="#603887">rec · road · veh · smooth</text></a><a href="#fn17" class="node L" aria-label="V4 评分损失 · 进入共享的 training_forward 核对五项损失"><title>V4 评分损失 · 进入共享的 training_forward 核对五项损失</title><rect x="530.0" y="808" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="685" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">V4 评分损失</text><text x="685" y="861" font-size="14" text-anchor="middle" fill="#603887">安全 · 排序 · 模仿</text></a><a href="#fn13" class="node O" aria-label="AdamW · EMA · 用梯度分组检查两个分支是否参与训练"><title>AdamW · EMA · 用梯度分组检查两个分支是否参与训练</title><rect x="315.0" y="922" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="950" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">AdamW · EMA</text><text x="470" y="975" font-size="14" text-anchor="middle" fill="#cee9f4">31,920 次更新</text></a></svg>
+</div>
+<figcaption>场景槽在一次前向中编码一次。局部采样使用当前轨迹和不同模板，分别在三层生成器及末层评分器内部执行。图中共享节点表示同一模块和参数。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;DINOv3 · 32 × 56&lt;br/&gt;2 × 2 平均池化&quot;]
+    b[&quot;Depth Pro 编码器&lt;br/&gt;68 × 120 面积对齐&quot;]
+    c[&quot;光轴深度&lt;br/&gt;1080 × 1920&quot;]
+    d[&quot;DualProjection&lt;br/&gt;双 LN → 768 → 256&quot;]
+    e[&quot;median_shell&lt;br/&gt;64 × 112 中位数深度&quot;]
+    f[&quot;raw_tokens&lt;br/&gt;3,584 × 256&quot;]
+    g[&quot;global_points&lt;br/&gt;4 × 4 内选点与反投影&quot;]
+    h[&quot;标定与深度图&lt;br/&gt;ego2cam · K · shell&quot;]
+    i[&quot;SceneLatentEncoder&lt;br/&gt;456 个槽 · 两层交互&quot;]
+    j[&quot;PerspectiveShellSampler&lt;br/&gt;两高度 · 八摄投影&quot;]
+    k[&quot;场景记忆&lt;br/&gt;456 × 256&quot;]
+    l[&quot;地面与障碍融合&lt;br/&gt;双状态 → 512 → 256&quot;]
+    m[&quot;ShellControlLayer × 3&lt;br/&gt;每层重查局部并更新控制&quot;]
+    n[&quot;三层控制与轨迹&lt;br/&gt;V4 锚表 · 从零训练&quot;]
+    o[&quot;ShellScorer&lt;br/&gt;独立评分 · 末层九点&quot;]
+    p[&quot;V4 生成损失&lt;br/&gt;rec · road · veh · smooth&quot;]
+    q[&quot;V4 评分损失&lt;br/&gt;安全 · 排序 · 模仿&quot;]
+    r[&quot;AdamW · EMA&lt;br/&gt;31,920 次更新&quot;]
+    a -.-&gt; d
+    b -.-&gt; d
+    c -.-&gt; e
+    d --&gt; f
+    e --&gt; g
+    e --&gt; h
+    f --&gt; i
+    g --&gt; i
+    h --&gt; j
+    d --&gt; j
+    i --&gt; k
+    j --&gt; l
+    k --&gt; m
+    l --&gt; m
+    m --&gt; n
+    n -.-&gt; o
+    k --&gt; o
+    l --&gt; o
+    n --&gt; p
+    o --&gt; q
+    p --&gt; r
+    q --&gt; r</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>生成和评分共同更新视觉投影、场景编码器和局部采样器。图像双线性读取可传回坐标，地面门控与采样深度不求导，障碍分支保留查询深度梯度。教师不在训练图内。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="../v4_kinematic/kinematic.html">V4 · 运动学控制规划</a><a href="v5a_ego3d.html">V5-A · Ego3D RoPE</a></div>
+<p>沿用 V4 控制锚文件、积分、监督和选轨规则，以及 V5-A 的三轴旋转与每头一个路点的读取方式。教师固定，规划头全部从零训练。V4 EMA 摘要仅标识对照实验。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/navsim_v5c_latent.json">configs/e2e/navsim_v5c_latent.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>先生成逐摄语义、特征和深度</b><code>FrozenDualTeacherExtractor.forward</code></div>
+</a><a href="#fn2"><span>02</span><div><b>为什么不能把 68×120 当作等面积的原图</b><code>area_weights</code></div>
+</a><a href="#fn3"><span>03</span><div><b>深度回波怎样绑定像素位置</b><code>global_points</code></div>
+</a><a href="#fn18"><span>04</span><div><b>让图像缓存和监督表使用同一套行号</b><code>PackedDataset.__init__</code></div>
+</a><a href="#fn19"><span>05</span><div><b>跟踪一条记录从 token 到模型关键字参数</b><code>PackedDataset.__getitem__</code></div>
+</a><a href="#fn4"><span>06</span><div><b>初始化只从文件取固定控制量</b><code>build</code></div>
+</a><a href="#fn17"><span>07</span><div><b>进入共享的 training_forward 核对五项损失</b><code>training_forward</code></div>
+</a><a href="#fn11"><span>08</span><div><b>在融合后复用同一幅视觉特征</b><code>SceneLatentV5CHead.__init__</code></div>
+</a><a href="#fn14"><span>09</span><div><b>DualProjection 如何同时服务两个消费者</b><code>DualProjection.__init__</code></div>
+</a><a href="#fn5"><span>10</span><div><b>从固定坐标构造可学场景变量</b><code>SceneLatentEncoder.__init__</code></div>
+</a><a href="#fn6"><span>11</span><div><b>推导两种注意力的张量形状</b><code>SceneAttention.forward</code></div>
+</a><a href="#fn12"><span>12</span><div><b>每层重查局部，场景槽只算一次</b><code>SceneLatentV5CHead.forward</code></div>
+</a><a href="../v4_kinematic/kinematic.html#fn3"><span>13</span><div><b>V4 · 把串行递推缩到一条速度链</b><code>KinematicBicycle.forward</code></div>
+</a><a href="#fn15"><span>14</span><div><b>ShellControlLayer 在每次精修中重复哪些操作</b><code>ShellControlLayer.forward</code></div>
+</a><a href="#fn8"><span>15</span><div><b>分离三条可微性不同的路径</b><code>PerspectiveShellSampler.aggregate</code></div>
+</a><a href="#fn7"><span>16</span><div><b>在两个高度投影同一个局部 xy</b><code>PerspectiveShellSampler.project</code></div>
+</a><a href="#fn9"><span>17</span><div><b>地面流用逆外参测高度</b><code>PerspectiveShellSampler.ground_height</code></div>
+</a><a href="#fn10"><span>18</span><div><b>障碍流把前景、表面和遮挡分开</b><code>PerspectiveShellSampler.obstacle</code></div>
+</a><a href="v5a_ego3d.html#fn7"><span>19</span><div><b>V5-A · 给八个头分别绑定一个未来坐标</b><code>Ego3DCrossAttention.forward</code></div>
+</a><a href="#fn16"><span>20</span><div><b>ShellScorer 把什么留到安全头之前</b><code>ShellScorer.forward</code></div>
+</a><a href="../v4_kinematic/kinematic.html#fn10"><span>21</span><div><b>V4 · 跟踪一次反向更新的相对权重</b><code>scorer_loss</code></div>
+</a><a href="#fn13"><span>22</span><div><b>用梯度分组检查两个分支是否参与训练</b><code>train</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">maps = vis_proj(dino_feat, dp_feat)
+raw = maps.permute(0,1,3,4,2).reshape(B, 3584, 256)
+scene = encoder(raw, ego_xyz.flatten(1,3), valid_mask.flatten(1))
+tokens = (scene, expanded_anchor_xyz, all_true(B, 456))
+image_data = (maps, depth_shell.float(), ego2cam, K)
+q, z, poses = init_from_z0_and_vx(ego_status)
+for layer in layers:
+    q, dz = layer(q, poses, tokens, ego_embedding, sampler, image_data)
+    z = z + dz
+    result = bike(z, vx)
+    save(result)
+    poses = result.traj_8
+safe, im = scorer(tokens, poses.detach(), ego_status, command, sampler, image_data)
+step_and_ema(v4_planning_losses(saved, safe, im, labels))</pre><p class="note">调用链在 sampler.forward 内部继续进入 aggregate → project、ground_height、ground、obstacle。一个 batch 只运行一次 encoder，运行四次 sampler。验收时记录各层输出形状和调用次数比只核对最终 poses 更容易发现错误。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>双教师怎样对齐到同一块</h2>
+<p>沿用八摄顺序与校正坐标。DINOv3 和 Depth Pro 2-S 同时提供外观特征。深度教师还提供原分辨率光轴深度，供全局反投影和局部遮挡判断共用。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>dino_feat</td><td>[8,16,28,384] FP16</td><td>512×896 双三次缩放，去前缀后 32×56 个 patch，2×2 均值池化。两轴都恰好减半，缓存生成时 DINO 每批 32 张图。</td></tr>
+<tr><td>dp_feat</td><td>[8,16,28,384] FP16</td><td>1080 高图像底部复制 8 行补齐 16 的倍数。取第 11 号块输出 [8160,384]，按原画面有效面积把 68×120 投到 16×28。</td></tr>
+<tr><td>depth_shell</td><td>[8,64,112] FP16</td><td>光轴深度按原图不重叠整数格取中位数。无穷和 FP16 溢出记 0。先量化再构造全局点，让两路使用相同深度。</td></tr>
+<tr><td>ego_xyz / valid_mask</td><td>[8,16,28,3] FP16 / [8,16,28] bool</td><td>从每 4×4 组的一个有效返回计算坐标。保留 x∈[−40,150]，绝对 y≤60，z∈[−2,4.5] m。无效坐标置零。</td></tr>
+<tr><td>ego2cam / K</td><td>[8,4,4] / [8,3,3] FP32</td><td>分别为逆外参和原图内参。局部读取要回到透视图，不能只保留全局点云。</td></tr>
+</tbody>
+</table>
+</div>
+<figure><strong>一个 4×4 小块组怎样得到一个三维键</strong><svg viewBox="0 0 680 216" role="img" aria-label="一个 4×4 小块组怎样得到一个三维键" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots15" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="216" fill="url(#dots15)"/><rect x="35" y="13" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="61" y="41" text-anchor="middle" fill="#19364b" font-size="15">×</text><rect x="91" y="13" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="117" y="41" text-anchor="middle" fill="#19364b" font-size="15">48</text><rect x="147" y="13" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="173" y="41" text-anchor="middle" fill="#19364b" font-size="15">51</text><rect x="203" y="13" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="229" y="41" text-anchor="middle" fill="#19364b" font-size="15">28</text><rect x="35" y="61" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="61" y="89" text-anchor="middle" fill="#19364b" font-size="15">24</text><rect x="91" y="61" width="53" height="45" rx="4" fill="#e3f2ee"/><text x="117" y="89" text-anchor="middle" fill="#19364b" font-size="15">11</text><rect x="147" y="61" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="173" y="89" text-anchor="middle" fill="#19364b" font-size="15">50</text><rect x="203" y="61" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="229" y="89" text-anchor="middle" fill="#19364b" font-size="15">54</text><rect x="35" y="109" width="53" height="45" rx="4" fill="#e3f2ee"/><text x="61" y="137" text-anchor="middle" fill="#19364b" font-size="15">10</text><rect x="91" y="109" width="53" height="45" rx="4" fill="#e3f2ee"/><text x="117" y="137" text-anchor="middle" fill="#19364b" font-size="15">13</text><rect x="147" y="109" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="173" y="137" text-anchor="middle" fill="#19364b" font-size="15">30</text><rect x="203" y="109" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="229" y="137" text-anchor="middle" fill="#19364b" font-size="15">31</text><rect x="35" y="157" width="53" height="45" rx="4" fill="#006f63"/><text x="61" y="185" text-anchor="middle" fill="white" font-size="15">16</text><rect x="91" y="157" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="117" y="185" text-anchor="middle" fill="#19364b" font-size="15">18</text><rect x="147" y="157" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="173" y="185" text-anchor="middle" fill="#19364b" font-size="15">37</text><rect x="203" y="157" width="53" height="45" rx="4" fill="#eaf0f4"/><text x="229" y="185" text-anchor="middle" fill="#19364b" font-size="15">41</text><text x="295" y="53" text-anchor="start" fill="#19364b" font-size="15">按有效光轴深度从小到大排序</text><text x="295" y="98" text-anchor="start" fill="#007769" font-size="19">10 → 11 → 13 → 16 → 18 → …</text><text x="295" y="143" text-anchor="start" fill="#19364b" font-size="15">选择第 4 项，位于小块 (3,0)</text><text x="295" y="177" text-anchor="start" fill="#19364b" font-size="15">用该小块的像素中心反投影</text></svg>
+<figcaption>示例深度单位 m，行列从 0 起算。浅绿为更近的三个有效返回，深绿为选中项，× 表示无效。相同深度按原展平顺序稳定排序。</figcaption>
+</figure>
+<p class="note">每格有 n 个有效值时取排序下标 min(n−1,3)。若 n=0，该格被屏蔽。第 4 个只在 16 个有效值齐全时近似下四分位的顺序统计量。这里没有对第 4 和第 5 个值做线性插值。</p>
+</section>
+<section id="s2"><h2><em>02</em>把 3,584 个位置压到 456 个场景槽</h2>
+<p>两份冻结特征分别做 LayerNorm(384)，拼成 768，经 Linear(768,256) 和 LayerNorm 得到共享特征。作为图像读取时保留 [B,8,256,16,28]，作为全局输入时恢复通道在末尾，按相机、行、列展成 [B,3584,256]。</p>
+<figure><strong>456 个固定坐标的实际分布 · 单位 m</strong><svg viewBox="0 0 680 310" role="img" aria-label="456 个固定坐标的实际分布 · 单位 m" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots16" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="310" fill="url(#dots16)"/><path d="M40 145H647 M103 26V265" stroke="#76909c" stroke-width="1.2"/><circle cx="54.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="54.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="68.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="82.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="96.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="110.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="124.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="138.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="152.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="166.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="180.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="194.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="208.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="222.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="236.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="250.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="264.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="278.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="292.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="306.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="320.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="334.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="348.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="362.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="250.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="236.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="222.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="208.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="194.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="180.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="166.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="152.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="138.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="124.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="110.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="96.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="82.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="68.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="54.0" r="2.8" fill="#057a6d"/><circle cx="376.0" cy="40.0" r="2.8" fill="#057a6d"/><circle cx="397.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="397.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="425.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="453.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="481.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="509.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="537.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="565.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="593.0" cy="71.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="218.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="197.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="176.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="155.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="134.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="113.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="92.5" r="2.8" fill="#b17717"/><circle cx="621.0" cy="71.5" r="2.8" fill="#b17717"/><text x="211" y="21" text-anchor="middle" fill="#057a6d" font-size="15">近场 · 24 × 16</text><text x="513" y="52" text-anchor="middle" fill="#9e641b" font-size="15">远场 · 9 × 8</text><text x="637" y="136" text-anchor="end" fill="#19364b" font-size="15">x</text><text x="18" y="47" text-anchor="middle" fill="#19364b" font-size="15">+30</text><text x="18" y="251" text-anchor="middle" fill="#19364b" font-size="15">−30</text><text x="20" y="150" text-anchor="middle" fill="#19364b" font-size="15">0</text><text x="54.0" y="279" text-anchor="middle" fill="#19364b" font-size="15">-14</text><text x="103.0" y="279" text-anchor="middle" fill="#19364b" font-size="15">0</text><text x="376.0" y="279" text-anchor="middle" fill="#19364b" font-size="15">78</text><text x="397.0" y="300" text-anchor="middle" fill="#19364b" font-size="15">84</text><text x="621.0" y="279" text-anchor="middle" fill="#19364b" font-size="15">148</text></svg>
+<figcaption>左为后方，右为前方，向上为自车左侧。每个点都有一个可训练的 256 维初始向量。点的平面位置和高度由代码固定。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>固定几何</td><td>近场 x=−14…78，y=−30…30，每轴 4 m</td><td>24×16=384 个点。远场 x=84…148 步长 8 m，y=−21…21 步长 6 m，9×8=72 个。近密远疏由编码器坐标表定义。</td></tr>
+<tr><td>可学初值</td><td>[1,456,256]，116,736 个标量</td><td>截断正态初始化，std 参数 0.02。沿批维 expand，梯度累积到同一组初始参数。没有按日志读写的历史状态。</td></tr>
+<tr><td>场景交互</td><td>两层独立权重，各有跨图、槽间自注意力和 FFN</td><td>每个槽在所有有效图像块上读取，随后槽间互读。每个槽的八个头使用相同坐标。每层三条预归一化残差，末尾再归一化。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="eq"><div>S ← S + Cross(LN(S), LN(raw), anchor_xyz, ego_xyz, valid)</div>
+ <div>S ← S + Self(LN(S), anchor_xyz)</div>
+ <div>S ← S + Linear₂(GELU(Linear₁(LN(S))))      256 → 1024 → 256</div>
+</div>
+<figure><strong>每帧、每个注意力算子的 logit 数量</strong><div class="bars"><div><span>槽读图像</span><i><b style="width:100.000%"></b></i><s>13074432</s></div>
+<div><span>槽间自注意力</span><i><b style="width:12.723%"></b></i><s>1663488</s></div>
+<div><span>提案读槽</span><i><b style="width:1.786%"></b></i><s>233472</s></div>
+</div>
+<figcaption>按 8 头乘查询数乘键数计算。场景编码两层各做前两项。三层控制和两个评分块各做一次提案读槽。该数量没有计入 FFN 和投影。</figcaption>
+</figure>
+</section>
+<section id="s3"><h2><em>03</em>把每个车身点送回八个相机</h2>
+<p>同一个 xy 取 z=0 和 z=0.8 m，两高度分别为地面和障碍提供观测。每样本有 64×8×9=4,608 个 xy。共享投影坐标，读取外观时用双线性，读取深度时用最近邻，避免跨深度边缘合成虚构距离。</p>
+<div class="eq"><div>Xc = R [x,y,z]ᵀ + t，d = Xc.z，d_safe = max(d,0.5)</div>
+ <div>u = (fₓ Xc.x + cₓ d)/d_safe，v = (fᵧ Xc.y + cᵧ d)/d_safe</div>
+ <div>g = [2(u+0.5)/1920−1, 2(v+0.5)/1080−1]</div>
+ <div>valid = (d&gt;0.5) ∧ (max |g|≤1) ∧ (0.5&lt;shell&lt;150)</div>
+</div>
+<figure><strong>查询网格的最后两轴</strong><div class="strip"><div style="flex:2"><b>B×8</b><span>合并样本和相机</span></div>
+<div style="flex:3"><b>4,608</b><span>候选 × 时间 × 点</span></div>
+<div style="flex:2"><b>2</b><span>地面 / 障碍</span></div>
+<div style="flex:2"><b>2</b><span>归一化 uv</span></div>
+</div>
+<figcaption>grid_sample 输入 [B×8,256,16,28]，返回 [B×8,256,4608,2]，随后恢复为 [B,8,4608,2,256]。两张图大小不同，归一化坐标相同。</figcaption>
+</figure>
+</section>
+<section id="s4"><h2><em>04</em>地面流与障碍流为何分开</h2>
+<p>地面流问射线击中点是否接近地面。障碍流问查询在可见表面之前、附近还是之后。两者有各自的四维状态。以下所有单摄权重都先乘有效位，max 和 sum 仅沿相机轴计算。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>PerspectiveShellSampler.aggregate · 同一网格分成两条观测流</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 888" role="group" aria-label="PerspectiveShellSampler.aggregate · 同一网格分成两条观测流" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 449 94 449 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 81 C685 110 491 94 491 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M428 195 C428 224 183 208 183 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 195 C470 224 470 208 470 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitstop)"/><path d="M512 195 C512 224 756 208 756 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M449 309 C449 338 234 322 234 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M735 309 C735 338 276 322 276 350" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitstop)"/><path d="M491 309 C491 338 664 322 664 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M777 309 C777 338 706 322 706 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 423 C255 452 255 436 255 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 423 C685 452 685 436 685 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M276 537 C276 566 470 550 470 578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M664 537 C664 566 512 550 512 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 309 V322 H15 V566 H428 V578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M449 651 C449 680 276 664 276 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M491 651 C491 680 664 664 664 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M234 537 V558 H28 V672 H234 V692" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M706 537 V550 H925 V680 H706 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 765 C255 794 449 778 449 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 765 C685 794 491 778 491 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn7" class="node M" aria-label="当前查询点 · 在两个高度投影同一个局部 xy"><title>当前查询点 · 在两个高度投影同一个局部 xy</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前查询点</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#00594f">4,608 × 2</text></a><a href="#fn7" class="node I" aria-label="标定矩阵 · 在两个高度投影同一个局部 xy"><title>标定矩阵 · 在两个高度投影同一个局部 xy</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">标定矩阵</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">8 组 K、ego2cam</text></a><a href="#fn7" class="node M" aria-label="project · 在两个高度投影同一个局部 xy"><title>project · 在两个高度投影同一个局部 xy</title><rect x="315.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">project</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#00594f">z=0 和 0.8 · 归一化 uv</text></a><a href="#fn8" class="node M" aria-label="双线性读外观 · 分离三条可微性不同的路径"><title>双线性读外观 · 分离三条可微性不同的路径</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">双线性读外观</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">保留 grid 梯度</text></a><a href="#fn8" class="node D" aria-label="最近邻读 shell · 分离三条可微性不同的路径"><title>最近邻读 shell · 分离三条可微性不同的路径</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">最近邻读 shell</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#77460b">grid.detach()</text></a><a href="#fn10" class="node M" aria-label="查询光轴深度 d · 障碍流把前景、表面和遮挡分开"><title>查询光轴深度 d · 障碍流把前景、表面和遮挡分开</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">查询光轴深度 d</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#00594f">σ 的输入单独 detach</text></a><a href="#fn9" class="node D" aria-label="ground_height · 地面流用逆外参测高度"><title>ground_height · 地面流用逆外参测高度</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">ground_height</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#77460b">沿射线缩放再逆变换</text></a><a href="#fn10" class="node M" aria-label="obstacle · 障碍流把前景、表面和遮挡分开"><title>obstacle · 障碍流把前景、表面和遮挡分开</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">obstacle</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#00594f">δ = d − shell</text></a><a href="#fn9" class="node D" aria-label="命中和地面状态 · 地面流用逆外参测高度"><title>命中和地面状态 · 地面流用逆外参测高度</title><rect x="100.0" y="466" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="255" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">命中和地面状态</text><text x="255" y="519" font-size="14" text-anchor="middle" fill="#77460b">高度容差 0.45 m</text></a><a href="#fn10" class="node M" aria-label="表面和障碍状态 · 障碍流把前景、表面和遮挡分开"><title>表面和障碍状态 · 障碍流把前景、表面和遮挡分开</title><rect x="530.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">表面和障碍状态</text><text x="685" y="519" font-size="14" text-anchor="middle" fill="#00594f">深度带宽 0.5…4 m</text></a><a href="#fn8" class="node M" aria-label="按相机聚合外观 · 分离三条可微性不同的路径"><title>按相机聚合外观 · 分离三条可微性不同的路径</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">按相机聚合外观</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">两个高度各自归一</text></a><a href="#fn11" class="node M" aria-label="地面状态 MLP + 外观 · 在融合后复用同一幅视觉特征"><title>地面状态 MLP + 外观 · 在融合后复用同一幅视觉特征</title><rect x="100.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">地面状态 MLP + 外观</text><text x="255" y="747" font-size="14" text-anchor="middle" fill="#00594f">4 → 64 → 256</text></a><a href="#fn11" class="node M" aria-label="障碍状态 MLP + 外观 · 在融合后复用同一幅视觉特征"><title>障碍状态 MLP + 外观 · 在融合后复用同一幅视觉特征</title><rect x="530.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">障碍状态 MLP + 外观</text><text x="685" y="747" font-size="14" text-anchor="middle" fill="#00594f">4 → 64 → 256</text></a><a href="#fn11" class="node M" aria-label="fuse_z · 在融合后复用同一幅视觉特征"><title>fuse_z · 在融合后复用同一幅视觉特征</title><rect x="315.0" y="808" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">fuse_z</text><text x="470" y="861" font-size="14" text-anchor="middle" fill="#00594f">拼接 · Linear · LN</text></a></svg>
+</div>
+<figcaption>四维状态独立投影到 256 维。地面几何本身不求导，地面状态 MLP 仍然可训练。障碍支路的表面概率、空闲与遮挡分数都能沿 d 求导。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;当前查询点&lt;br/&gt;4,608 × 2&quot;]
+    b[&quot;标定矩阵&lt;br/&gt;8 组 K、ego2cam&quot;]
+    c[&quot;project&lt;br/&gt;z=0 和 0.8 · 归一化 uv&quot;]
+    d[&quot;双线性读外观&lt;br/&gt;保留 grid 梯度&quot;]
+    e[&quot;最近邻读 shell&lt;br/&gt;grid.detach()&quot;]
+    f[&quot;查询光轴深度 d&lt;br/&gt;σ 的输入单独 detach&quot;]
+    g[&quot;ground_height&lt;br/&gt;沿射线缩放再逆变换&quot;]
+    h[&quot;obstacle&lt;br/&gt;δ = d − shell&quot;]
+    i[&quot;命中和地面状态&lt;br/&gt;高度容差 0.45 m&quot;]
+    j[&quot;表面和障碍状态&lt;br/&gt;深度带宽 0.5…4 m&quot;]
+    k[&quot;按相机聚合外观&lt;br/&gt;两个高度各自归一&quot;]
+    l[&quot;地面状态 MLP + 外观&lt;br/&gt;4 → 64 → 256&quot;]
+    m[&quot;障碍状态 MLP + 外观&lt;br/&gt;4 → 64 → 256&quot;]
+    n[&quot;fuse_z&lt;br/&gt;拼接 · Linear · LN&quot;]
+    a --&gt; c
+    b --&gt; c
+    c --&gt; d
+    c -.-&gt; e
+    c --&gt; f
+    e --&gt; g
+    f -.-&gt; g
+    e --&gt; h
+    f --&gt; h
+    g --&gt; i
+    h --&gt; j
+    i --&gt; k
+    j --&gt; k
+    d --&gt; k
+    k --&gt; l
+    k --&gt; m
+    i --&gt; l
+    j --&gt; m
+    l --&gt; n
+    m --&gt; n</pre></details>
+</figure>
+<div class="eq"><div>地面命中点 Z = [Rᵀ(Xc · shell/d_safe − t)]z，s=0.45 m</div>
+ <div>g = exp(−0.5(Z/s)²)，o = sigmoid((Z−s)/(0.5s))，l = sigmoid((−Z−s)/(0.5s))</div>
+ <div>G=max g，state_g=[any, G, max(o)·(1−G), max(l)·(1−G)]</div>
+</div>
+<div class="eq"><div>障碍 δ=d−shell，σ=clip(0.08·max(detach(d),1),0.5,4) m</div>
+ <div>p=exp(−0.5(δ/σ)²)，f=sigmoid((−δ−σ)/(0.5σ))，o=sigmoid((δ−σ)/(0.5σ))</div>
+ <div>F=max f，state_o=[any, F, max(p), max(o)·(1−F)]</div>
+</div>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>地面高度尺度</td><td>s=0.45 m，过渡宽度 0.225 m</td><td>偏离 s 时高斯权重约 0.607，偏离 2s 时约 0.135。任一相机可靠看到地面都会压低遮挡和下落提示。</td></tr>
+<tr><td>障碍深度尺度</td><td>近处至少 0.5 m，远处至多 4 m</td><td>中段带宽是查询深度的 8%。6.25 m 以下、50 m 以上分别触及上下界。负 δ 表示表面在查询后方，有空闲证据。</td></tr>
+<tr><td>跨相机聚合</td><td>wᵢ=pᵢ/max(1,Σpᵢ)，地面将 p 换为 g</td><td>若两路权重 0.2、0.3，保留原值。若为 0.8、0.8，变成各 0.5。弱证据保持弱，多次命中不叠加放大。</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">0.8 m、0.45 m、8% 和两个截断值来自采样器定义。其作用可由响应曲线计算，现有评测没有独立辨识各常数的最优值。</p>
+</section>
+<section id="s5"><h2><em>05</em>两路在哪里汇合</h2>
+<p>地面和障碍各用独立 4→64→256 MLP，把几何状态加回加权外观。两者拼到 512 后线性投影回 256 并归一化。生成器沿九点求加权和，评分器保留九点顺序。两者另从场景槽做全局读取。</p>
+<figure><strong>局部查询的梯度路径</strong><div class="matrix" style="--n:4"><div></div>
+<div>几何 MLP</div>
+<div>共享特征</div>
+<div>查询 XY</div>
+<div>深度缓存</div>
+<div>双线性外观</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div>地面几何状态</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>障碍几何状态</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div>评分局部总路</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>表内表示存在计算路径。零初始化、激活饱和或无效区域可能使某次梯度为零。评分器使用已经分离的末层候选。</figcaption>
+</figure>
+<div class="eq"><div>L = rec + 15 road + 25 veh + 0.5 smooth + scorer</div>
+ <div>选轨 S = 1.5 ln R + 1.5 ln C + 0.5 ln H + 0.1 ln I − 0.02 P</div>
+</div>
+<p class="note">按 navtest v1.1 对每帧 64 条候选取真实最高分可达 0.983724，实际默认选择为 0.887868。前者需要事后真实评分，不能作训练输入。跨帧一致性还参与 v2 评价，不能由这两个数推出 v2 上限。</p>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>改变可见表面，观察两种状态的响应</strong><label><span>地面命中 Z · m</span><input aria-label="地面命中 Z · m" type="range" min="-2" max="2" step="0.05" value="0.45"><b>0.45</b></label>
+<label><span>查询 d · m</span><input aria-label="查询 d · m" type="range" min="1" max="100" step="0.5" value="20"><b>20</b></label>
+<label><span>深度返回 · m</span><input aria-label="深度返回 · m" type="range" min="0" max="150" step="0.1" value="18.4"><b>18.4</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。设一台相机可见，两高度共用有效标志。地面命中高度独立给定，障碍流按光轴深度计算。状态各项独立，不要求总和为 1。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+
+const ok=c>.5&&c<150?1:0,g=ok*exp(-.5*sq(a/.45)),u=Math.min(4,Math.max(.5,.08*b)),dx=b-c,p=ok*exp(-.5*sq(dx/u)),f=ok*sig((-dx-u)/(.5*u)),o=ok*sig((dx-u)/(.5*u));
+show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*(1-g),ok*sig((-a-.45)/.225)*(1-g)].map(v=>fmt(v,4)).join('   '));show('障碍 [有效, 空闲, 表面, 遮挡]');show([ok,f,p,o*(1-f)].map(v=>fmt(v,4)).join('   '));show('δ =',fmt(dx,2),'m    σ =',fmt(u,2),'m');show('∂表面权重/∂d =',fmt(-dx*p/sq(u)));
+
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>先生成逐摄语义、特征和深度</h3>
+<div class="signature">FrozenDualTeacherExtractor.forward(rigs)<br>FrozenDualTeacherExtractor.depth_one(image, fx)<br>pack(appearance, dp, depth, k, poses)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="为什么不能把 68×120 当作等面积的原图">self.align() ↓</a><a class="call" href="#fn3" title="深度回波怎样绑定像素位置">median_shell() ↓</a><a class="call" href="#fn3" title="深度回波怎样绑定像素位置">global_points() ↓</a></div>
+<p>对原图底部复制补齐的深度输入运行 encoder，最后一层特征交给面积对齐模块。解码逆深度裁回原高，乘焦距并按图宽换算成 d=fx/(1920·inverse)。DINO 另行批处理，最后按 rig 还原八摄。</p>
+<div class="explain">深度计算每次只使用一张相机的 fx。缓存把 poses 求逆得到 ego2cam，原始 poses 在生成三维点时仍用正向。</div>
+<details><summary>对照实现　双教师缓存生成模块 · L322–365</summary>
+<div class="file">双教师缓存生成模块 · <a href="../../env/e2e/v5c_common.py">缓存绑定入口</a></div>
+<pre><i> 322</i>     def depth_one(self, image, fx):
+<i> 323</i>         from depth_pro_2.network.encoder import autocast_for
+<i> 324</i>         if image.shape != (3, 1080, 1920) or self.depth.fov is not None:
+<i> 325</i>             raise ValueError(&#x27;Expected one full-size rectified photo and measured focal length&#x27;)
+<i> 326</i>         # Same padding, autocast, crop and optical-axis conversion as DepthPro2.infer.
+<i> 327</i>         padded = F.pad(image[None], (0, 0, 0, 8), mode=&#x27;replicate&#x27;)
+<i> 328</i>         with autocast_for(image.device, self.depth.precision)():
+<i> 329</i>             features, grid = self.depth.encoder.encode(padded)
+<i> 330</i>         if grid != (68, 120) or features[-1].shape != (1, 8160, 384):
+<i> 331</i>             raise ValueError(&#x27;Unexpected block 11 shape&#x27;)
+<i> 332</i>         aligned = <a class="call" href="#fn2" title="为什么不能把 68×120 当作等面积的原图">self.align</a>(features[-1])
+<i> 333</i>         inverse = self.depth.decode_frame(features, grid)[0, 0, :1080, :1920]
+<i> 334</i>         return aligned, inverse.new_tensor(float(fx))/(1920*inverse)
+<i> 335</i>
+<i> 336</i>     @torch.no_grad()
+<i> 337</i>     def forward(self, rigs):
+<i> 338</i>         from depth_pro_2.model import to_normalized_tensor
+<i> 339</i>         if not 0 &lt; len(rigs) &lt;= self.batch_size or self.training or self.depth.training or self.dino.training:
+<i> 340</i>             raise RuntimeError(&#x27;Invalid teacher batch or training mode&#x27;)
+<i> 341</i>         inputs = []
+<i> 342</i>         for rgb, k, poses in rigs:
+<i> 343</i>             if len(rgb) != 8 or k.shape != (8, 3, 3) or poses.shape != (8, 4, 4):
+<i> 344</i>                 raise ValueError(&#x27;Incomplete rig&#x27;)
+<i> 345</i>             inputs.append(torch.stack([to_normalized_tensor(im, self.device) for im in rgb]))
+<i> 346</i>         resized = F.interpolate(torch.cat(inputs), (512, 896), mode=&#x27;bicubic&#x27;, align_corners=False)
+<i> 347</i>         tokens = self.dino.forward_features(resized)[:, self.dino.num_prefix_tokens:]
+<i> 348</i>         maps = tokens.transpose(1, 2).reshape(len(rigs)*8, 384, 32, 56)
+<i> 349</i>         dino = F.avg_pool2d(maps, kernel_size=2, stride=2).permute(0, 2, 3, 1)
+<i> 350</i>         dino = dino.reshape(len(rigs), 8, 16, 28, 384).half().cpu().numpy()
+<i> 351</i>         results = []
+<i> 352</i>         for images_i, (_, k, poses), appearance in zip(inputs, rigs, dino, strict=True):
+<i> 353</i>             dp, depth = zip(*(self.depth_one(im, ki[0, 0]) for im, ki in zip(images_i, k, strict=True)))
+<i> 354</i>             results.append((appearance, torch.stack(dp).half().cpu().numpy(),
+<i> 355</i>                             torch.stack(depth).float().cpu().numpy(), k, poses))
+<i> 356</i>         return results
+<i> 357</i>
+<i> 358</i>
+<i> 359</i> def pack(appearance, dp, depth, k, poses):
+<i> 360</i>     # Quantize once so the global and local geometry refer to the same depth returns.
+<i> 361</i>     shell = <a class="call" href="#fn3" title="深度回波怎样绑定像素位置">median_shell</a>(depth).astype(np.float16)
+<i> 362</i>     xyz, valid = <a class="call" href="#fn3" title="深度回波怎样绑定像素位置">global_points</a>(shell.astype(np.float32), k, poses)
+<i> 363</i>     return validate(dict(dino_feat=appearance, dp_feat=dp, depth_shell=shell, ego_xyz=xyz,
+<i> 364</i>                          valid_mask=valid, ego2cam=np.linalg.inv(poses).astype(np.float32),
+<i> 365</i>                          K=k.astype(np.float32)))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">→ 为什么不能把 68×120 当作等面积的原图</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>02</em>为什么不能把 68×120 当作等面积的原图</h3>
+<div class="signature">area_weights(length, cells, patches)<br>AreaProjection.__init__(self)<br>AreaProjection.forward(tokens)</div>
+<p>源 patch 覆盖 [16j,16j+16)，目标行覆盖 [iH/16,(i+1)H/16)。用两区间的交集长度除以目标行高作为权重，列轴同理。每个目标最多跨 6 个源 patch，存索引和权重，先沿行后沿列做加权。</p>
+<div class="explain">最底部源行仅有 [1072,1080) 八个原始像素。若把复制的八行也计入有效区域，底部权重会偏大。全部输入为常数时，面积投影应保留该常数。</div>
+<details><summary>对照实现　双教师缓存生成模块 · L168–211</summary>
+<div class="file">双教师缓存生成模块 · <a href="../../env/e2e/v5c_common.py">缓存绑定入口</a></div>
+<pre><i> 168</i> def area_weights(length, cells, patches):
+<i> 169</i>     &quot;&quot;&quot;Overlap in integer units of 1/cells native pixel. Patch 67 covers only [1072,1080).&quot;&quot;&quot;
+<i> 170</i>     starts = torch.arange(cells)[:, None]*length
+<i> 171</i>     left = torch.arange(patches)[None, :]*16*cells
+<i> 172</i>     overlap = (torch.minimum(starts+length, left+16*cells) - torch.maximum(starts, left)).clamp_min(0)
+<i> 173</i>     if not torch.all(overlap.sum(1) == length):
+<i> 174</i>         raise ValueError(&#x27;Incomplete native area&#x27;)
+<i> 175</i>     weights = overlap.double()/length
+<i> 176</i>     # Absorb sub-ULP rounding in a fully covered patch. Keep fractional boundary weights exact.
+<i> 177</i>     for row in weights:
+<i> 178</i>         if row.sum() != 1:
+<i> 179</i>             for j in torch.where(row == row.max())[0]:
+<i> 180</i>                 center = row[j].clone()
+<i> 181</i>                 row[j] += 1.-row.sum()
+<i> 182</i>                 if row.sum() == 1:
+<i> 183</i>                     break
+<i> 184</i>                 row[j] = center
+<i> 185</i>     return weights
+<i> 186</i>
+<i> 187</i>
+<i> 188</i> class AreaProjection(nn.Module):
+<i> 189</i>     &quot;&quot;&quot;Apply W_h @ tokens @ W_w.T without rounding geometric weights to TF32.&quot;&quot;&quot;
+<i> 190</i>     def __init__(self):
+<i> 191</i>         super().__init__()
+<i> 192</i>         for name, length, cells, patches in ((&#x27;h&#x27;, 1080, 16, 68), (&#x27;w&#x27;, 1920, 28, 120)):
+<i> 193</i>             matrix = area_weights(length, cells, patches)
+<i> 194</i>             self.register_buffer(&#x27;W_&#x27;+name, matrix)
+<i> 195</i>             # Each target row spans at most six source patches. Store the same
+<i> 196</i>             # matrix in band form, in exact integer units of 1/cells native pixel.
+<i> 197</i>             start = (torch.arange(cells)*length//(16*cells)).clamp_max(patches-6)
+<i> 198</i>             index = start[:, None]+torch.arange(6)
+<i> 199</i>             weights = (matrix.gather(1, index)*length).round().float()
+<i> 200</i>             if not torch.all(weights.sum(1) == length):
+<i> 201</i>                 raise ValueError(&#x27;Truncated area projection&#x27;)
+<i> 202</i>             self.register_buffer(&#x27;index_&#x27;+name, index.flatten())
+<i> 203</i>             self.register_buffer(&#x27;area_&#x27;+name, weights[:, :, None, None])
+<i> 204</i>
+<i> 205</i>     def forward(self, tokens):
+<i> 206</i>         src = tokens.reshape(68, 120, 384).float()
+<i> 207</i>         rows = src.index_select(0, self.index_h).reshape(16, 6, 120, 384)
+<i> 208</i>         rows = (rows*self.area_h).sum(1)/1080.
+<i> 209</i>         cols = rows.transpose(0, 1).index_select(0, self.index_w).reshape(28, 6, 16, 384)
+<i> 210</i>         return ((cols*self.area_w).sum(1)/1920.).transpose(0, 1)
+<i> 211</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 先生成逐摄语义、特征和深度</a><a href="#fn3">→ 深度回波怎样绑定像素位置</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>03</em>深度回波怎样绑定像素位置</h3>
+<div class="signature">global_points(shell, k, cam2ego)<br>median_shell(depth)</div>
+<p>整数小块内取中位数。以 [8,16,4,28,4] 解释高分辨率网格，交换中间两轴后展平最后 4×4。排序前将无效深度替成 +∞。索引 i 对应偏移 (i//4,i%4)，应在该小块原图边界上计算中心。</p>
+<div class="explain">若选中第 12 号小块，则行偏移为 3、列偏移为 0。使用整个粗格的中心会把方向改掉。深度越大，相同像素偏移造成的米制误差越大。</div>
+<details><summary>对照实现　双教师缓存生成模块 · L221–258</summary>
+<div class="file">双教师缓存生成模块 · <a href="../../env/e2e/v5c_common.py">缓存绑定入口</a></div>
+<pre><i> 221</i> def median_shell(depth):
+<i> 222</i>     if depth.shape != (8, 1080, 1920) or np.isnan(depth).any() or (depth &lt; 0).any():
+<i> 223</i>         raise ValueError(&#x27;Invalid dense depth&#x27;)
+<i> 224</i>     out = np.empty((8, 64, 112), np.float32)
+<i> 225</i>     # Group identical tile sizes, without overlapping bins, interpolation or padded samples.
+<i> 226</i>     for height in np.unique(np.diff(Y)):
+<i> 227</i>         rows = np.flatnonzero(np.diff(Y) == height)
+<i> 228</i>         for width in np.unique(np.diff(X)):
+<i> 229</i>             cols = np.flatnonzero(np.diff(X) == width)
+<i> 230</i>             yi = Y[rows, None]+np.arange(height)
+<i> 231</i>             xi = X[cols, None]+np.arange(width)
+<i> 232</i>             patches = depth[:, yi[:, None, :, None], xi[None, :, None, :]]
+<i> 233</i>             patches = patches.reshape(8, len(rows), len(cols), -1)
+<i> 234</i>             out[:, rows[:, None], cols] = np.median(patches, axis=-1, overwrite_input=True)
+<i> 235</i>     # Apple emits +inf for sky. Encode unavailable and FP16-unrepresentable returns as zero.
+<i> 236</i>     out[~np.isfinite(out) | (out &gt; np.finfo(np.float16).max)] = 0.
+<i> 237</i>     return out
+<i> 238</i>
+<i> 239</i>
+<i> 240</i> def global_points(shell, k, cam2ego):
+<i> 241</i>     blocks = shell.reshape(8, 16, 4, 28, 4).transpose(0, 1, 3, 2, 4).reshape(8, 16, 28, 16)
+<i> 242</i>     good = np.isfinite(blocks) &amp; (blocks &gt;= .5) &amp; (blocks &lt;= 150.)
+<i> 243</i>     order = np.argsort(np.where(good, blocks, np.inf), axis=-1, kind=&#x27;stable&#x27;)
+<i> 244</i>     # Fourth nearest valid return, capped at the available count for a sparse block.
+<i> 245</i>     count = good.sum(-1)
+<i> 246</i>     idx = np.take_along_axis(order, np.clip(count-1, 0, 3)[..., None], -1)[..., 0]
+<i> 247</i>     d = np.where(count &gt; 0, np.take_along_axis(blocks, idx[..., None], -1)[..., 0], 0.)
+<i> 248</i>     r = np.arange(16)[None, :, None]*4 + idx//4
+<i> 249</i>     c = np.arange(28)[None, None, :]*4 + idx%4
+<i> 250</i>     pixels = np.stack(((X[c]+X[c+1]-1)*.5, (Y[r]+Y[r+1]-1)*.5, np.ones_like(d)), -1)
+<i> 251</i>     rays = pixels.reshape(8, -1, 3) @ np.linalg.inv(k).transpose(0, 2, 1)
+<i> 252</i>     xyz = ((rays*d.reshape(8, -1, 1)) @ cam2ego[:, :3, :3].transpose(0, 2, 1)
+<i> 253</i>            + cam2ego[:, None, :3, 3]).reshape(8, 16, 28, 3)
+<i> 254</i>     x, y, z = np.moveaxis(xyz, -1, 0)
+<i> 255</i>     valid = ((count &gt; 0) &amp; (d &gt;= .5) &amp; (d &lt;= 150.) &amp; np.isfinite(xyz).all(-1)
+<i> 256</i>              &amp; (x &gt;= -40.) &amp; (x &lt;= 150.) &amp; (np.abs(y) &lt;= 60.) &amp; (z &gt;= -2.) &amp; (z &lt;= 4.5))
+<i> 257</i>     xyz[~valid] = 0.
+<i> 258</i>     return xyz.astype(np.float16), valid</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 为什么不能把 68×120 当作等面积的原图</a><a href="#fn18">→ 让图像缓存和监督表使用同一套行号</a></div>
+</div>
+<div class="unit" id="fn18"><h3><em>04</em>让图像缓存和监督表使用同一套行号</h3>
+<div class="signature">PackedDataset.__init__(cfg, split)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v4_kinematic/kinematic.html#fn7" title="V4 · 用全局行号把三类缓存拼到同一帧">V4Dataset() ↗ V4</a></div>
+<p>根据 split 建立 V4Dataset，读取同一 split 的完整缓存索引 records。先比对两边长度。当前类只覆盖 __init__，索引一条数据时由父类负责读取和拼接。训练器把返回的 x 和 y 分开移动到设备。</p>
+<div class="explain">长度相同只能证明条数正确。若有人交换两行缓存而保留原顺序的目标，数组仍然可以堆叠。下一步按记录中的 index 取回真实 token 校验。</div>
+<details><summary>对照实现　v5c_train.py · L28–33</summary>
+<div class="file"><a href="../../env/e2e/v5c_train.py">env/e2e/v5c_train.py</a></div>
+<pre><i>  28</i>     def __init__(self, cfg, split):
+<i>  29</i>         self.split = split
+<i>  30</i>         self.dataset = <a class="call" href="../v4_kinematic/kinematic.html#fn7" title="V4 · 用全局行号把三类缓存拼到同一帧">V4Dataset</a>(read(cfg[&#x27;v4_config&#x27;]), split)
+<i>  31</i>         self.records = read(CACHE/f&#x27;full_{split}.json&#x27;)[&#x27;records&#x27;]
+<i>  32</i>         if len(self.records) != len(self.dataset):
+<i>  33</i>             raise ValueError(&#x27;Incomplete frame index&#x27;)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 深度回波怎样绑定像素位置</a><a href="#fn19">→ 跟踪一条记录从 token 到模型关键字参数</a></div>
+</div>
+<div class="unit" id="fn19"><h3><em>05</em>跟踪一条记录从 token 到模型关键字参数</h3>
+<div class="signature">PackedDataset.__getitem__(idx)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v4_kinematic/kinematic.html#fn7" title="V4 · 用全局行号把三类缓存拼到同一帧">self.dataset.labels() ↗ V4</a></div>
+<p>先从 records[idx] 得到记录 r，再用 r.index 调 dataset.record，拿到 token、history 和 target。token 与 r.token 一致才读取该帧打包的双教师数据。最后一帧的状态和命令转 FP32，加入 x。训练标签使用同一个 r.index 和 target，返回 x、y。</p>
+<div class="explain">训练路径的网络只见到 x，未来和几何监督保留在 y。验证路径第二个返回值是 idx，不能继续按训练标签字典解包。重排 batch 时图像、状态和所有标签要同步重排。</div>
+<details><summary>对照实现　共享数据与训练模块 · L55–66</summary>
+<div class="file">共享数据与训练模块 · <a href="../../env/e2e/v5c_train.py">调用入口</a></div>
+<pre><i>  55</i>     def __getitem__(self, idx):
+<i>  56</i>         r = self.records[idx]
+<i>  57</i>         token, history, target = self.dataset.record(r[&#x27;index&#x27;])
+<i>  58</i>         if token != r[&#x27;token&#x27;]:
+<i>  59</i>             raise ValueError(&#x27;Index join failed&#x27;)
+<i>  60</i>         frame = history[-1]
+<i>  61</i>         x = read_packed(frame_path(self.split, token), token)
+<i>  62</i>         x.update(ego_status=np.asarray(frame[&#x27;ego_dynamic_state&#x27;], np.float32),
+<i>  63</i>                  command=np.asarray(frame[&#x27;driving_command&#x27;], np.float32))
+<i>  64</i>         if self.split == &#x27;val&#x27;:
+<i>  65</i>             return x, idx
+<i>  66</i>         return x, <a class="call" href="../v4_kinematic/kinematic.html#fn7" title="V4 · 用全局行号把三类缓存拼到同一帧">self.dataset.labels</a>(r[&#x27;index&#x27;], torch.from_numpy(target))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn18">← 让图像缓存和监督表使用同一套行号</a><a href="#fn4">→ 初始化只从文件取固定控制量</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>06</em>初始化只从文件取固定控制量</h3>
+<div class="signature">build(cfg)<br>planner_attention(net)<br>make_optimizer(net, cfg)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn11" title="在融合后复用同一幅视觉特征">planner_type() ↓</a></div>
+<p>核验 anchors 文件摘要和 scratch 标志，从 NPZ 中读 z0，另读 V4 能量公式。所有神经网络参数在当前模型构造时初始化。AdamW 收集所有可训练参数，规划器内三次生成交叉注意力和两次评分交叉注意力分别纳入梯度监控。</p>
+<div class="explain">五个交互模块各有打包的输入权重、输入偏置、输出权重、输出偏置，合计 20 个参数张量。编码器另外四个 SceneAttention 不在这个计数里。</div>
+<details><summary>对照实现　v5c_train.py · L99–118</summary>
+<div class="file"><a href="../../env/e2e/v5c_train.py">env/e2e/v5c_train.py</a></div>
+<pre><i>  99</i> def planner_attention(net):
+<i> 100</i>     layers = [*net.layers, *net.scorer.blocks]
+<i> 101</i>     params = [p for layer in layers for p in layer.cross.parameters()]
+<i> 102</i>     if len(layers) != 5 or len(params) != 20:
+<i> 103</i>         raise ValueError(&#x27;Expected five packed QKV and output projections&#x27;)
+<i> 104</i>     return params
+<i> 105</i>
+<i> 106</i>
+<i> 107</i> def build(cfg):
+<i> 108</i>     path = Path(cfg[&#x27;control_anchors&#x27;])
+<i> 109</i>     if cfg[&#x27;initialization&#x27;] != &#x27;scratch&#x27; or sha(path) != cfg[&#x27;anchors_sha256&#x27;]:
+<i> 110</i>         raise ValueError(&#x27;Expected the original V4 control anchors&#x27;)
+<i> 111</i>     with np.load(path, allow_pickle=False) as anchors:
+<i> 112</i>         z0 = torch.from_numpy(anchors[&#x27;z0&#x27;])
+<i> 113</i>     return <a class="call" href="#fn11" title="在融合后复用同一幅视觉特征">planner_type</a>()(read(cfg[&#x27;v4_config&#x27;])[&#x27;energy&#x27;], z0)
+<i> 114</i>
+<i> 115</i>
+<i> 116</i> def make_optimizer(net, cfg):
+<i> 117</i>     return torch.optim.AdamW((p for p in net.parameters() if p.requires_grad),
+<i> 118</i>                              lr=cfg[&#x27;lr&#x27;], weight_decay=cfg[&#x27;weight_decay&#x27;])</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn19">← 跟踪一条记录从 token 到模型关键字参数</a><a href="#fn17">→ 进入共享的 training_forward 核对五项损失</a></div>
+</div>
+<div class="unit" id="fn17"><h3><em>07</em>进入共享的 training_forward 核对五项损失</h3>
+<div class="signature">training_forward(ddp, x, y, cfg)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v3_potential/potential.html#fn15" title="V3-A · 找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling() ↗ V3-A</a><a class="call" href="#fn11" title="在融合后复用同一幅视觉特征">ddp() ↓</a><a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">generation_losses() ↗ V4</a><a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">scorer_loss() ↗ V4</a></div>
+<p>训练器把缓存和状态组成的 x 作为关键字参数交给 ddp。前向结果仍满足控制规划器的接口，generation_losses 读取初轨与三层结果，产生 rec、road、veh、smooth。scorer_loss 另读原始状态，作为第五项加入。总损失按配置逐项相乘后累加。</p>
+<div class="explain">教师特征和深度壳都是输入，y 提供规划标签。这条路径没有可训练的深度预测张量。若误用带相机深度 BCE 的六项入口，将无法从 pred 中读取那一项。</div>
+<details><summary>对照实现　共享数据与训练模块 · L141–149</summary>
+<div class="file">共享数据与训练模块 · <a href="../../env/e2e/v5c_train.py">调用入口</a></div>
+<pre><i> 141</i> def training_forward(ddp, x, y, cfg):
+<i> 142</i>     from directe2e_heads.navsim_v4_planner_head import generation_losses, scorer_loss
+<i> 143</i>     from directe2e_heads.v3_sampling import DeterministicSampling
+<i> 144</i>     with <a class="call" href="../v3_potential/potential.html#fn15" title="V3-A · 找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling</a>():
+<i> 145</i>         pred = <a class="call" href="#fn11" title="在融合后复用同一幅视觉特征">ddp</a>(**x)
+<i> 146</i>         raw = <a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">generation_losses</a>(pred, y)
+<i> 147</i>         raw[&#x27;scorer&#x27;] = <a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">scorer_loss</a>(pred, y, x[&#x27;ego_status&#x27;])
+<i> 148</i>         total = sum(raw[k]*cfg[&#x27;loss_weights&#x27;][k] for k in KEYS)
+<i> 149</i>     return pred, raw, total</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 初始化只从文件取固定控制量</a><a href="#fn11">→ 在融合后复用同一幅视觉特征</a></div>
+</div>
+<div class="unit" id="fn11"><h3><em>08</em>在融合后复用同一幅视觉特征</h3>
+<div class="signature">SceneLatentV5CHead.__init__(energy_cfg, z0)<br>SceneLatentV5CHead.forward(ego_status, command, dino_feat, dp_feat, depth_shell, ego_xyz, valid_mask, ego2cam, K)<br>PerspectiveShellSampler.forward(pts_xy, vis_maps, depth_shell, ego2cam, K)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn8" title="分离三条可微性不同的路径">self.aggregate() ↓</a><a class="call" href="../v4_kinematic/kinematic.html#fn2" title="V4 · 先解码有界控制，再应用 40×8 插值矩阵">KinematicBicycle() ↗ V4</a><a class="call" href="#fn16" title="ShellScorer 把什么留到安全头之前">ShellScorer() ↓</a><a class="call" href="#fn15" title="ShellControlLayer 在每次精修中重复哪些操作">ShellControlLayer() ↓</a><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">self.vis_proj() ↓</a><a class="call" href="#fn5" title="从固定坐标构造可学场景变量">self.encoder() ↓</a></div>
+<p>两路几何 MLP 末层都从零开始。初始输出主要由可见外观决定，几何末层先学习如何修正。场景输入由 vis_maps 改回 [B,8,16,28,256] 后展开，局部读取保留 NCHW。两条视图的梯度最终加到同一个 vis_proj。</p>
+<div class="explain">不能直接把 NCHW reshape 成 [B,3584,256]。那样每个特征向量混入多个空间位置，形状仍然正确，位置与内容却不再对应。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L145–174</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i> 145</i>     def forward(self, pts_xy, vis_maps, depth_shell, ego2cam, K):
+<i> 146</i>         appearance, state = <a class="call" href="#fn8" title="分离三条可微性不同的路径">self.aggregate</a>(pts_xy, vis_maps, depth_shell, ego2cam, K)
+<i> 147</i>         ground = appearance[..., 0, :] + self.geo_proj_ground(state[..., 0, :])
+<i> 148</i>         obstacle = appearance[..., 1, :] + self.geo_proj(state[..., 1, :])
+<i> 149</i>         return self.fuse_z(torch.cat((ground, obstacle), -1))
+<i> 150</i>
+<i> 151</i>
+<i> 152</i> class SceneLatentV5CHead(nn.Module):
+<i> 153</i>     def __init__(self, energy_cfg, z0):
+<i> 154</i>         super().__init__()
+<i> 155</i>         self.energy_cfg = energy_cfg
+<i> 156</i>         self.vis_proj = DualProjection()
+<i> 157</i>         self.encoder = SceneLatentEncoder()
+<i> 158</i>         self.sampler = PerspectiveShellSampler()
+<i> 159</i>         if z0.shape != (64, 8, 2) or z0.dtype != torch.float32 or not torch.isfinite(z0).all():
+<i> 160</i>             raise ValueError(&#x27;Invalid control anchors&#x27;)
+<i> 161</i>         self.register_buffer(&#x27;z0&#x27;, z0.detach().clone())
+<i> 162</i>         self.bike = <a class="call" href="../v4_kinematic/kinematic.html#fn2" title="V4 · 先解码有界控制，再应用 40×8 插值矩阵">KinematicBicycle</a>()
+<i> 163</i>         self.anchor_embed = mlp(16, 256, 256)
+<i> 164</i>         self.proposals = nn.Embedding(64, 256)
+<i> 165</i>         self.ego_embed = mlp(5, 128, 256)
+<i> 166</i>         self.scorer = <a class="call" href="#fn16" title="ShellScorer 把什么留到安全头之前">ShellScorer</a>()
+<i> 167</i>         self.layers = nn.ModuleList(<a class="call" href="#fn15" title="ShellControlLayer 在每次精修中重复哪些操作">ShellControlLayer</a>(self.scorer.offsets) for _ in range(3))
+<i> 168</i>
+<i> 169</i>     def forward(self, ego_status, command, dino_feat, dp_feat, depth_shell, ego_xyz, valid_mask, ego2cam, K):
+<i> 170</i>         vis_maps = <a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">self.vis_proj</a>(dino_feat, dp_feat)
+<i> 171</i>         maps = (vis_maps, depth_shell.float(), ego2cam, K)
+<i> 172</i>         raw_tokens = vis_maps.permute(0, 1, 3, 4, 2).reshape(vis_maps.shape[0], 3584, 256)
+<i> 173</i>         scene = <a class="call" href="#fn5" title="从固定坐标构造可学场景变量">self.encoder</a>(raw_tokens, ego_xyz.flatten(1, 3).float(), valid_mask.flatten(1))
+<i> 174</i>         anchors = self.encoder.anchor_xyz.expand(scene.size(0), -1, -1)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn17">← 进入共享的 training_forward 核对五项损失</a><a href="#fn14">→ DualProjection 如何同时服务两个消费者</a></div>
+</div>
+<div class="unit" id="fn14"><h3><em>09</em>DualProjection 如何同时服务两个消费者</h3>
+<div class="signature">DualProjection.__init__(self)<br>DualProjection.forward(dino, dp)<br>local_features(sampler, grid, maps)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn11" title="在融合后复用同一幅视觉特征">sampler() ↓</a></div>
+<p>dino 和 dp 都由 FP16 转 FP32。两套带独立仿射参数的归一化层先把每个 384 维向量按自身通道统计归一，再 cat。投影权重为 [256,768]，输出归一后把最后一轴移到相机轴之后。contiguous 为后续 grid_sample 准备紧凑的空间布局。</p>
+<div class="explain">先拼接再共用 LayerNorm 会让一种教师的幅度改变另一种教师的归一化尺度。当前实现中两个分支相互作用的第一处是 Linear(768,256)。</div>
+<details><summary>对照实现　共享透视采样模块 · L71–85</summary>
+<div class="file">共享透视采样模块 · <a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">调用入口</a></div>
+<pre><i>  71</i> class DualProjection(nn.Module):
+<i>  72</i>     def __init__(self):
+<i>  73</i>         super().__init__()
+<i>  74</i>         self.dino_ln = nn.LayerNorm(384)
+<i>  75</i>         self.dp_ln = nn.LayerNorm(384)
+<i>  76</i>         self.project = nn.Sequential(nn.Linear(768, 256), nn.LayerNorm(256))
+<i>  77</i>
+<i>  78</i>     def forward(self, dino, dp):
+<i>  79</i>         fused = torch.cat((self.dino_ln(dino.float()), self.dp_ln(dp.float())), -1)
+<i>  80</i>         return self.project(fused).permute(0, 1, 4, 2, 3).contiguous()
+<i>  81</i>
+<i>  82</i>
+<i>  83</i> def local_features(sampler, grid, maps):
+<i>  84</i>     values = <a class="call" href="#fn11" title="在融合后复用同一幅视觉特征">sampler</a>(grid.flatten(1, -2), *maps)
+<i>  85</i>     return values.reshape(*grid.shape[:-1], 256)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn11">← 在融合后复用同一幅视觉特征</a><a href="#fn5">→ 从固定坐标构造可学场景变量</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>10</em>从固定坐标构造可学场景变量</h3>
+<div class="signature">SceneLatentEncoder.__init__(self)<br>SceneLatentEncoder.forward(raw_tokens, ego_xyz, valid_mask)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn6" title="推导两种注意力的张量形状">layer() ↓</a></div>
+<p>cartesian_prod 以 x 外循环、y 内循环生成两段网格，拼接后给 z 补零，注册 anchor_xyz。latent_init 按同样顺序学习初值，再沿 B 扩张。每层读取同一组原始相机键，第二层的查询来自第一层更新后的槽。</p>
+<div class="explain">索引 0 是 (−14,−30)，383 是 (78,30)，384 是 (84,−21)，455 是 (148,21)。槽顺序与坐标顺序必须一致。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L63–79</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i>  63</i> class SceneLatentEncoder(nn.Module):
+<i>  64</i>     def __init__(self):
+<i>  65</i>         super().__init__()
+<i>  66</i>         core = torch.cartesian_prod(torch.arange(-14, 80, 4), torch.arange(-30, 32, 4))
+<i>  67</i>         far = torch.cartesian_prod(torch.arange(84, 152, 8), torch.arange(-21, 24, 6))
+<i>  68</i>         xy = torch.cat((core, far)).float()
+<i>  69</i>         self.register_buffer(&#x27;anchor_xyz&#x27;, F.pad(xy, (0, 1))[None])
+<i>  70</i>         self.latent_init = nn.Parameter(torch.empty(1, 456, 256))
+<i>  71</i>         nn.init.trunc_normal_(self.latent_init, std=.02)
+<i>  72</i>         self.layers = nn.ModuleList(SceneLayer() for _ in range(2))
+<i>  73</i>         self.norm = nn.LayerNorm(256)
+<i>  74</i>
+<i>  75</i>     def forward(self, raw_tokens, ego_xyz, valid_mask):
+<i>  76</i>         slots = self.latent_init.expand(raw_tokens.size(0), -1, -1)
+<i>  77</i>         for layer in self.layers:
+<i>  78</i>             slots = <a class="call" href="#fn6" title="推导两种注意力的张量形状">layer</a>(slots, self.anchor_xyz, raw_tokens, ego_xyz, valid_mask)
+<i>  79</i>         return self.norm(slots)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn14">← DualProjection 如何同时服务两个消费者</a><a href="#fn6">→ 推导两种注意力的张量形状</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>11</em>推导两种注意力的张量形状</h3>
+<div class="signature">SceneAttention.forward(query, context, q_xyz, k_xyz, valid=None)<br>SceneLayer.__init__(self)<br>SceneAttention.__init__(self)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope() ↗ V5-A</a></div>
+<p>先对查询和图像 token 分别做 LN，四个独立的 256×256 线性映射负责 Q、K、V 和输出。跨图时矩阵是 [B,8,456,3584]。槽间矩阵是 [B,8,456,456]。这里每个槽是一个空间点，位置轴插在头轴前广播。</p>
+<div class="explain">所有图像键无效时屏蔽整个跨图输出，包括偏置。残差中仍留有槽初值，随后仍可做槽间自注意力。下游 456 个槽的有效位全真表示槽可读。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L14–60</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i>  14</i> class SceneAttention(nn.Module):
+<i>  15</i>     &quot;&quot;&quot;All heads share a physical position per scene slot or camera patch.&quot;&quot;&quot;
+<i>  16</i>     def __init__(self):
+<i>  17</i>         super().__init__()
+<i>  18</i>         self.q = nn.Linear(256, 256)
+<i>  19</i>         self.k = nn.Linear(256, 256)
+<i>  20</i>         self.v = nn.Linear(256, 256)
+<i>  21</i>         self.out = nn.Linear(256, 256)
+<i>  22</i>         self.rope = Ego3DRoPE()
+<i>  23</i>
+<i>  24</i>     @staticmethod
+<i>  25</i>     def heads(x):
+<i>  26</i>         return x.unflatten(-1, (8, 32)).transpose(1, 2)
+<i>  27</i>
+<i>  28</i>     def forward(self, query, context, q_xyz, k_xyz, valid=None):
+<i>  29</i>         q = <a class="call" href="v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope</a>(self.heads(self.q(query)), q_xyz[:, None])
+<i>  30</i>         k = <a class="call" href="v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope</a>(self.heads(self.k(context)), k_xyz[:, None])
+<i>  31</i>         v = self.heads(self.v(context))
+<i>  32</i>         logits = (q @ k.transpose(-1, -2)) * (32. ** -.5)
+<i>  33</i>         if valid is None:
+<i>  34</i>             weights = logits.softmax(-1)
+<i>  35</i>         else:
+<i>  36</i>             blocked = ~valid[:, None, None, :]
+<i>  37</i>             # A finite sentinel keeps the all-invalid softmax and its derivative finite.
+<i>  38</i>             weights = logits.masked_fill(blocked, torch.finfo(logits.dtype).min / 2).softmax(-1)
+<i>  39</i>             weights = weights.masked_fill(blocked, 0.)
+<i>  40</i>         out = self.out((weights @ v).transpose(1, 2).reshape_as(query))
+<i>  41</i>         if valid is not None:
+<i>  42</i>             out = out.masked_fill(~valid.any(-1)[:, None, None], 0.)  # include output bias
+<i>  43</i>         return out
+<i>  44</i>
+<i>  45</i>
+<i>  46</i> class SceneLayer(nn.Module):
+<i>  47</i>     def __init__(self):
+<i>  48</i>         super().__init__()
+<i>  49</i>         self.query_norm = nn.LayerNorm(256)
+<i>  50</i>         self.token_norm = nn.LayerNorm(256)
+<i>  51</i>         self.camera_attn = SceneAttention()
+<i>  52</i>         self.self_norm = nn.LayerNorm(256)
+<i>  53</i>         self.self_attn = SceneAttention()
+<i>  54</i>         self.ffn = nn.Sequential(nn.LayerNorm(256), nn.Linear(256, 1024), nn.GELU(), nn.Linear(1024, 256))
+<i>  55</i>
+<i>  56</i>     def forward(self, slots, anchors, raw, xyz, valid):
+<i>  57</i>         slots = slots + self.camera_attn(self.query_norm(slots), self.token_norm(raw), anchors, xyz, valid)
+<i>  58</i>         h = self.self_norm(slots)
+<i>  59</i>         slots = slots + self.self_attn(h, h, anchors, anchors)
+<i>  60</i>         return slots + self.ffn(slots)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 从固定坐标构造可学场景变量</a><a href="#fn12">→ 每层重查局部，场景槽只算一次</a></div>
+</div>
+<div class="unit" id="fn12"><h3><em>12</em>每层重查局部，场景槽只算一次</h3>
+<div class="signature">SceneLatentV5CHead.forward(ego_status, command, dino_feat, dp_feat, depth_shell, ego_xyz, valid_mask, ego2cam, K)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v4_kinematic/kinematic.html#fn3" title="V4 · 把串行递推缩到一条速度链">self.bike() ↗ V4</a><a class="call" href="#fn15" title="ShellControlLayer 在每次精修中重复哪些操作">layer() ↓</a><a class="call" href="#fn16" title="ShellScorer 把什么留到安全头之前">self.scorer() ↓</a><a class="call" href="../v4_kinematic/kinematic.html#fn13" title="V4 · 把一次推理选择与训练平滑项对账">energy() ↗ V4</a></div>
+<p>初轨由控制缓冲和实测纵速积分。三层分别用当前轨迹调用 sampler，共用两层编码器已输出的 tokens。末层评分再用固定九点读取一次。选中的索引从 [B] 扩为 [B,1,8,3]，gather 后只压掉候选轴。</p>
+<div class="explain">每帧共四轮局部读取，每轮 4,608×8×2=73,728 个投影位置。评分传入 poses.detach，生成路径仍保留控制图。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L175–198</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i> 175</i>         tokens = (scene, anchors, scene.new_ones(scene.shape[:2], dtype=torch.bool))
+<i> 176</i>         vx = ego_status[:, 0]
+<i> 177</i>         ego = ego_status
+<i> 178</i>         dropped = torch.zeros_like(ego[:, :1])
+<i> 179</i>         if self.training:
+<i> 180</i>             dropped = (torch.rand_like(dropped)&lt;.4).to(ego)
+<i> 181</i>             ego = (ego+torch.randn_like(ego)*ego.new_tensor([.2, .2, .15, .15]))*(1.-dropped)
+<i> 182</i>         embedded = self.ego_embed(torch.cat((ego, dropped), -1))
+<i> 183</i>         z = self.z0[None].expand(ego.shape[0], -1, -1, -1)
+<i> 184</i>         init = <a class="call" href="../v4_kinematic/kinematic.html#fn3" title="V4 · 把串行递推缩到一条速度链">self.bike</a>(z, vx)[&#x27;traj_8&#x27;]
+<i> 185</i>         q = self.anchor_embed(init[..., :2].flatten(2))+self.proposals.weight[None]
+<i> 186</i>         poses = init
+<i> 187</i>         layers = []
+<i> 188</i>         for layer in self.layers:
+<i> 189</i>             q, dz = <a class="call" href="#fn15" title="ShellControlLayer 在每次精修中重复哪些操作">layer</a>(q, poses, tokens, embedded, self.sampler, maps)
+<i> 190</i>             z = z+dz
+<i> 191</i>             result = <a class="call" href="../v4_kinematic/kinematic.html#fn3" title="V4 · 把串行递推缩到一条速度链">self.bike</a>(z, vx)
+<i> 192</i>             poses = result[&#x27;traj_8&#x27;]
+<i> 193</i>             layers.append(result)
+<i> 194</i>         safe, im = <a class="call" href="#fn16" title="ShellScorer 把什么留到安全头之前">self.scorer</a>(tokens, poses.detach(), ego_status, command, self.sampler, maps)
+<i> 195</i>         choice = <a class="call" href="../v4_kinematic/kinematic.html#fn13" title="V4 · 把一次推理选择与训练平滑项对账">energy</a>(layers[-1], safe, im, **self.energy_cfg)
+<i> 196</i>         selected = poses.gather(1, choice[&#x27;selected&#x27;][:, None, None, None].expand(-1, 1, 8, 3)).squeeze(1)
+<i> 197</i>         return dict(layers=layers, traj_8_init=init, poses=selected, candidates=poses,
+<i> 198</i>                     z_safe=safe, z_im=im, **choice)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 推导两种注意力的张量形状</a><a href="#fn15">→ ShellControlLayer 在每次精修中重复哪些操作</a></div>
+</div>
+<div class="unit" id="fn15"><h3><em>13</em>ShellControlLayer 在每次精修中重复哪些操作</h3>
+<div class="signature">ShellControlLayer.forward(q, poses, tokens, ego, sampler, maps)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features() ↓</a><a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">self.cross() ↗ V5-A</a></div>
+<p>q 每层预测 144 个位置偏移和 72 个点权重。local_features 将 [B,64,8,9,2] 展成 [B,4608,2]，调用共享的双高度采样器再还原。局部按九点归一，场景分支则从本帧只计算过一次的 456 个槽读取。两路和 ego 的门控后接候选自注意力及 FFN。</p>
+<div class="explain">三层共享 sampler，层内的偏移、权重和交叉注意力各自独立。轨迹在变化，因此只能复用图像和场景槽，不能复用上一层的局部采样结果。</div>
+<details><summary>对照实现　共享透视采样模块 · L93–112</summary>
+<div class="file">共享透视采样模块 · <a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">调用入口</a></div>
+<pre><i>  93</i>     def forward(self, q, poses, tokens, ego, sampler, maps):
+<i>  94</i>         b, k = q.shape[:2]
+<i>  95</i>         offsets = self.offset(q).reshape(b, k, 8, 9, 2).tanh()*q.new_tensor([3., 2.])
+<i>  96</i>         dx, dy = (offsets+self.base_offsets).unbind(-1)
+<i>  97</i>         yaw = poses[..., 2, None]
+<i>  98</i>         c, s = yaw.cos(), yaw.sin()
+<i>  99</i>         grid = poses[..., None, :2]+torch.stack([dx*c-dy*s, dx*s+dy*c], -1)
+<i> 100</i>         weights = self.weights(q).reshape(b, k, 8, 9).softmax(-1)
+<i> 101</i>         local = (<a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features</a>(sampler, grid, maps)*weights[..., None]).sum(-2)
+<i> 102</i>         local = self.local_embed(self.local_reduce(local).flatten(2))
+<i> 103</i>         features, xyz, valid = tokens
+<i> 104</i>         scene = <a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">self.cross</a>(self.cross_q_norm(q), self.cross_kv_norm(features), poses, xyz, valid)
+<i> 105</i>         q = self.norms[0](q)
+<i> 106</i>         for norm, gate, value in zip(self.norms[1:], self.gates, (local, scene, ego[:, None])):
+<i> 107</i>             value = norm(value)
+<i> 108</i>             q = q + gate(value).sigmoid()*value
+<i> 109</i>         h = self.self_norm(q)
+<i> 110</i>         q = q+self.self_attn(h, h, h, need_weights=False)[0]
+<i> 111</i>         q = q+self.ffn(self.ffn_norm(q))
+<i> 112</i>         return q, self.control(q).reshape(b, k, 8, 2)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn12">← 每层重查局部，场景槽只算一次</a><a href="#fn8">→ 分离三条可微性不同的路径</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>14</em>分离三条可微性不同的路径</h3>
+<div class="signature">PerspectiveShellSampler.aggregate(pts_xy, vis_maps, depth_shell, ego2cam, K)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn7" title="在两个高度投影同一个局部 xy">self.project() ↓</a><a class="call" href="#fn9" title="地面流用逆外参测高度">self.ground_height() ↓</a><a class="call" href="#fn9" title="地面流用逆外参测高度">self.ground() ↓</a><a class="call" href="#fn10" title="障碍流把前景、表面和遮挡分开">self.obstacle() ↓</a></div>
+<p>双线性外观读取保留 grid 梯度。深度在 no_grad 内对 grid.detach() 取最近邻值，和视野共同决定有效性。地面整段在该上下文内，障碍则在退出后使用查询深度 d。最后堆叠成 [B,8,Q,2] 权重，仅在轴 1 归约。</p>
+<div class="explain">若将 sum 写到最后一个维度，地面与障碍就会争同一个单位预算。若写成普通 softmax，所有相机都缺乏证据时仍会分出总和为 1 的权重。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L127–143</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i> 127</i>     def aggregate(self, pts_xy, vis_maps, depth_shell, ego2cam, K):
+<i> 128</i>         grid, d, fov = <a class="call" href="#fn7" title="在两个高度投影同一个局部 xy">self.project</a>(pts_xy, ego2cam, K)
+<i> 129</i>         b, n, q = grid.shape[:3]
+<i> 130</i>         grid = grid.reshape(b*n, q, 2, 2)
+<i> 131</i>         features = F.grid_sample(vis_maps.flatten(0, 1), grid, mode=&#x27;bilinear&#x27;,
+<i> 132</i>                                  padding_mode=&#x27;zeros&#x27;, align_corners=False)
+<i> 133</i>         features = features.transpose(1, 2).transpose(2, 3).reshape(b, n, q, 2, 256)
+<i> 134</i>         with torch.no_grad():
+<i> 135</i>             shell = F.grid_sample(depth_shell.float().flatten(0, 1).unsqueeze(1), grid.detach(),
+<i> 136</i>                                   mode=&#x27;nearest&#x27;, padding_mode=&#x27;zeros&#x27;, align_corners=False).reshape_as(d)
+<i> 137</i>             valid = fov &amp; (shell &gt; .5) &amp; (shell &lt; 150.)
+<i> 138</i>             z = <a class="call" href="#fn9" title="地面流用逆外参测高度">self.ground_height</a>(pts_xy, ego2cam, d[..., 0].clamp_min(.5), shell[..., 0])
+<i> 139</i>             ground, g_state = <a class="call" href="#fn9" title="地面流用逆外参测高度">self.ground</a>(z, valid[..., 0])
+<i> 140</i>         surf, o_state = <a class="call" href="#fn10" title="障碍流把前景、表面和遮挡分开">self.obstacle</a>(d[..., 1], shell[..., 1], valid[..., 1])
+<i> 141</i>         probs = torch.stack((ground, surf), -1)
+<i> 142</i>         weights = probs / probs.sum(1, keepdim=True).clamp_min(1.)
+<i> 143</i>         return (features * weights.unsqueeze(-1)).sum(1), torch.stack((g_state, o_state), -2)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn15">← ShellControlLayer 在每次精修中重复哪些操作</a><a href="#fn7">→ 在两个高度投影同一个局部 xy</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>15</em>在两个高度投影同一个局部 xy</h3>
+<div class="signature">PerspectiveShellSampler.project(pts_xy, ego2cam, K)<br>PerspectiveShellSampler.__init__(self)</div>
+<p>把 [B,Q,2] 的横纵坐标扩到 [B,1,Q,1]。取 ego2cam 前三行，按各行四个元素计算两种高度的相机 xyz，得到 [B,8,Q,2]。先判断 d 和视野，归一化坐标供两张特征图共同使用。</p>
+<div class="explain">用原图中心 (959.5,539.5) 检查，归一化得到 (0,0)。若把这里的 1920 和 1080 换成粗网格 28 和 16，大部分查询都会落到视野外。</div>
+<details><summary>对照实现　共享透视采样模块 · L13–40</summary>
+<div class="file">共享透视采样模块 · <a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">调用入口</a></div>
+<pre><i>  13</i> class PerspectiveShellSampler(nn.Module):
+<i>  14</i>     &quot;&quot;&quot;Query both heights at the same XY. All camera reductions precede height fusion.&quot;&quot;&quot;
+<i>  15</i>     z_levels = (0., .8)
+<i>  16</i>
+<i>  17</i>     def __init__(self):
+<i>  18</i>         super().__init__()
+<i>  19</i>         self.geo_proj = nn.Sequential(nn.Linear(4, 64), nn.GELU(), nn.Linear(64, 256))
+<i>  20</i>         nn.init.zeros_(self.geo_proj[-1].weight)
+<i>  21</i>         nn.init.zeros_(self.geo_proj[-1].bias)
+<i>  22</i>         self.fuse_z = nn.Sequential(nn.Linear(512, 256), nn.LayerNorm(256))
+<i>  23</i>
+<i>  24</i>     @staticmethod
+<i>  25</i>     def project(pts_xy, ego2cam, K):
+<i>  26</i>         # Scalar products avoid the vendor&#x27;s batch-one broadcast matmul path.
+<i>  27</i>         x, y = pts_xy[:, None, :, None, :].unbind(-1)
+<i>  28</i>         z = pts_xy.new_tensor(PerspectiveShellSampler.z_levels)
+<i>  29</i>
+<i>  30</i>         def coordinate(i):
+<i>  31</i>             a, b, c, t = ego2cam[:, :, None, None, i].unbind(-1)
+<i>  32</i>             return a*x + b*y + c*z + t
+<i>  33</i>
+<i>  34</i>         xc, yc, d = (coordinate(i) for i in range(3))
+<i>  35</i>         safe = d.clamp_min(.5)
+<i>  36</i>         u = (K[:, :, None, None, 0, 0]*xc + K[:, :, None, None, 0, 2]*d) / safe
+<i>  37</i>         v = (K[:, :, None, None, 1, 1]*yc + K[:, :, None, None, 1, 2]*d) / safe
+<i>  38</i>         un, vn = 2.*(u+.5)/1920. - 1., 2.*(v+.5)/1080. - 1.
+<i>  39</i>         fov = (d &gt; .5) &amp; (un.abs() &lt;= 1.) &amp; (vn.abs() &lt;= 1.)
+<i>  40</i>         return torch.stack((un, vn), -1), d, fov</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 分离三条可微性不同的路径</a><a href="#fn9">→ 地面流用逆外参测高度</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>16</em>地面流用逆外参测高度</h3>
+<div class="signature">PerspectiveShellSampler.ground_height(pts_xy, ego2cam, d_safe, d_shell)<br>PerspectiveShellSampler.ground(cls, z, valid)</div>
+<p>z_query=0 只需 R 的前两列。先算原地面点在相机系的坐标，再按 shell/d_safe 缩放到同一射线的实测点。逆外参只需要输出 z，取 Rᵀ 第三行点乘并加平移。</p>
+<div class="explain">在有效区域若 shell=d，缩放系数为 1，逆投影必回到 z≈0。此时 ground≈1，跨相机状态的遮挡与下落两项接近 0。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L92–113</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i>  92</i>     @staticmethod
+<i>  93</i>     @torch.no_grad()
+<i>  94</i>     def ground_height(pts_xy, ego2cam, d_safe, d_shell):
+<i>  95</i>         # z_query = 0. Keep the same scalar projection order as RaySampler.project.
+<i>  96</i>         r, t = ego2cam[..., :3, :3], ego2cam[..., :3, 3]
+<i>  97</i>         x, y = pts_xy.detach()[:, None, :, None, :].unbind(-1)
+<i>  98</i>         pts_cam = r[:, :, None, :, 0]*x + r[:, :, None, :, 1]*y + t[:, :, None]
+<i>  99</i>         hit_cam = pts_cam.detach() * (d_shell / d_safe.detach()).unsqueeze(-1)
+<i> 100</i>         r_c2e = r.transpose(-2, -1)
+<i> 101</i>         t_c2e = -(r_c2e @ t.unsqueeze(-1)).squeeze(-1)
+<i> 102</i>         return torch.einsum(&#x27;bnc,bnqc-&gt;bnq&#x27;, r_c2e[..., 2, :], hit_cam) + t_c2e[..., 2:3]
+<i> 103</i>
+<i> 104</i>     @classmethod
+<i> 105</i>     def ground(cls, z, valid):
+<i> 106</i>         s = cls.sigma_z
+<i> 107</i>         ground = torch.exp(-.5*(z/s).square()) * valid
+<i> 108</i>         occ = torch.sigmoid((z-s)/(.5*s)) * valid
+<i> 109</i>         drop = torch.sigmoid((-z-s)/(.5*s)) * valid
+<i> 110</i>         hit = ground.max(1).values
+<i> 111</i>         state = torch.stack((valid.any(1).float(), hit, occ.max(1).values*(1.-hit),
+<i> 112</i>                              drop.max(1).values*(1.-hit)), -1)
+<i> 113</i>         return ground, state</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 在两个高度投影同一个局部 xy</a><a href="#fn10">→ 障碍流把前景、表面和遮挡分开</a></div>
+</div>
+<div class="unit" id="fn10"><h3><em>17</em>障碍流把前景、表面和遮挡分开</h3>
+<div class="signature">PerspectiveShellSampler.obstacle(d, shell, valid)</div>
+<p>δ=d−shell。表面权重只由偏差大小决定，空闲和遮挡还取决于符号。带宽由 detach 后的 d 设定。在固定有效位、固定 shell 下，表面概率对 d 的局部导数是 −δp/σ²。</p>
+<div class="explain">例如 d=20 m 时 σ=1.6 m，shell=18.4 m 则 p≈0.607，遮挡原值 0.5。若另一相机有强空闲证据，最终遮挡状态还要乘 1−F。</div>
+<details><summary>对照实现　scene_latent_v5c_head.py · L115–125</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py</a></div>
+<pre><i> 115</i>     @staticmethod
+<i> 116</i>     def obstacle(d, shell, valid):
+<i> 117</i>         delta = d - shell
+<i> 118</i>         sigma = (.08*d.detach().clamp_min(1.)).clamp(.5, 4.)
+<i> 119</i>         surf = torch.exp(-.5*(delta/sigma).square()) * valid
+<i> 120</i>         free = torch.sigmoid((-delta-sigma)/(.5*sigma)) * valid
+<i> 121</i>         occ = torch.sigmoid((delta-sigma)/(.5*sigma)) * valid
+<i> 122</i>         free_max = free.max(1).values
+<i> 123</i>         state = torch.stack((valid.any(1).float(), free_max, surf.max(1).values,
+<i> 124</i>                              occ.max(1).values*(1.-free_max)), -1)
+<i> 125</i>         return surf, state</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn9">← 地面流用逆外参测高度</a><a href="#fn16">→ ShellScorer 把什么留到安全头之前</a></div>
+</div>
+<div class="unit" id="fn16"><h3><em>18</em>ShellScorer 把什么留到安全头之前</h3>
+<div class="signature">ShellScorer.forward(tokens, poses, ego, command, sampler, maps)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features() ↓</a><a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">block.cross() ↗ V5-A</a></div>
+<p>pose 先分离。固定车身九点仍由共享 sampler 处理，但沿九点轴保留顺序。原始位置按 50 m 缩放后加入 sin、cos。把局部摘要、轨迹和状态相加，经过两个交互块。最后安全头接收 cat(q,local)，模仿头单独接收门控后的命令。</p>
+<div class="explain">场景槽梯度由三个生成层和两个评分块汇合。采样器梯度由三次变形网格和一次固定网格汇合。两种次数不同，不能用同一个调用计数器验证。</div>
+<details><summary>对照实现　共享透视采样模块 · L122–146</summary>
+<div class="file">共享透视采样模块 · <a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">调用入口</a></div>
+<pre><i> 122</i>     def forward(self, tokens, poses, ego, command, sampler, maps):
+<i> 123</i>         poses = poses.detach().float()
+<i> 124</i>         yaw = poses[..., 2:3]
+<i> 125</i>         cs, sn = yaw.cos(), yaw.sin()
+<i> 126</i>         query = self.trajectory(torch.cat((poses[..., :2] / 50., sn, cs), -1).flatten(2))
+<i> 127</i>         x, y = self.offsets.unbind(-1)
+<i> 128</i>         grid = poses[..., None, :2] + torch.stack((x * cs - y * sn, x * sn + y * cs), -1)
+<i> 129</i>         local = self.local_embed(self.local_reduce(<a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features</a>(sampler, grid, maps)).flatten(2))
+<i> 130</i>         q = query + local + self.ego_embed(ego)[:, None]
+<i> 131</i>         features, xyz, valid = tokens
+<i> 132</i>         context = self.global_embed(features)
+<i> 133</i>         for block in self.blocks:
+<i> 134</i>             q = q + <a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">block.cross</a>(block.cross_norm(q), block.kv_norm(context), poses, xyz, valid)
+<i> 135</i>             h = block.self_norm(q)
+<i> 136</i>             q = q + block.self_attn(h, h, h, need_weights=False)[0]
+<i> 137</i>             q = q + block.ffn(block.ffn_norm(q))
+<i> 138</i>         q = self.out_ln(q)
+<i> 139</i>         features = torch.cat((q, local), -1)
+<i> 140</i>         safe = torch.cat([head(features) for head in self.safety], -1)
+<i> 141</i>         null = torch.zeros_like(command[:, :1])
+<i> 142</i>         if self.training:
+<i> 143</i>             null = (torch.rand_like(null) &lt; .4).to(command)
+<i> 144</i>         cond = self.command_embed(torch.cat((command * (1. - null), null), -1))[:, None]
+<i> 145</i>         im = self.im(q + self.command_gate(cond).sigmoid() * cond).squeeze(-1)
+<i> 146</i>         return safe, im</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn10">← 障碍流把前景、表面和遮挡分开</a><a href="#fn13">→ 用梯度分组检查两个分支是否参与训练</a></div>
+</div>
+<div class="unit" id="fn13"><h3><em>19</em>用梯度分组检查两个分支是否参与训练</h3>
+<div class="signature">train(path, stage, resume=False)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn17" title="进入共享的 training_forward 核对五项损失">training_forward() ↓</a></div>
+<p>传感器字段整批移动，零基 step 先决定学习率。前向返回 pred、五个未加权 raw 标量和总损失。日志用分离副本跨卡平均。反向后分别计算 sampler、encoder、五个规划交叉注意力和 vis_proj 梯度范数，再统一裁剪。</p>
+<div class="explain">第一步 control 输出矩阵为零时，经它返回生成特征的梯度为零。评分器可独立连接共享特征，因此同时监测局部、全局与共享投影比只看总梯度更有信息。</div>
+<details><summary>对照实现　v5c_train.py · L228–247</summary>
+<div class="file"><a href="../../env/e2e/v5c_train.py">env/e2e/v5c_train.py</a></div>
+<pre><i> 228</i>             x, y = move(x, device), move(y, device)
+<i> 229</i>             factor = rate(step, cfg)
+<i> 230</i>             step += 1
+<i> 231</i>             opt.param_groups[0][&#x27;lr&#x27;] = cfg[&#x27;lr&#x27;]*factor
+<i> 232</i>             opt.zero_grad(set_to_none=True)
+<i> 233</i>             pred, raw, loss = <a class="call" href="#fn17" title="进入共享的 training_forward 核对五项损失">training_forward</a>(ddp, x, y, cfg)
+<i> 234</i>             values = torch.stack([loss.detach(), *[raw[k].detach() for k in KEYS]])
+<i> 235</i>             dist.all_reduce(values)
+<i> 236</i>             values /= 4
+<i> 237</i>             monitor.check_finite(values, step, epoch)
+<i> 238</i>             loss.backward()
+<i> 239</i>             gradients = dict(sampler_grad=norm(net.sampler.parameters()),
+<i> 240</i>                              encoder_grad=norm(net.encoder.parameters()),
+<i> 241</i>                              attention_grad=norm(cross), projection_grad=norm(net.vis_proj.parameters()))
+<i> 242</i>             gradients[&#x27;grad_preclip&#x27;] = torch.nn.utils.clip_grad_norm_(net.parameters(), cfg[&#x27;grad_clip&#x27;])
+<i> 243</i>             norms = torch.stack(list(gradients.values()))
+<i> 244</i>             monitor.check_finite(norms, step, epoch, &#x27;gradients&#x27;)
+<i> 245</i>             opt.step()
+<i> 246</i>             with torch.no_grad():
+<i> 247</i>                 torch._foreach_lerp_(list(ema.parameters()), list(net.parameters()), 1.-cfg[&#x27;ema_decay&#x27;])</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn16">← ShellScorer 把什么留到安全头之前</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>数据和精度</td><td>85,109 + 11 帧，4×8，seed 0，FP32/TF32</td><td>每轮用轮号作 torch.randperm 种子，补开头 11 个，再按 rank::4 取样。训练 8 workers/卡。12 轮共 31,920 步。</td></tr>
+<tr><td>更新</td><td>AdamW 单组 1e−4，WD 0.01，clip 35</td><td>仅取 requires_grad 参数。继承 V4 零基步号学习率，预热 1,000，余弦下限 0.001，EMA 0.999。教师缓存不在优化器中。</td></tr>
+<tr><td>选择</td><td>完整验证 18,179 帧，214 日志</td><td>验收选中第 7 轮 EMA，18,620 步，PDMS 0.877617，摘要 cf489aa46e53。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">navtest v1.1 PDMS 0.887868，单阶段 EPDMS 0.875156。与 V4 共享控制锚和公式，同时改变感知、时序和初始化，无法据此判断某一路注意力单独带来的收益。训练与验收版本 971f6c2。</p>
+<div class="links"><a href="v5c_latent.md">实验记录 ↗</a><a href="../../env/e2e/v5c_val.py">v5c_val.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>训练配置节选 · 模型与优化参数　configs/e2e/navsim_v5c_latent.json</summary>
+<pre>{
+  &quot;planner&quot;: &quot;V5-C&quot;,
+  &quot;initialization&quot;: &quot;scratch&quot;,
+  &quot;control_anchors&quot;: &quot;work_dirs/e2e/navsim_v4_kinematic/anchors/anchors_v4_64.npz&quot;,
+  &quot;anchors_sha256&quot;: &quot;67f325ecb41557d9f1a1eb95b886cccca39238b863280b60a454302a9aad2e18&quot;,
+  &quot;v4_config&quot;: &quot;configs/e2e/navsim_v4_kinematic.json&quot;,
+  &quot;v4_ema_sha256&quot;: &quot;bf3a9bdd51140004358631190a221444f2e175cb467eeb8a3398ab182aec5ba3&quot;,
+  &quot;index&quot;: &quot;work_dirs/navsim/navtrain.sqlite&quot;,
+  &quot;manifests&quot;: &quot;work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3&quot;,
+  &quot;work_dir&quot;: &quot;work_dirs/e2e/navsim_v5c_scratch&quot;,
+  &quot;eval_dir&quot;: &quot;eval_results/e2e/navsim_v5c_scratch&quot;,
+  &quot;teachers&quot;: {
+    &quot;dinov3&quot;: &quot;ckpts/v5a/dinov3-timm.safetensors&quot;,
+    &quot;depthpro2&quot;: &quot;ckpts/v5a/depthpro2-s.safetensors&quot;,
+    &quot;dinov3_sha256&quot;: &quot;2a1ec16ae28ffa07bc0ead0241ee7df9fc26451fe6f9f839b7b3afa0a906b040&quot;,
+    &quot;depthpro2_sha256&quot;: &quot;583c4d630779fd231f969c738733624963ad34bd3c29f9c64088257e3436f97c&quot;,
+    &quot;dino_hw&quot;: [512, 896],
+    &quot;dino_batch_images&quot;: 32,
+    &quot;dp_channels&quot;: 384
+  },
+  &quot;epochs&quot;: 12,
+  &quot;seed&quot;: 0,
+  &quot;deterministic&quot;: true,
+  &quot;tf32_matmul&quot;: true,
+  &quot;tf32_cudnn&quot;: true,
+  &quot;amp&quot;: false,
+  &quot;per_device_batch_size&quot;: 8,
+  &quot;global_batch_size&quot;: 32,
+  &quot;lr&quot;: 0.0001,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;warmup_steps&quot;: 1000,
+  &quot;minimum_lr_ratio&quot;: 0.001,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;grad_clip&quot;: 35,
+  &quot;loss_weights&quot;: {&quot;rec&quot;: 1.0, &quot;road&quot;: 15.0, &quot;veh&quot;: 25.0, &quot;smooth&quot;: 0.5, &quot;scorer&quot;: 1.0},
+  &quot;workers&quot;: 8,
+  &quot;val_workers&quot;: 6,
+  &quot;val_batch&quot;: 32,
+  &quot;verified_sha256&quot;: &quot;d671baea910d904bcede5b820069d34003c5eb80fd1cf3ae1938f40e5df2a503&quot;,
+  &quot;peak_gib&quot;: 85,
+  &quot;oracle_epochs&quot;: []
+}</pre></details>
+<details><summary>控制层的局部与全局融合 <small>共享透视采样模块 · L88–112</small></summary>
+<div class="file">共享透视采样模块 · <a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">调用入口</a></div>
+<pre><i>  88</i> class ShellControlLayer(ControlLayer):
+<i>  89</i>     def __init__(self, offsets):
+<i>  90</i>         super().__init__(DecoderLayer(), offsets)
+<i>  91</i>         self.cross = Ego3DCrossAttention()
+<i>  92</i>
+<i>  93</i>     def forward(self, q, poses, tokens, ego, sampler, maps):
+<i>  94</i>         b, k = q.shape[:2]
+<i>  95</i>         offsets = self.offset(q).reshape(b, k, 8, 9, 2).tanh()*q.new_tensor([3., 2.])
+<i>  96</i>         dx, dy = (offsets+self.base_offsets).unbind(-1)
+<i>  97</i>         yaw = poses[..., 2, None]
+<i>  98</i>         c, s = yaw.cos(), yaw.sin()
+<i>  99</i>         grid = poses[..., None, :2]+torch.stack([dx*c-dy*s, dx*s+dy*c], -1)
+<i> 100</i>         weights = self.weights(q).reshape(b, k, 8, 9).softmax(-1)
+<i> 101</i>         local = (local_features(sampler, grid, maps)*weights[..., None]).sum(-2)
+<i> 102</i>         local = self.local_embed(self.local_reduce(local).flatten(2))
+<i> 103</i>         features, xyz, valid = tokens
+<i> 104</i>         scene = self.cross(self.cross_q_norm(q), self.cross_kv_norm(features), poses, xyz, valid)
+<i> 105</i>         q = self.norms[0](q)
+<i> 106</i>         for norm, gate, value in zip(self.norms[1:], self.gates, (local, scene, ego[:, None])):
+<i> 107</i>             value = norm(value)
+<i> 108</i>             q = q + gate(value).sigmoid()*value
+<i> 109</i>         h = self.self_norm(q)
+<i> 110</i>         q = q+self.self_attn(h, h, h, need_weights=False)[0]
+<i> 111</i>         q = q+self.ffn(self.ffn_norm(q))
+<i> 112</i>         return q, self.control(q).reshape(b, k, 8, 2)</pre></details>
+<details><summary>独立评分器的固定模板 <small>共享透视采样模块 · L115–146</small></summary>
+<div class="file">共享透视采样模块 · <a href="../../mmdet3d/models/fbbev/planner_head/scene_latent_v5c_head.py">调用入口</a></div>
+<pre><i> 115</i> class ShellScorer(PhysicalScorer):
+<i> 116</i>     def __init__(self):
+<i> 117</i>         super().__init__()
+<i> 118</i>         del self.global_position, self.coords
+<i> 119</i>         for block in self.blocks:
+<i> 120</i>             block.cross = Ego3DCrossAttention()
+<i> 121</i>
+<i> 122</i>     def forward(self, tokens, poses, ego, command, sampler, maps):
+<i> 123</i>         poses = poses.detach().float()
+<i> 124</i>         yaw = poses[..., 2:3]
+<i> 125</i>         cs, sn = yaw.cos(), yaw.sin()
+<i> 126</i>         query = self.trajectory(torch.cat((poses[..., :2] / 50., sn, cs), -1).flatten(2))
+<i> 127</i>         x, y = self.offsets.unbind(-1)
+<i> 128</i>         grid = poses[..., None, :2] + torch.stack((x * cs - y * sn, x * sn + y * cs), -1)
+<i> 129</i>         local = self.local_embed(self.local_reduce(local_features(sampler, grid, maps)).flatten(2))
+<i> 130</i>         q = query + local + self.ego_embed(ego)[:, None]
+<i> 131</i>         features, xyz, valid = tokens
+<i> 132</i>         context = self.global_embed(features)
+<i> 133</i>         for block in self.blocks:
+<i> 134</i>             q = q + block.cross(block.cross_norm(q), block.kv_norm(context), poses, xyz, valid)
+<i> 135</i>             h = block.self_norm(q)
+<i> 136</i>             q = q + block.self_attn(h, h, h, need_weights=False)[0]
+<i> 137</i>             q = q + block.ffn(block.ffn_norm(q))
+<i> 138</i>         q = self.out_ln(q)
+<i> 139</i>         features = torch.cat((q, local), -1)
+<i> 140</i>         safe = torch.cat([head(features) for head in self.safety], -1)
+<i> 141</i>         null = torch.zeros_like(command[:, :1])
+<i> 142</i>         if self.training:
+<i> 143</i>             null = (torch.rand_like(null) &lt; .4).to(command)
+<i> 144</i>         cond = self.command_embed(torch.cat((command * (1. - null), null), -1))[:, None]
+<i> 145</i>         im = self.im(q + self.command_gate(cond).sigmoid() * cond).squeeze(-1)
+<i> 146</i>         return safe, im</pre></details>
+<details><summary>核对场景层数和坐标形状 <small>v5c_common.py · L87–98</small></summary>
+<div class="file"><a href="../../env/e2e/v5c_common.py">env/e2e/v5c_common.py</a></div>
+<pre><i>  87</i> def planner_type():
+<i>  88</i>     base.planner_type()  # register the lightweight heads package without importing OpenMMLab
+<i>  89</i>     from directe2e_heads.scene_latent_v5c_head import SceneLatentV5CHead
+<i>  90</i>     return SceneLatentV5CHead
+<i>  91</i>
+<i>  92</i>
+<i>  93</i> def audit(model):
+<i>  94</i>     names = base.audit(model)
+<i>  95</i>     if (sum(k.endswith(&#x27;.SceneAttention&#x27;) for k in names.values()) != 4
+<i>  96</i>             or model.encoder.anchor_xyz.shape != (1, 456, 3)):
+<i>  97</i>         raise ValueError(&#x27;Expected two dense scene layers and 456 anchors&#x27;)
+<i>  98</i>     return names</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

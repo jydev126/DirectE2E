@@ -6,6 +6,7 @@
 
 - **DirectE2E 核心原则**：严禁挂载目标检测或语义分割辅助任务与对应监督损失（已完成的 NAVSIM V2-A 仅作历史对照保留）。
 - **默认选轨与统计口径**：不根据 `navtest` 成绩调参或重新选轮；所有选优仅基于完整 `navtrain-val`（18,179 帧）EMA 分数。配对显著性检验按 log 级 bootstrap 报告 95% 区间。
+- **NAVSIM 主线**：锚定 `configs/e2e/navsim_v4_kinematic.json` 第 8 轮 EMA。V4-B 第 7 轮的道路映射只作冻结候选诊断，不用 navhard 调参，不据此启动新一轮 12 轮训练。该约束不改变独立的 V4-A 任务。
 - **V4-A 当前约束（2026-12-16）**：保留未冻结 Small 门禁为对照，保护 V4 原 35 个文件与旧门禁。用户已人工放行方案 A（全冻结 DINOv3 ConvNeXt-Small）条件 4，本次直接执行 12 轮 31,920 步正式训练（物理 4–7 独占 NCCL、4×8、seed 0、FP32 双 TF32），不触发 B。
 - **V5 缓存复用**：V5-B 的 103,288 帧双教师缓存（543 GiB）只读保留供 V5-C 及后续复用；仅交付 PyTorch 权重，不要求 ONNX 等价。
 
@@ -13,7 +14,8 @@
 
 - **物理 PPU 隔离**：默认**仅允许使用物理 PPU 4、5、6、7**；严禁对物理 0–3 做任何查看、停止、迁移或清理操作。每次 DDP 启动前必须经设备护栏（如 `env/navsim/launch_v2a.sh`）核验实际打开节点与 UUID，不依赖 `CUDA_VISIBLE_DEVICES` 遮罩推定物理卡号。
 - **环境与目录边界**：
-  - 保护原厂 PPU Torch 与 SDK，禁止无约束安装或替换 Torch；项目依赖装入 `/ada/yjy/DirectE2E` 内独立 `.venv` 或 `work_dirs/*_runtime/packages`。
+  - 保护原厂 PPU Torch 与 SDK，禁止无约束安装或替换 Torch；项目依赖装入 `/ada/yjy/DirectE2E` 内独立 `.venv`（PPU）或 `.venv-5090`（RTX 5090，PyTorch `cu128`，入口 `env/cuda5090-env.sh`），两套环境及缓存（`.cache` vs `/ada/yjy/.cache-5090`）严格隔离、不混用。
+  - 双机共用 `/ada/yjy/DirectE2E` 时通过共享组 `yjy_shared`（GID `2000`）+ `umask 002` + `PYTHONDONTWRITEBYTECODE=1` + `git core.sharedRepository=group` 协同；并行任务各自写独立的 `work_dirs/<实验名>/` 与 `eval_results/<实验名>/`，不同时写同一实验目录。
   - SDK runtime cache 沿用 `/ada/yjy/ppu-sdk`；共享数据（`/dataset/nuscenes`）只读，NAVSIM 原始数据位于个人 `/dataset/yjy/navsim`。
   - 严禁修改 UniAD、其他用户目录或系统环境；未经明确授权不得使用 `sudo`。
 

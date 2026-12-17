@@ -1,4 +1,4 @@
-"""Generate the four inline figures in reports/v4_weekly.md.
+"""Generate the four inline figures in reports/weekly/2026-12-14_v4_weekly.md.
 
 From the repository root: python -m env.e2e.plot_v4_weekly
 Requires NumPy, Matplotlib, a Chinese font, Poppler and the two public papers

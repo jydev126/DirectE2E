@@ -127,5 +127,11 @@ V4 控制锚、积分器、五项损失和默认选轨，全规划头从零初�
 对比 V4 第 8 轮 EMA 的 PDMS、EPDMS 和分速度零分帧。主干、预处理、
 前摄分辨率和可训练范围同时变化，不能把总差异归因于单项。
 
+2026-12-17 用户指定以 V4 Ep8 为主线基线。对 `configs/e2e/navsim_v4b_road_margin.json`
+第 7 轮 EMA 只做冻结候选的 CPU 道路映射与新增碰撞诊断，结果见
+[V4 报告第 11.6 节](../reports/v4_kinematic/v4_kinematic_and_epdms.md#116-冻结-ep7-的道路映射诊断)。
+后续优先研究偏移与反应式场景的动态避碰（NC、TTC）和跨帧一致性（EC）。
+区分候选池缺少合规避碰轨迹、安全头排序以及后继权重变化，不预先将差距归因于反事实训练。
+
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

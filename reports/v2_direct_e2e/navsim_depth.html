@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 · Depth · 用当前帧点云监督相机深度 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">点如何落到特征图</a><a href="#s2">损失与空块</a><a href="#s3">几何是否传到选轨</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V2 · Depth</span><em>NAVSIM</em><strong>NAVSIM Depth</strong></div>
+
+<h1>用当前帧点云监督相机深度</h1>
+
+<p class="lead">检查显式几何标签能否让视觉投影学到可靠距离，并观察距离误差下降是否转化为选轨收益。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>NavsimPlannerV2A · 共享的深度概率在哪里分叉</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 774" role="group" aria-label="NavsimPlannerV2A · 共享的深度概率在哪里分叉" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M234 81 C234 110 255 94 255 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M276 81 C276 110 664 94 664 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 81 C685 110 706 94 706 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M234 195 C234 224 183 208 183 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M276 195 C276 224 470 208 470 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 195 C685 224 756 208 756 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 309 C183 338 162 322 162 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M449 309 C449 338 204 322 204 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M491 309 C491 338 470 322 470 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 309 C756 338 756 322 756 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 423 C183 452 449 436 449 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 423 C470 452 735 436 735 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 423 C756 452 777 436 777 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M316.0 501.0 H335.0" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M470 537 C470 566 470 550 470 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 651 C470 680 449 664 449 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 537 V550 H925 V680 H491 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><a href="#fn1" class="node I" aria-label="训练记录与相机标定 · 把标注插在正确的字典里"><title>训练记录与相机标定 · 把标注插在正确的字典里</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">训练记录与相机标定</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">当前帧 + 三帧历史</text></a><a href="#fn2" class="node I" aria-label="当前 merged LiDAR · 处理一个块内多次写入"><title>当前 merged LiDAR · 处理一个块内多次写入</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">当前 merged LiDAR</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">后轴系 xyz</text></a><a href="#fn6" class="node M" aria-label="当前 encode_sweep · 只把当前帧的深度概率送回训练器"><title>当前 encode_sweep · 只把当前帧的深度概率送回训练器</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前 encode_sweep</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">R50 · FPN · CM_DepthNet</text></a><a href="#fn2" class="node I" aria-label="lidar_depth_blocks · 处理一个块内多次写入"><title>lidar_depth_blocks · 处理一个块内多次写入</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">lidar_depth_blocks</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#1f4763">相机 z 投到像素</text></a><a href="#fn6" class="node M" aria-label="上下文 C · 只把当前帧的深度概率送回训练器"><title>上下文 C · 只把当前帧的深度概率送回训练器</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">上下文 C</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">8 × 80 × 16 × 44</text></a><a href="#fn3" class="node M" aria-label="概率 P · 把预测和标注展平成同样的行序"><title>概率 P · 把预测和标注展平成同样的行序</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">概率 P</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">8 × 118 × 16 × 44</text></a><a href="#fn2" class="node I" aria-label="最近点网格 · 处理一个块内多次写入"><title>最近点网格 · 处理一个块内多次写入</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">最近点网格</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#1f4763">8 × 16 × 44</text></a><a href="#fn6" class="node M" aria-label="双向投影 · 只把当前帧的深度概率送回训练器"><title>双向投影 · 只把当前帧的深度概率送回训练器</title><rect x="50.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">双向投影</text><text x="183" y="405" font-size="14" text-anchor="middle" fill="#00594f">80 × 128²</text></a><a href="#fn4" class="node M" aria-label="permute 并选有效行 · 手推逐桶 BCE 与 softmax 的复合梯度"><title>permute 并选有效行 · 手推逐桶 BCE 与 softmax 的复合梯度</title><rect x="337.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">permute 并选有效行</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">N_valid × 118</text></a><a href="#fn3" class="node I" aria-label="119 类去空桶 · 把预测和标注展平成同样的行序"><title>119 类去空桶 · 把预测和标注展平成同样的行序</title><rect x="623.0" y="352" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">119 类去空桶</text><text x="756" y="405" font-size="14" text-anchor="middle" fill="#1f4763">目标与有效掩码</text></a><a href="#fn1" class="node D" aria-label="历史对齐 · 把标注插在正确的字典里"><title>历史对齐 · 把标注插在正确的字典里</title><rect x="50.0" y="466" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="183" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">历史对齐</text><text x="183" y="519" font-size="14" text-anchor="middle" fill="#77460b">三帧 no_grad</text></a><a href="#fn6" class="node M" aria-label="时序层与规划头 · 只把当前帧的深度概率送回训练器"><title>时序层与规划头 · 只把当前帧的深度概率送回训练器</title><rect x="337.0" y="466" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">时序层与规划头</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">64 条八步路径</text></a><a href="#fn4" class="node L" aria-label="compute_depth_loss · 手推逐桶 BCE 与 softmax 的复合梯度"><title>compute_depth_loss · 手推逐桶 BCE 与 softmax 的复合梯度</title><rect x="623.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="756" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">compute_depth_loss</text><text x="756" y="519" font-size="14" text-anchor="middle" fill="#603887">0.5 × 逐桶 BCE</text></a><a href="#fn7" class="node L" aria-label="Base 规划目标 · 区分启用监督的开关与数值系数"><title>Base 规划目标 · 区分启用监督的开关与数值系数</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">Base 规划目标</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#603887">样本难度加权</text></a><a href="#fn5" class="node L" aria-label="总损失 · 区分局部归约与全局归约"><title>总损失 · 区分局部归约与全局归约</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">总损失</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">按微批样本累积</text></a></svg>
+</div>
+<figcaption>当前概率的梯度在双向投影与 BCE 两处汇合。历史只贡献场景上下文，历史对齐在生成候选前完成。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;训练记录与相机标定&lt;br/&gt;当前帧 + 三帧历史&quot;]
+    b[&quot;当前 merged LiDAR&lt;br/&gt;后轴系 xyz&quot;]
+    c[&quot;当前 encode_sweep&lt;br/&gt;R50 · FPN · CM_DepthNet&quot;]
+    d[&quot;lidar_depth_blocks&lt;br/&gt;相机 z 投到像素&quot;]
+    e[&quot;上下文 C&lt;br/&gt;8 × 80 × 16 × 44&quot;]
+    f[&quot;概率 P&lt;br/&gt;8 × 118 × 16 × 44&quot;]
+    g[&quot;最近点网格&lt;br/&gt;8 × 16 × 44&quot;]
+    h[&quot;双向投影&lt;br/&gt;80 × 128²&quot;]
+    i[&quot;permute 并选有效行&lt;br/&gt;N_valid × 118&quot;]
+    j[&quot;119 类去空桶&lt;br/&gt;目标与有效掩码&quot;]
+    k[&quot;历史对齐&lt;br/&gt;三帧 no_grad&quot;]
+    l[&quot;时序层与规划头&lt;br/&gt;64 条八步路径&quot;]
+    m[&quot;compute_depth_loss&lt;br/&gt;0.5 × 逐桶 BCE&quot;]
+    n[&quot;Base 规划目标&lt;br/&gt;样本难度加权&quot;]
+    o[&quot;总损失&lt;br/&gt;按微批样本累积&quot;]
+    a --&gt; c
+    a --&gt; d
+    b --&gt; d
+    c --&gt; e
+    c --&gt; f
+    d --&gt; g
+    e --&gt; h
+    f --&gt; h
+    f --&gt; i
+    g --&gt; j
+    h --&gt; l
+    i --&gt; m
+    j --&gt; m
+    k -.-&gt; l
+    l --&gt; n
+    n --&gt; o
+    m --&gt; o</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>新增路径由深度 BCE 回到当前帧深度头、FPN 与 R50。原有轨迹损失仍通过前后向投影更新同一深度分布。点云仅用于生成训练标签。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="navsim_base.html">V2 · Base · NAVSIM Base</a><a href="../v1_fb_mmp/fb_mmp.html">V1 · FB-BEV · MMP</a></div>
+<p>从 NAVSIM Base 继承模型、训练样本和优化配方。除配置自身路径外，仅将 loss_depth_weight 从 0 设为 0.5。重新以 nuImages 初始化。0.5 与 V1 几何监督系数相同，未在本分支重新标定。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/navsim_depth.json">configs/e2e/navsim_depth.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>把标注插在正确的字典里</b><code>NavtrainV2ADataset.__getitem__</code></div>
+</a><a href="#fn2"><span>02</span><div><b>处理一个块内多次写入</b><code>lidar_depth_blocks</code></div>
+</a><a href="#fn6"><span>03</span><div><b>只把当前帧的深度概率送回训练器</b><code>NavsimPlannerV2A.encode_sweep</code></div>
+</a><a href="navsim_base.html#fn2"><span>04</span><div><b>V2 · Base · 从单卡四个样本算到时序层</b><code>NavsimPlannerV2A.encode_bev</code></div>
+</a><a href="#fn7"><span>05</span><div><b>区分启用监督的开关与数值系数</b><code>losses</code></div>
+</a><a href="#fn3"><span>06</span><div><b>把预测和标注展平成同样的行序</b><code>NavsimPlannerV2A.compute_depth_loss</code></div>
+</a><a href="#fn4"><span>07</span><div><b>手推逐桶 BCE 与 softmax 的复合梯度</b><code>NavsimPlannerV2A.compute_depth_loss</code></div>
+</a><a href="#fn5"><span>08</span><div><b>区分局部归约与全局归约</b><code>main</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">x, y = dataset[index]
+C, P = current_context_and_depth(x)
+bev = temporal_encoder(project(C, P), history_without_grad(x))
+out = planner_head(bev, x.ego_status, x.command)
+plan = planning_losses(out, y)
+idx = where(1 &lt;= z &lt; 60, floor((z - 0.5) / 0.5), 0)   # z = y.gt_depth
+target = one_hot(idx, 119).reshape(-1, 119)[:, 1:]
+p = P.permute(0,1,3,4,2).reshape(-1, 118)
+keep = target.any(1)
+D = sum_BCE(clamp_probs(p[keep]), target[keep]) / max(1, keep.sum())
+accumulate_by_sample_and_step(plan + 0.5 * D, micro_batches=2)</pre><p class="note">用同一个预测张量分别求 ∂plan/∂P 和 ∂D/∂P。在相同掩码和网络状态下，总导数应等于两者按 1 与 0.5 相加。空批显式返回 P.sum()×0。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>点如何落到特征图</h2>
+<p>读取 history[−1] 的 PCD。建索引时已核对 LiDAR 到后轴为单位变换。每个相机用与校正图像相同的内外参，以 float64 计算投影，再把每块最小有效轴向深度保存成 float32。</p>
+<div class="eq"><div>p_cam = inverse(T_cam→ego) · p_lidar</div>
+ <div>(u,v) = (K p_cam)ₓᵧ / z_cam，block = (⌊v/16⌋, ⌊u/16⌋)</div>
+</div>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>裁剪</td><td>1≤z&lt;60，0≤u&lt;704，0≤v&lt;256</td><td>与投影深度桶、图像边界一致。用相机 z，避免把侧方点的斜距当深度。</td></tr>
+<tr><td>分块</td><td>每摄 16×44=704 块</td><td>步长匹配视觉特征。np.minimum.at 对同块返回最近点；未命中记 0，保留稀疏性。</td></tr>
+<tr><td>目标</td><td>有效块×118</td><td>索引 floor((z−0.5)/0.5)，0 留空。119 类 one-hot 去掉第 0 列，与概率顺序对齐。</td></tr>
+</tbody>
+</table>
+</div>
+<figure><strong>一个像素块的计算例子</strong><div class="strip"><div style="flex:1"><b>回波</b><span>8.7 / 13.2 m</span></div>
+<div style="flex:1"><b>最近点</b><span>8.7 m</span></div>
+<div style="flex:1"><b>含空桶</b><span>索引 16</span></div>
+<div style="flex:1"><b>送入 BCE</b><span>列 15</span></div>
+</div>
+<figcaption>以零为起点。8.7 m 落在 [8.5,9.0) m。空块不会被当成 1 m 的近处物体。</figcaption>
+</figure>
+</section>
+<section id="s2"><h2><em>02</em>损失与空块</h2>
+<p>预测由 [B,8,118,16,44] 换轴展平为 [B×5632,118]。排除无点行后按块归约。对每个有效块，目标桶与其他 117 个桶都贡献 BCE。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>compute_depth_loss · 一行预测怎样对齐到一行标签</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 546" role="group" aria-label="compute_depth_loss · 一行预测怎样对齐到一行标签" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 255 94 255 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 81 C685 110 685 94 685 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 195 C255 224 255 208 255 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 195 C685 224 685 208 685 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 309 C255 338 449 322 449 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 309 C685 338 491 322 491 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 423 C470 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn2" class="node I" aria-label="标签区间 · 处理一个块内多次写入"><title>标签区间 · 处理一个块内多次写入</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">标签区间</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">1 ≤ z &lt; 60</text></a><a href="#fn3" class="node M" aria-label="概率图 · 把预测和标注展平成同样的行序"><title>概率图 · 把预测和标注展平成同样的行序</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">概率图</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#00594f">B,N,118,H,W</text></a><a href="#fn3" class="node I" aria-label="编码索引 · 把预测和标注展平成同样的行序"><title>编码索引 · 把预测和标注展平成同样的行序</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">编码索引</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#1f4763">空块 0 · 有效 1…118</text></a><a href="#fn3" class="node M" aria-label="permute · 把预测和标注展平成同样的行序"><title>permute · 把预测和标注展平成同样的行序</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">permute</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#00594f">B,N,H,W,118</text></a><a href="#fn3" class="node I" aria-label="one_hot 并切片 · 把预测和标注展平成同样的行序"><title>one_hot 并切片 · 把预测和标注展平成同样的行序</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">one_hot 并切片</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#1f4763">去第零列，得到 fg_mask</text></a><a href="#fn3" class="node M" aria-label="reshape · 把预测和标注展平成同样的行序"><title>reshape · 把预测和标注展平成同样的行序</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">reshape</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#00594f">B·N·H·W 行</text></a><a href="#fn4" class="node M" aria-label="仅选择 fg_mask 行 · 手推逐桶 BCE 与 softmax 的复合梯度"><title>仅选择 fg_mask 行 · 手推逐桶 BCE 与 softmax 的复合梯度</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">仅选择 fg_mask 行</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">clamp → 118 个 BCE</text></a><a href="#fn4" class="node L" aria-label="先求和，再除有效块数 · 手推逐桶 BCE 与 softmax 的复合梯度"><title>先求和，再除有效块数 · 手推逐桶 BCE 与 softmax 的复合梯度</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">先求和，再除有效块数</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">乘模型内权重 0.5</text></a></svg>
+</div>
+<figcaption>第一维行号是一一对应的 (样本、相机、行、列)。空批走 sum(P)×0 的分支。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;标签区间&lt;br/&gt;1 ≤ z &lt; 60&quot;]
+    b[&quot;概率图&lt;br/&gt;B,N,118,H,W&quot;]
+    c[&quot;编码索引&lt;br/&gt;空块 0 · 有效 1…118&quot;]
+    d[&quot;permute&lt;br/&gt;B,N,H,W,118&quot;]
+    e[&quot;one_hot 并切片&lt;br/&gt;去第零列，得到 fg_mask&quot;]
+    f[&quot;reshape&lt;br/&gt;B·N·H·W 行&quot;]
+    g[&quot;仅选择 fg_mask 行&lt;br/&gt;clamp → 118 个 BCE&quot;]
+    h[&quot;先求和，再除有效块数&lt;br/&gt;乘模型内权重 0.5&quot;]
+    a --&gt; c
+    b --&gt; d
+    c --&gt; e
+    d --&gt; f
+    e --&gt; g
+    f --&gt; g
+    g --&gt; h</pre></details>
+</figure>
+<div class="eq"><div>p = clamp(softmax(depth_logits), 10⁻⁶, 1−10⁻⁶)</div>
+ <div>D = Σ有效块 Σ桶 BCE(p,y) / N_valid</div>
+ <div>L = L_Base + 0.5 D</div>
+</div>
+<p class="note">全批无有效点时返回 depth_preds.sum() × 0，保留计算图。深度项在样本加权的规划损失之外，未乘困难帧系数。</p>
+</section>
+<section id="s3"><h2><em>03</em>几何是否传到选轨</h2>
+<p>只对具有真实深度的像素块核对距离，再独立看官方轨迹分数。两项统计的样本与单位不同。</p>
+<figure><strong>配对验证样本 · 块级深度 MAE（m）</strong><div class="bars"><div><span>Base</span><i><b style="width:100.000%"></b></i><s>19.986</s></div>
+<div><span>Depth</span><i><b style="width:10.217%"></b></i><s>2.042</s></div>
+</div>
+<figcaption>来源为 depth_scorer_experiments.md 的独立验证审计，越低越好。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>navtest PDMS</th><th>Base → Depth</th><th>解释</th></tr>
+</thead>
+<tbody><tr><td>64 候选最优</td><td>0.984568 → 0.984651</td><td>每帧取最高官方分，近似不变。</td></tr>
+<tr><td>默认选轨</td><td>0.884120 → 0.881682</td><td>同一批 navtest token。无碰撞项提高，道路合规下降。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>一个有效块的 118 桶 BCE</strong><label><span>轴向 z（m）</span><input aria-label="轴向 z（m）" type="range" min="0" max="61" step="0.1" value="8.7"><b>8.7</b></label>
+<label><span>目标桶概率</span><input aria-label="目标桶概率" type="range" min="0.01" max="0.99" step="0.01" value="0.7"><b>0.7</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。把剩余概率均分给 117 个负桶。尝试输入 60 m，观察开区间上界。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ if(a<1||a>=60){show('当前块无效，若整批仅此块则损失为 0')}else{const n=Math.floor((a-1)/.5),z=(1-b)/117,x=-log(b),y=-117*log(1-z);show('目标列',n,'范围 [',1+.5*n,',',1.5+.5*n,') m');show('正桶损失',fmt(x),'负桶损失和',fmt(y));show('单块未加权',fmt(x+y),'权重 0.5 后',fmt((x+y)/2))}
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>把标注插在正确的字典里</h3>
+<div class="signature">NavtrainV2ADataset.__getitem__(index)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="处理一个块内多次写入">lidar_depth_blocks() ↓</a></div>
+<p>先调用原 sample 获得 features 和 target，再在 labels 中增加 gt_depth。取最后一帧的 lidar_path 和 features 里同一帧校正后的 K、camera_to_ego。点云路径不进入网络的输入字典。</p>
+<div class="explain">固定随机种子并切到 eval，只改标签深度，应该得到完全相同的前向候选。训练时同样干预应改变深度损失。这两个验证用于区分监督信号和前向输入。</div>
+<details><summary>对照实现　v2a_data.py · L30–48</summary>
+<div class="file"><a href="../../env/navsim/v2a_data.py">env/navsim/v2a_data.py</a></div>
+<pre><i>  30</i>         self.arrays=None
+<i>  31</i>
+<i>  32</i>     def __getitem__(self,index):
+<i>  33</i>         token,history,target=self.record(index)
+<i>  34</i>         features,target=self.sample(token,history,target)
+<i>  35</i>         if self.arrays is None:
+<i>  36</i>             names=(&#x27;future_boxes&#x27;,&#x27;future_valid&#x27;,&#x27;sdf&#x27;,&#x27;pseudo&#x27;,&#x27;pseudo_valid&#x27;,&#x27;has_valid_map&#x27;,&#x27;sample_weight&#x27;)
+<i>  37</i>             if self.include_aux:
+<i>  38</i>                 names=(&#x27;semantics&#x27;,&#x27;det_boxes&#x27;,&#x27;det_valid_mask&#x27;,*names)
+<i>  39</i>             self.arrays={name:np.load(self.cache/(name+&#x27;.npy&#x27;),mmap_mode=&#x27;r&#x27;) for name in names}
+<i>  40</i>             if (self.cache/&#x27;lane_dir.npy&#x27;).exists():
+<i>  41</i>                 self.arrays[&#x27;lane_dir&#x27;]=np.load(self.cache/&#x27;lane_dir.npy&#x27;,mmap_mode=&#x27;r&#x27;)
+<i>  42</i>         labels={name:torch.as_tensor(np.array(array[self.rows[index]],copy=True)) for name,array in self.arrays.items()}
+<i>  43</i>         labels[&#x27;target&#x27;]=target
+<i>  44</i>         if self.load_depth:
+<i>  45</i>             # Current frame (history index -1) LiDAR, projected with the rectified current-frame rig.
+<i>  46</i>             labels[&#x27;gt_depth&#x27;]=torch.from_numpy(<a class="call" href="#fn2" title="处理一个块内多次写入">lidar_depth_blocks</a>(
+<i>  47</i>                 self.blobs/history[-1][&#x27;lidar_path&#x27;],features[&#x27;intrinsics&#x27;][-1].numpy(),features[&#x27;camera_to_ego&#x27;][-1].numpy()))
+<i>  48</i>         return features,labels</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">→ 处理一个块内多次写入</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>02</em>处理一个块内多次写入</h3>
+<div class="signature">lidar_depth_blocks(lidar_file, intrinsics, camera_to_ego, downsample=16, depth_range=(1.0, 60.0))</div>
+<p>假设某相机投影有 (u,v,z) 为 (33,65,8.7)、(47,79,13.2)、(48,65,9.5)。前两点都写 [4,2]，最后一点写 [4,3]。先把格子初始化为正无穷，用 minimum.at 聚合，再把没有有限结果的格子留作 0。</p>
+<div class="explain">如果初始栅格直接用 0，再求 minimum，则所有正深度都会被 0 吞掉。若用带重复索引的普通赋值，后写点可能覆盖前景。</div>
+<details><summary>对照实现　data.py · L167–194</summary>
+<div class="file"><a href="../../env/navsim/data.py">env/navsim/data.py</a></div>
+<pre><i> 167</i> def lidar_depth_blocks(lidar_file, intrinsics, camera_to_ego, downsample=16, depth_range=(1.0, 60.0)):
+<i> 168</i>     &quot;&quot;&quot;Project the current merged LiDAR sweep into the rectified cameras and min-pool per 16x16 block.
+<i> 169</i>
+<i> 170</i>     NAVSIM lidar-to-rear-axle is identity (checked when indexing), so camera_to_ego = sensor2lidar.
+<i> 171</i>     Returns float32 (cameras, H/16, W/16) metric depth; 0 means no LiDAR return in the block.
+<i> 172</i>     &quot;&quot;&quot;
+<i> 173</i>     from nuplan.database.utils.pointclouds.lidar import LidarPointCloud
+<i> 174</i>     with open(lidar_file, &#x27;rb&#x27;) as stream:
+<i> 175</i>         pts = LidarPointCloud.from_buffer(io.BytesIO(stream.read()), &#x27;pcd&#x27;).points[:3].T.astype(np.float64)
+<i> 176</i>     h_blk, w_blk = HEIGHT // downsample, WIDTH // downsample
+<i> 177</i>     gt_depth = np.zeros((len(intrinsics), h_blk, w_blk), dtype=np.float32)
+<i> 178</i>     for c in range(len(intrinsics)):
+<i> 179</i>         e2c = np.linalg.inv(camera_to_ego[c].astype(np.float64))
+<i> 180</i>         pts_cam = pts @ e2c[:3, :3].T + e2c[:3, 3]
+<i> 181</i>         z = pts_cam[:, 2]
+<i> 182</i>         m = (z &gt;= depth_range[0]) &amp; (z &lt; depth_range[1])
+<i> 183</i>         if not m.any():
+<i> 184</i>             continue
+<i> 185</i>         uv = pts_cam[m] @ intrinsics[c].astype(np.float64).T
+<i> 186</i>         u, v, zc = uv[:, 0] / uv[:, 2], uv[:, 1] / uv[:, 2], z[m]
+<i> 187</i>         inside = (u &gt;= 0.0) &amp; (u &lt; float(WIDTH)) &amp; (v &gt;= 0.0) &amp; (v &lt; float(HEIGHT))
+<i> 188</i>         if not inside.any():
+<i> 189</i>             continue
+<i> 190</i>         grid = np.full((h_blk, w_blk), np.inf, dtype=np.float64)
+<i> 191</i>         np.minimum.at(grid, ((v[inside] // downsample).astype(np.int32), (u[inside] // downsample).astype(np.int32)), zc[inside])
+<i> 192</i>         valid = np.isfinite(grid)
+<i> 193</i>         gt_depth[c, valid] = grid[valid].astype(np.float32)
+<i> 194</i>     return gt_depth</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 把标注插在正确的字典里</a><a href="#fn6">→ 只把当前帧的深度概率送回训练器</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>03</em>只把当前帧的深度概率送回训练器</h3>
+<div class="signature">NavsimPlannerV2A.encode_sweep(images, intrinsic, extrinsic, return_depth=False)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v0_bevplanner/bev_planner.html#fn15" title="V0 · 从共享特征分出语义与深度概率">self.depth_net() ↗ V0</a><a class="call" href="../v0_bevplanner/bev_planner.html#fn20" title="V0 · 逐列复原深度网络的条件向量">self.depth_net.get_mlp_input() ↗ V0</a><a class="call" href="v2a.html#fn2" title="V2-A · 实现 NativeLSS 的索引累加">self.forward_projection() ↗ V2-A</a><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn3" title="V1 · 检查反向投影的两个插值轴">self.backward_projection() ↗ V1</a></div>
+<p>encode_sweep 合并 B 与 N 并翻转颜色通道，在标定中加入恒等图像增强、零平移和恒等 BEV 增强。两条投影读取同一份 P。当前帧设置 return_depth=True 取 (bev,P)，三个历史帧各自使用自己的 P，只向上返回 bev。</p>
+<div class="explain">使用同一 P 让规划和几何可以共同调整 118 桶分配。不得把深度预测复制到 CPU 再构造 BCE，也不能先将分布压成单一的期望深度再监督。</div>
+<details><summary>对照实现　navsim_planner_v2a.py · L50–61</summary>
+<div class="file"><a href="../../mmdet3d/models/navsim_planner_v2a.py">mmdet3d/models/navsim_planner_v2a.py</a></div>
+<pre><i>  50</i>     def encode_sweep(self, images, intrinsic, extrinsic, return_depth=False):
+<i>  51</i>         b, n = images.shape[:2]
+<i>  52</i>         image = images.flatten(0, 1).flip(1).float()
+<i>  53</i>         image = (image-self.image_mean)/self.image_std
+<i>  54</i>         feature = self.img_neck(self.img_backbone(image))
+<i>  55</i>         feature = feature.reshape(b, n, *feature.shape[1:])
+<i>  56</i>         eye = torch.eye(3, device=intrinsic.device, dtype=intrinsic.dtype)
+<i>  57</i>         params = (extrinsic[..., :3, :3], extrinsic[..., :3, 3], intrinsic,
+<i>  58</i>                   eye.expand(b, n, 3, 3), intrinsic.new_zeros(b, n, 3), eye.expand(b, 3, 3))
+<i>  59</i>         context, depth = <a class="call" href="../v0_bevplanner/bev_planner.html#fn15" title="V0 · 从共享特征分出语义与深度概率">self.depth_net</a>(feature, <a class="call" href="../v0_bevplanner/bev_planner.html#fn20" title="V0 · 逐列复原深度网络的条件向量">self.depth_net.get_mlp_input</a>(*params))
+<i>  60</i>         bev = <a class="call" href="v2a.html#fn2" title="V2-A · 实现 NativeLSS 的索引累加">self.forward_projection</a>(context, depth, intrinsic, extrinsic)+<a class="call" href="../v1_fb_mmp/fb_mmp.html#fn3" title="V1 · 检查反向投影的两个插值轴">self.backward_projection</a>(context, depth, params)
+<i>  61</i>         return (bev, depth) if return_depth else bev</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 处理一个块内多次写入</a><a href="#fn7">→ 区分启用监督的开关与数值系数</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>04</em>区分启用监督的开关与数值系数</h3>
+<div class="signature">losses(output, labels, features, model=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="navsim_base.html#fn10" title="V2 · Base · 把几何、方向和分类接到同一组候选">planning_losses() ↗ V2 · Base</a><a class="call" href="#fn3" title="把预测和标注展平成同样的行序">model.compute_depth_loss() ↓</a></div>
+<p>外层 losses 在组装 plan 后检查 labels 中是否存在 gt_depth。存在时取 output.depth 调模型方法，不存在时返回与 plan 相连的零。方法内部再读取 depth_net.loss_depth_weight。因此数据读取开关、return_details 与模型权重必须同时对上。</p>
+<div class="explain">若一直看到 depth=0，先数 gt_depth 的有效块，再检查 output.depth 的 shape，最后检查权重。只有排除前两项后才有理由怀疑数值缩放。</div>
+<details><summary>对照实现　train_v2a.py · L33–42</summary>
+<div class="file"><a href="../../env/navsim/train_v2a.py">env/navsim/train_v2a.py</a></div>
+<pre><i>  33</i> def losses(output,labels,features,model=None):
+<i>  34</i>     result=<a class="call" href="navsim_base.html#fn10" title="V2 · Base · 把几何、方向和分类接到同一组候选">planning_losses</a>(output,labels[&#x27;target&#x27;],labels,features[&#x27;ego_status&#x27;])
+<i>  35</i>     if &#x27;aux&#x27; in output:
+<i>  36</i>         result.update(NavsimAuxHeads.losses(output[&#x27;aux&#x27;],labels))
+<i>  37</i>     else:
+<i>  38</i>         zero=result[&#x27;plan&#x27;]*0.0
+<i>  39</i>         result.update(det=zero,seg=zero)
+<i>  40</i>     # Weighted (loss_depth_weight) current-frame LiDAR depth BCE; zero when disabled.
+<i>  41</i>     result[&#x27;depth&#x27;]=<a class="call" href="#fn3" title="把预测和标注展平成同样的行序">model.compute_depth_loss</a>(labels[&#x27;gt_depth&#x27;],output[&#x27;depth&#x27;]) if &#x27;gt_depth&#x27; in labels else result[&#x27;plan&#x27;]*0.0
+<i>  42</i>     return result</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 只把当前帧的深度概率送回训练器</a><a href="#fn3">→ 把预测和标注展平成同样的行序</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>05</em>把预测和标注展平成同样的行序</h3>
+<div class="signature">NavsimPlannerV2A.compute_depth_loss(gt_depth, depth_preds)</div>
+<p>一张卡 B=4，共 4×8×16×44=22,528 行。标签从 [B,N,H,W] one-hot 成 [B,N,H,W,119] 后删空桶。预测原本是 [B,N,D,H,W]，必须先 permute 到 [B,N,H,W,D]。行号为 ((b×8+n)×16+i)×44+j。</p>
+<div class="explain">在 b=0,n=1,i=4,j=2 仅造一个有效块，扁平行号应为 882。单位测试覆盖 0、1、1.49、1.5、59.99、60 m，期望输出为忽略、0、0、1、117、忽略。</div>
+<details><summary>对照实现　navsim_planner_v2a.py · L63–77</summary>
+<div class="file"><a href="../../mmdet3d/models/navsim_planner_v2a.py">mmdet3d/models/navsim_planner_v2a.py</a></div>
+<pre><i>  63</i>     def compute_depth_loss(self, gt_depth, depth_preds):
+<i>  64</i>         &quot;&quot;&quot;Block-level LiDAR depth BCE, identical to the nuScenes DirectE2E depth supervision.&quot;&quot;&quot;
+<i>  65</i>         d_min, _, d_step = self.depth_net.grid_config[&#x27;depth&#x27;]
+<i>  66</i>         d_bins = int(self.depth_net.depth_channels)
+<i>  67</i>         idx = (gt_depth.float()-(float(d_min)-float(d_step)))/float(d_step)
+<i>  68</i>         idx = torch.where((gt_depth &gt; 0.0) &amp; (idx &lt; d_bins+1) &amp; (idx &gt;= 1.0), idx, torch.zeros_like(idx)).long()
+<i>  69</i>         target = F.one_hot(idx, num_classes=d_bins+1).reshape(-1, d_bins+1)[:, 1:].float()
+<i>  70</i>         preds = depth_preds.permute(0, 1, 3, 4, 2).contiguous().reshape(-1, d_bins).float()
+<i>  71</i>         fg_mask = target.max(dim=1).values &gt; 0.0
+<i>  72</i>         if not fg_mask.any():
+<i>  73</i>             return depth_preds.sum()*0.0
+<i>  74</i>         loss = F.binary_cross_entropy(preds[fg_mask].clamp(1e-6, 1.0-1e-6), target[fg_mask],
+<i>  75</i>                                       reduction=&#x27;none&#x27;).sum()/fg_mask.sum().clamp_min(1.0)
+<i>  76</i>         return float(self.depth_net.loss_depth_weight)*loss
+<i>  77</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 区分启用监督的开关与数值系数</a><a href="#fn4">→ 手推逐桶 BCE 与 softmax 的复合梯度</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>06</em>手推逐桶 BCE 与 softmax 的复合梯度</h3>
+<div class="signature">NavsimPlannerV2A.compute_depth_loss(gt_depth, depth_preds)</div>
+<p>一行有一个正桶 d，损失为 −log p_d −Σ_{i≠d}log(1−pᵢ)。设 gᵢ=(pᵢ−yᵢ)/(pᵢ(1−pᵢ))，在未触发 clamp 的区域，logit 梯度为 pⱼ(gⱼ−Σpᵢgᵢ)。因此即使每个负桶概率小，117 个负项仍会共同改变优化。</p>
+<div class="explain">该实现把所有桶损失相加再除有效行数，直接对 [N,118] 调默认 mean 会缩小 118 倍。对已经 softmax 的 p 再调 BCEWithLogits 也会改变梯度。</div>
+<details><summary>对照实现　navsim_planner_v2a.py · L67–76</summary>
+<div class="file"><a href="../../mmdet3d/models/navsim_planner_v2a.py">mmdet3d/models/navsim_planner_v2a.py</a></div>
+<pre><i>  67</i>         idx = (gt_depth.float()-(float(d_min)-float(d_step)))/float(d_step)
+<i>  68</i>         idx = torch.where((gt_depth &gt; 0.0) &amp; (idx &lt; d_bins+1) &amp; (idx &gt;= 1.0), idx, torch.zeros_like(idx)).long()
+<i>  69</i>         target = F.one_hot(idx, num_classes=d_bins+1).reshape(-1, d_bins+1)[:, 1:].float()
+<i>  70</i>         preds = depth_preds.permute(0, 1, 3, 4, 2).contiguous().reshape(-1, d_bins).float()
+<i>  71</i>         fg_mask = target.max(dim=1).values &gt; 0.0
+<i>  72</i>         if not fg_mask.any():
+<i>  73</i>             return depth_preds.sum()*0.0
+<i>  74</i>         loss = F.binary_cross_entropy(preds[fg_mask].clamp(1e-6, 1.0-1e-6), target[fg_mask],
+<i>  75</i>                                       reduction=&#x27;none&#x27;).sum()/fg_mask.sum().clamp_min(1.0)
+<i>  76</i>         return float(self.depth_net.loss_depth_weight)*loss</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 把预测和标注展平成同样的行序</a><a href="#fn5">→ 区分局部归约与全局归约</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>07</em>区分局部归约与全局归约</h3>
+<div class="signature">main()</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="navsim_base.html#fn2" title="V2 · Base · 从单卡四个样本算到时序层">net() ↗ V2 · Base</a><a class="call" href="#fn7" title="区分启用监督的开关与数值系数">losses() ↓</a></div>
+<p>compute_depth_loss 已经乘 0.5；训练器直接将其与 plan 相加。每个微批先除本微批有效块，再乘微批样本数参与累积。这里给相同样本数的微批相同权重，即使有效点数不同。</p>
+<div class="explain">举例，两个等大微批分别有 1 和 9 个有效块，块均值为 2 和 4。合并得到未加权深度 3 而非 3.8。前者对应代码，后者对应先合并分子分母。</div>
+<details><summary>对照实现　train_v2a.py · L225–251</summary>
+<div class="file"><a href="../../env/navsim/train_v2a.py">env/navsim/train_v2a.py</a></div>
+<pre><i> 225</i>             data_time+=time.perf_counter()-data_start; x,y=move(item,device)
+<i> 226</i>             sync=(i+1)%accumulation==0 or i+1==len(loader)
+<i> 227</i>             with net.no_sync() if world&gt;1 and not sync else contextlib.nullcontext():
+<i> 228</i>                 output=<a class="call" href="navsim_base.html#fn2" title="V2 · Base · 从单卡四个样本算到时序层">net</a>(x,return_details=True); parts=<a class="call" href="#fn7" title="区分启用监督的开关与数值系数">losses</a>(output,y,x,model)
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 235</i>                 loss=parts[&#x27;plan&#x27;]+parts[&#x27;depth&#x27;]+(cfg.get(&#x27;w_det&#x27;,0.)*parts[&#x27;det&#x27;]+cfg.get(&#x27;w_seg&#x27;,0.)*parts[&#x27;seg&#x27;] if use_aux else 0.)
+<i> 236</i>                 monitor.check_finite(loss,step+1,epoch+1)
+<i> 237</i>                 update_losses+=torch.stack([loss.detach(),*[parts[name].detach() for name in TRAIN_PARTS]])*len(y[&#x27;target&#x27;])
+<i> 238</i>                 (loss*len(y[&#x27;target&#x27;])).backward()
+<i> 239</i>             samples+=len(y[&#x27;target&#x27;])
+<i> 240</i>             selected=output[&#x27;poses&#x27;][...,:2].detach(); gt=y[&#x27;target&#x27;][...,:2]
+<i> 241</i>             update_progress[0]+=torch.diff(selected,dim=1,prepend=torch.zeros_like(selected[:,:1])).norm(dim=-1).sum()
+<i> 242</i>             update_progress[1]+=torch.diff(gt,dim=1,prepend=torch.zeros_like(gt[:,:1])).norm(dim=-1).sum()
+<i> 243</i>             if not sync: data_start=time.perf_counter(); continue
+<i> 244</i>             for param in model.parameters():
+<i> 245</i>                 if param.requires_grad and param.grad is None: raise RuntimeError(&#x27;Missing training gradient&#x27;)
+<i> 246</i>                 if param.grad is not None: param.grad.div_(samples)
+<i> 247</i>             norm=torch.nn.utils.clip_grad_norm_(model.parameters(),35,error_if_nonfinite=False)
+<i> 248</i>             monitor.check_finite(norm,step+1,epoch+1,phase=&#x27;gradient&#x27;)
+<i> 249</i>             ratio=(step+1)/1000 if step&lt;1000 else .001+.999*(1+math.cos(math.pi*(step-1000)/(21280-1000-1)))/2
+<i> 250</i>             for group,lr in zip(optimizer.param_groups,(float(cfg[&#x27;lr&#x27;]),float(cfg[&#x27;backbone_lr&#x27;]))): group[&#x27;lr&#x27;]=ratio*lr
+<i> 251</i>             optimizer.step(); optimizer.zero_grad(set_to_none=True); update_ema(ema,model,.999)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 手推逐桶 BCE 与 softmax 的复合梯度</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>数据</td><td>85,109 / 18,179，4×4×2 累积</td><td>沿用 Base，当前帧线下标签另取激光点。历史仍为 no_grad。</td></tr>
+<tr><td>训练</td><td>8×2,660 步，seed 0，FP32/TF32</td><td>AdamW 分组、预热、余弦、裁剪与 Base 一致。提交 17f6b8f。</td></tr>
+<tr><td>评测</td><td>第 8 轮 EMA，21,280 次更新</td><td>完整 navtest 12,146 帧。该 EMA 也是 Listwise v1 的冻结来源。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">深度误差明显下降，默认 PDMS 没有稳定改善。两项结果分别约束视觉几何和最终决策，不能互相替代。</p>
+<div class="links"><a href="depth_scorer_experiments.md">实验记录 ↗</a><a href="direct_e2e_baseline.md">direct_e2e_baseline.md</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/navsim_depth.json</summary>
+<pre>{
+  &quot;arch_version&quot;: &quot;v2a&quot;,
+  &quot;visual_config&quot;: &quot;configs/e2e/navsim_depth.json&quot;,
+  &quot;use_aux_heads&quot;: false,
+  &quot;num_quality&quot;: 6,
+  &quot;scoring_mode&quot;: &quot;expected_pdms&quot;,
+  &quot;epochs&quot;: 8,
+  &quot;global_batch_size&quot;: 32,
+  &quot;per_device_batch_size&quot;: 4,
+  &quot;detach_history&quot;: true,
+  &quot;workers&quot;: 6,
+  &quot;prefetch_factor&quot;: 2,
+  &quot;tf32_matmul&quot;: true,
+  &quot;tf32_cudnn&quot;: true,
+  &quot;lr&quot;: 0.0001,
+  &quot;backbone_lr&quot;: 2e-05,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;grad_clip&quot;: 35,
+  &quot;warmup_steps&quot;: 1000,
+  &quot;minimum_lr_ratio&quot;: 0.001,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;seed&quot;: 0,
+  &quot;align_prev_bev&quot;: true,
+  &quot;enable_momentum&quot;: false,
+  &quot;normalize_cfg&quot;: {
+    &quot;mean&quot;: [123.675, 116.28, 103.53],
+    &quot;std&quot;: [58.395, 57.12, 57.375]
+  },
+  &quot;grid_config&quot;: {
+    &quot;x&quot;: [-16, 48, 0.5],
+    &quot;y&quot;: [-32, 32, 0.5],
+    &quot;z&quot;: [-5, 3, 8],
+    &quot;depth&quot;: [1, 60, 0.5]
+  },
+  &quot;model&quot;: {
+    &quot;img_backbone&quot;: {
+      &quot;type&quot;: &quot;ResNet&quot;,
+      &quot;depth&quot;: 50,
+      &quot;num_stages&quot;: 4,
+      &quot;out_indices&quot;: [2, 3],
+      &quot;frozen_stages&quot;: -1,
+      &quot;norm_cfg&quot;: {&quot;type&quot;: &quot;BN2d&quot;, &quot;requires_grad&quot;: false},
+      &quot;norm_eval&quot;: true,
+      &quot;with_cp&quot;: false,
+      &quot;style&quot;: &quot;pytorch&quot;
+    },
+    &quot;img_neck&quot;: {
+      &quot;type&quot;: &quot;CustomFPN&quot;,
+      &quot;in_channels&quot;: [1024, 2048],
+      &quot;out_channels&quot;: 256,
+      &quot;num_outs&quot;: 1,
+      &quot;start_level&quot;: 0,
+      &quot;with_cp&quot;: false,
+      &quot;out_ids&quot;: [0]
+    },
+    &quot;depth_net&quot;: {
+      &quot;type&quot;: &quot;CM_DepthNet&quot;,
+      &quot;in_channels&quot;: 256,
+      &quot;context_channels&quot;: 80,
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [-16, 48, 0.5],
+        &quot;y&quot;: [-32, 32, 0.5],
+        &quot;z&quot;: [-5, 3, 8],
+        &quot;depth&quot;: [1, 60, 0.5]
+      },
+      &quot;depth_channels&quot;: 118,
+      &quot;with_cp&quot;: false,
+      &quot;loss_depth_weight&quot;: 0.5,
+      &quot;aspp_mid_channels&quot;: 96,
+      &quot;use_dcn&quot;: false
+    },
+    &quot;forward_projection&quot;: {
+      &quot;type&quot;: &quot;NativeLSS&quot;,
+      &quot;input_size&quot;: [256, 704],
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [-16, 48, 0.5],
+        &quot;y&quot;: [-32, 32, 0.5],
+        &quot;z&quot;: [-5, 3, 8],
+        &quot;depth&quot;: [1, 60, 0.5]
+      }
+    },
+    &quot;img_bev_encoder_backbone&quot;: {
+      &quot;type&quot;: &quot;CustomResNet&quot;,
+      &quot;numC_input&quot;: 80,
+      &quot;num_channels&quot;: [160, 320, 640]
+    },
+    &quot;img_bev_encoder_neck&quot;: {
+      &quot;type&quot;: &quot;FPN_LSS&quot;,
+      &quot;in_channels&quot;: 800,
+      &quot;out_channels&quot;: 256
+    }
+  }
+}</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

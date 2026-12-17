@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V3-A · 用可微净空训练所有候选 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">候选和监督分流</a><a href="#s2">把几何净空变成梯度</a><a href="#s3">时间差分与评分</a><a href="#s4">总损失与推理</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V3-A</span><em>NAVSIM</em><strong>物理势场与独立评分</strong></div>
+
+<h1>用可微净空训练所有候选</h1>
+
+<p class="lead">专家回归主要照顾一条轨迹，其他候选怎样得到避免越界与碰撞的方向？这里让 64 条轨迹在三层都接收物理代价，再让独立评分器学习绝对几何风险。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>V3PlannerHead · 三层轨迹与独立评分的两条反向路径</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 774" role="group" aria-label="V3PlannerHead · 三层轨迹与独立评分的两条反向路径" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M183 81 C183 110 183 94 183 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M470 81 C470 110 470 94 470 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M735 81 C735 110 756 94 756 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 195 C183 224 234 208 234 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 195 C470 224 276 208 276 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M141 195 V208 H15 V338 H141 V350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M213 309 C213 338 183 322 183 350" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M685 309 C685 338 225 322 225 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 309 C255 338 470 322 470 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M297 309 C297 338 735 322 735 350" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M777 81 V94 H925 V338 H777 V350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 423 C183 452 162 436 162 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 423 C756 452 204 436 204 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M449 423 C449 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M491 423 C491 452 735 436 735 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 195 V208 H925 V452 H777 V464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 537 C183 566 407 550 407 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 537 C470 566 491 550 491 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 537 C756 566 533 550 533 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M225 195 V216 H28 V558 H449 V578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 651 C470 680 470 664 470 692" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="四帧八摄与标定 · 从训练入口约定六项损失的单位"><title>四帧八摄与标定 · 从训练入口约定六项损失的单位</title><rect x="50.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="183" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">四帧八摄与标定</text><text x="183" y="63" font-size="14" text-anchor="middle" fill="#1f4763">历史编码 no_grad</text></a><a href="#fn2" class="node I" aria-label="位移锚与状态 · 展开候选，保留会回传的路径"><title>位移锚与状态 · 展开候选，保留会回传的路径</title><rect x="337.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">位移锚与状态</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#1f4763">64 × 8 × 2</text></a><a href="#fn4" class="node I" aria-label="监督表 · 广播时固定同一时刻、同一目标"><title>监督表 · 广播时固定同一时刻、同一目标</title><rect x="623.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">监督表</text><text x="756" y="63" font-size="14" text-anchor="middle" fill="#1f4763">专家、地图与未来框</text></a><a href="#fn1" class="node M" aria-label="当前视觉与时序融合 · 从训练入口约定六项损失的单位"><title>当前视觉与时序融合 · 从训练入口约定六项损失的单位</title><rect x="50.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前视觉与时序融合</text><text x="183" y="177" font-size="14" text-anchor="middle" fill="#00594f">BEV 256 × 128²</text></a><a href="#fn2" class="node M" aria-label="原语与提案嵌入 · 展开候选，保留会回传的路径"><title>原语与提案嵌入 · 展开候选，保留会回传的路径</title><rect x="337.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">原语与提案嵌入</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#00594f">64 × 256</text></a><a href="#fn4" class="node D" aria-label="references · 广播时固定同一时刻、同一目标"><title>references · 广播时固定同一时刻、同一目标</title><rect x="623.0" y="124" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="756" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">references</text><text x="756" y="177" font-size="14" text-anchor="middle" fill="#77460b">专家逐步净空</text></a><a href="#fn2" class="node M" aria-label="generate × 3 · 展开候选，保留会回传的路径"><title>generate × 3 · 展开候选，保留会回传的路径</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">generate × 3</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#00594f">位移、位置和航向</text></a><a href="#fn9" class="node I" aria-label="干净状态与命令 · 评分器保留短距离视觉路径"><title>干净状态与命令 · 评分器保留短距离视觉路径</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">干净状态与命令</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#1f4763">4 维 + 4 维</text></a><a href="#fn9" class="node M" aria-label="PhysicalScorer · 评分器保留短距离视觉路径"><title>PhysicalScorer · 评分器保留短距离视觉路径</title><rect x="50.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">PhysicalScorer</text><text x="183" y="405" font-size="14" text-anchor="middle" fill="#00594f">九点局部 + 两层交互</text></a><a href="#fn11" class="node M" aria-label="三层位姿 · 从 generation_losses 追到每层的参考和归约"><title>三层位姿 · 从 generation_losses 追到每层的参考和归约</title><rect x="337.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">三层位姿</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">64 × 8 × 3</text></a><a href="#fn4" class="node D" aria-label="geometric_targets · 广播时固定同一时刻、同一目标"><title>geometric_targets · 广播时固定同一时刻、同一目标</title><rect x="623.0" y="352" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="756" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">geometric_targets</text><text x="756" y="405" font-size="14" text-anchor="middle" fill="#77460b">末层绝对通过标签</text></a><a href="#fn10" class="node L" aria-label="scorer_loss · 对 64×64 个有序对只取正对负"><title>scorer_loss · 对 64×64 个有序对只取正对负</title><rect x="50.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="183" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">scorer_loss</text><text x="183" y="519" font-size="14" text-anchor="middle" fill="#603887">BCE · pair · 软 CE</text></a><a href="#fn13" class="node L" aria-label="reconstruction · 分开跟踪每一层的赢家与伪轨"><title>reconstruction · 分开跟踪每一层的赢家与伪轨</title><rect x="337.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">reconstruction</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">赢家与伪轨</text></a><a href="#fn6" class="node L" aria-label="potentials + smoothness · 弄清每个 mean 的分母"><title>potentials + smoothness · 弄清每个 mean 的分母</title><rect x="623.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="756" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">potentials + smoothness</text><text x="756" y="519" font-size="14" text-anchor="middle" fill="#603887">相对势能与时域差分</text></a><a href="#fn1" class="node L" aria-label="六项加权和 · 从训练入口约定六项损失的单位"><title>六项加权和 · 从训练入口约定六项损失的单位</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">六项加权和</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#603887">再加当前帧 0.5 depth</text></a><a href="#fn12" class="node O" aria-label="AdamW 与 EMA · 跟踪六项加权和之后的参数写入"><title>AdamW 与 EMA · 跟踪六项加权和之后的参数写入</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">AdamW 与 EMA</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#cee9f4">分组学习率 · 全局裁剪</text></a></svg>
+</div>
+<figcaption>金色虚线从提案指向评分器和绝对标签。评分器另有一条直接连到共享视觉的实线。相对参考只修正训练势能，不参与选轨。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;四帧八摄与标定&lt;br/&gt;历史编码 no_grad&quot;]
+    b[&quot;位移锚与状态&lt;br/&gt;64 × 8 × 2&quot;]
+    c[&quot;监督表&lt;br/&gt;专家、地图与未来框&quot;]
+    d[&quot;当前视觉与时序融合&lt;br/&gt;BEV 256 × 128²&quot;]
+    e[&quot;原语与提案嵌入&lt;br/&gt;64 × 256&quot;]
+    f[&quot;references&lt;br/&gt;专家逐步净空&quot;]
+    g[&quot;generate × 3&lt;br/&gt;位移、位置和航向&quot;]
+    h[&quot;干净状态与命令&lt;br/&gt;4 维 + 4 维&quot;]
+    i[&quot;PhysicalScorer&lt;br/&gt;九点局部 + 两层交互&quot;]
+    j[&quot;三层位姿&lt;br/&gt;64 × 8 × 3&quot;]
+    k[&quot;geometric_targets&lt;br/&gt;末层绝对通过标签&quot;]
+    l[&quot;scorer_loss&lt;br/&gt;BCE · pair · 软 CE&quot;]
+    m[&quot;reconstruction&lt;br/&gt;赢家与伪轨&quot;]
+    n[&quot;potentials + smoothness&lt;br/&gt;相对势能与时域差分&quot;]
+    o[&quot;六项加权和&lt;br/&gt;再加当前帧 0.5 depth&quot;]
+    p[&quot;AdamW 与 EMA&lt;br/&gt;分组学习率 · 全局裁剪&quot;]
+    a --&gt; d
+    b --&gt; e
+    c --&gt; f
+    d --&gt; g
+    e --&gt; g
+    d --&gt; i
+    g -.-&gt; i
+    h --&gt; i
+    g --&gt; j
+    g -.-&gt; k
+    c --&gt; k
+    i --&gt; l
+    k --&gt; l
+    j --&gt; m
+    j --&gt; n
+    f --&gt; n
+    l --&gt; o
+    m --&gt; o
+    n --&gt; o
+    d --&gt; o
+    o --&gt; p</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>势能经圆心、航向和累计位置直接训练提案。评分器接收 detached 末层位姿与保留梯度的 BEV，监督能训练视觉，不经打分支路移动坐标。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="../v2_direct_e2e/navsim_depth.html">V2 · Depth · NAVSIM Depth</a><a href="../v2_direct_e2e/listwise.html">V2 · Listwise · Listwise v1</a></div>
+<p>沿用 Depth 的四帧八摄、静态位移锚、局部 12 点和三层生成器。评分器借用 Listwise 的交互结构。全网从 nuImages 主干起训，没有加载旧生成权重或官方候选评分。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/navsim_v3_potential.json">configs/e2e/navsim_v3_potential.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>从训练入口约定六项损失的单位</b><code>build</code></div>
+</a><a href="#fn15"><span>02</span><div><b>找到普通 grid_sample 进入自定义反向的入口</b><code>DeterministicSampling.__torch_function__</code></div>
+</a><a href="../v2_direct_e2e/navsim_base.html#fn2"><span>03</span><div><b>V2 · Base · 从单卡四个样本算到时序层</b><code>NavsimPlannerV2A.encode_bev</code></div>
+</a><a href="#fn2"><span>04</span><div><b>展开候选，保留会回传的路径</b><code>V3PlannerHead.generate</code></div>
+</a><a href="../v2_direct_e2e/v2a.html#fn5"><span>05</span><div><b>V2-A · 按轴实现一次可变形解码</b><code>DecoderLayer.forward</code></div>
+</a><a href="#fn9"><span>06</span><div><b>评分器保留短距离视觉路径</b><code>PhysicalScorer.forward</code></div>
+</a><a href="#fn14"><span>07</span><div><b>检查选轨时的能量与训练时的损失</b><code>energy</code></div>
+</a><a href="#fn11"><span>08</span><div><b>从 generation_losses 追到每层的参考和归约</b><code>generation_losses</code></div>
+</a><a href="#fn13"><span>09</span><div><b>分开跟踪每一层的赢家与伪轨</b><code>reconstruction</code></div>
+</a><a href="#fn4"><span>10</span><div><b>广播时固定同一时刻、同一目标</b><code>distances</code></div>
+</a><a href="#fn3"><span>11</span><div><b>将圆心与旋转框化成一个带符号标量</b><code>box_distance</code></div>
+</a><a href="#fn5"><span>12</span><div><b>先平移，再决定缓冲带宽度</b><code>chomp</code></div>
+</a><a href="#fn6"><span>13</span><div><b>弄清每个 mean 的分母</b><code>global_mean</code></div>
+</a><a href="#fn7"><span>14</span><div><b>沿双线性采样把净空传回位置</b><code>Bilinear.backward</code></div>
+</a><a href="#fn8"><span>15</span><div><b>用差分边界定义第一步和静止帧</b><code>smoothness</code></div>
+</a><a href="#fn10"><span>16</span><div><b>对 64×64 个有序对只取正对负</b><code>scorer_loss</code></div>
+</a><a href="#fn12"><span>17</span><div><b>跟踪六项加权和之后的参数写入</b><code>train</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">bev, P = encode_bev(x, return_depth=True)
+layers = generate(bev, x.ego_status)
+safe, im = scorer(bev, layers[-1].poses.detach(), x.ego_status, x.command)
+ref = references(y.target, y)                # 无梯度
+for w, layer in zip([.2, .4, 1], layers):
+    road, col, hw = potentials(layer.poses, y, ref)
+    smooth = smoothness(layer.poses, x.ego_status)
+    physical += w * (15*road + 25*(col + .5*hw) + .15*smooth) / 1.6
+rec = reconstruction(layers, y.target, y)
+score_loss = scorer_loss(pack(layers, safe, im), y, x.ego_status)
+total = compute_depth_loss(y.gt_depth, P) + rec + physical + score_loss
+backward_clip_step_ema(total, clip=35)</pre><p class="note">physical 从零开始累计。把六项分别对末层 poses 与共享 BEV 求导，scorer 只应连接后者，几何项则经坐标到达两处。不要拿 argmax 输出做逐层监督。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>候选和监督分流</h2>
+<p>生成器每层保存 disp、traj、heading 及 poses，前三者末轴为 2，poses 拼入 atan2 恢复的 yaw 后为 [B,64,8,3]。去掉原生成查询上的质量与模仿输出，状态经噪声与随机置空进生成器，独立评分器收到干净的四维状态。</p>
+<figure><strong>分别对损失求导时应出现的路径</strong><div class="matrix" style="--n:4"><div></div>
+<div>当前视觉</div>
+<div>位移/航向头</div>
+<div>独立评分器</div>
+<div>历史图</div>
+<div>重建</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>物理项</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>评分项</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div>深度</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>✓ 表示计算图连通，具体数值可能因零初始化、掩码或安全区间而为零。历史前向仍提供数据。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>重建</td><td>三层 0.25、0.5、1</td><td>继承每层按 ADE 重新匹配赢家和其余伪轨的机制。仅 rec 乘样本权重。原模仿硬标签被独立头的软分布替换。</td></tr>
+<tr><td>几何</td><td>三层 (0.2,0.4,1)/1.6</td><td>作用于全部候选。归一后 12.5%、25%、62.5%，末层更重。输入 GT [B,8,3] 只生成相对参考。</td></tr>
+<tr><td>评分</td><td>末层 [B,64,3] 和 [B,64]</td><td>三个 logit 依次代表道路、碰撞、前瞻，不再预测原来的六个分项。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>把几何净空变成梯度</h2>
+<p>取距离 d，正数表示仍有空间。用专家同刻同类净空 g 校正。若专家本身有几何侵入，只罚更严重的候选；当专家余量很小时，避免强行给它更大的安全带。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>potentials · 同一套距离如何得到三种监督</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 660" role="group" aria-label="potentials · 同一套距离如何得到三种监督" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M234 81 C234 110 183 94 183 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M276 81 C276 110 491 94 491 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 81 C685 110 756 94 756 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M141 195 C141 224 183 208 183 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 195 C183 224 449 208 449 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M316.0 159.0 H335.0" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 195 C470 224 735 208 735 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M735 195 C735 224 491 208 491 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M777 195 C777 224 777 208 777 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M183 309 C183 338 183 322 183 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 309 C470 338 470 322 470 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M756 309 C756 338 756 322 756 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 423 C183 452 183 436 183 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 423 C470 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M756 423 C756 452 756 436 756 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 537 C183 566 428 550 428 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 537 C470 566 470 550 470 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M756 537 C756 566 512 550 512 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn4" class="node M" aria-label="poses · 广播时固定同一时刻、同一目标"><title>poses · 广播时固定同一时刻、同一目标</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">poses</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#00594f">[B,64,8,3]</text></a><a href="#fn4" class="node I" aria-label="future_boxes · 广播时固定同一时刻、同一目标"><title>future_boxes · 广播时固定同一时刻、同一目标</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">future_boxes</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">[B,32,8,5]</text></a><a href="#fn4" class="node M" aria-label="body_circles · 广播时固定同一时刻、同一目标"><title>body_circles · 广播时固定同一时刻、同一目标</title><rect x="50.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">body_circles</text><text x="183" y="177" font-size="14" text-anchor="middle" fill="#00594f">每步 4 个圆</text></a><a href="#fn4" class="node M" aria-label="velocity · 广播时固定同一时刻、同一目标"><title>velocity · 广播时固定同一时刻、同一目标</title><rect x="337.0" y="124" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">velocity</text><text x="470" y="177" font-size="14" text-anchor="middle" fill="#00594f">按速度平移最前圆</text></a><a href="#fn3" class="node I" aria-label="有效框过滤 · 将圆心与旋转框化成一个带符号标量"><title>有效框过滤 · 将圆心与旋转框化成一个带符号标量</title><rect x="623.0" y="124" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">有效框过滤</text><text x="756" y="177" font-size="14" text-anchor="middle" fill="#1f4763">存在 · 有限 · 正长宽</text></a><a href="#fn7" class="node M" aria-label="road_distance · 沿双线性采样把净空传回位置"><title>road_distance · 沿双线性采样把净空传回位置</title><rect x="50.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">road_distance</text><text x="183" y="291" font-size="14" text-anchor="middle" fill="#00594f">双线性读 SDF</text></a><a href="#fn3" class="node M" aria-label="box_distance · 将圆心与旋转框化成一个带符号标量"><title>box_distance · 将圆心与旋转框化成一个带符号标量</title><rect x="337.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">box_distance</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">圆 × 目标</text></a><a href="#fn3" class="node M" aria-label="前瞻 box_distance · 将圆心与旋转框化成一个带符号标量"><title>前瞻 box_distance · 将圆心与旋转框化成一个带符号标量</title><rect x="623.0" y="238" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">前瞻 box_distance</text><text x="756" y="291" font-size="14" text-anchor="middle" fill="#00594f">最前圆 × 目标</text></a><a href="#fn5" class="node M" aria-label="relative_cost · 先平移，再决定缓冲带宽度"><title>relative_cost · 先平移，再决定缓冲带宽度</title><rect x="50.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">relative_cost</text><text x="183" y="405" font-size="14" text-anchor="middle" fill="#00594f">道路 m=0.5</text></a><a href="#fn5" class="node M" aria-label="relative_cost · 先平移，再决定缓冲带宽度"><title>relative_cost · 先平移，再决定缓冲带宽度</title><rect x="337.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">relative_cost</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">碰撞 m=0.4</text></a><a href="#fn5" class="node M" aria-label="relative_cost · 先平移，再决定缓冲带宽度"><title>relative_cost · 先平移，再决定缓冲带宽度</title><rect x="623.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">relative_cost</text><text x="756" y="405" font-size="14" text-anchor="middle" fill="#00594f">前瞻 m=0.5</text></a><a href="#fn6" class="node L" aria-label="global_mean · 弄清每个 mean 的分母"><title>global_mean · 弄清每个 mean 的分母</title><rect x="50.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="183" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">global_mean</text><text x="183" y="519" font-size="14" text-anchor="middle" fill="#603887">所有有效圆归一</text></a><a href="#fn6" class="node L" aria-label="四圆最大再求和 · 弄清每个 mean 的分母"><title>四圆最大再求和 · 弄清每个 mean 的分母</title><rect x="337.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">四圆最大再求和</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">目标轴求和</text></a><a href="#fn6" class="node L" aria-label="目标求和 · 弄清每个 mean 的分母"><title>目标求和 · 弄清每个 mean 的分母</title><rect x="623.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="756" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">目标求和</text><text x="756" y="519" font-size="14" text-anchor="middle" fill="#603887">乘 0.5</text></a><a href="#fn11" class="node L" aria-label="逐层汇总 · 从 generation_losses 追到每层的参考和归约"><title>逐层汇总 · 从 generation_losses 追到每层的参考和归约</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">逐层汇总</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#603887">15 × road + 25 × veh</text></a></svg>
+</div>
+<figcaption>图中每次 relative_cost 都读取同时间的专家参考。切换反向后可以沿净空、四圆和航向一直追到候选坐标。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;poses&lt;br/&gt;[B,64,8,3]&quot;]
+    b[&quot;future_boxes&lt;br/&gt;[B,32,8,5]&quot;]
+    c[&quot;body_circles&lt;br/&gt;每步 4 个圆&quot;]
+    d[&quot;velocity&lt;br/&gt;按速度平移最前圆&quot;]
+    e[&quot;有效框过滤&lt;br/&gt;存在 · 有限 · 正长宽&quot;]
+    f[&quot;road_distance&lt;br/&gt;双线性读 SDF&quot;]
+    g[&quot;box_distance&lt;br/&gt;圆 × 目标&quot;]
+    h[&quot;前瞻 box_distance&lt;br/&gt;最前圆 × 目标&quot;]
+    i[&quot;relative_cost&lt;br/&gt;道路 m=0.5&quot;]
+    j[&quot;relative_cost&lt;br/&gt;碰撞 m=0.4&quot;]
+    k[&quot;relative_cost&lt;br/&gt;前瞻 m=0.5&quot;]
+    l[&quot;global_mean&lt;br/&gt;所有有效圆归一&quot;]
+    m[&quot;四圆最大再求和&lt;br/&gt;目标轴求和&quot;]
+    n[&quot;目标求和&lt;br/&gt;乘 0.5&quot;]
+    o[&quot;逐层汇总&lt;br/&gt;15 × road + 25 × veh&quot;]
+    a --&gt; c
+    a --&gt; d
+    b --&gt; e
+    c --&gt; f
+    c --&gt; g
+    c --&gt; d
+    d --&gt; h
+    e --&gt; g
+    e --&gt; h
+    f --&gt; i
+    g --&gt; j
+    h --&gt; k
+    i --&gt; l
+    j --&gt; m
+    k --&gt; n
+    l --&gt; o
+    m --&gt; o
+    n --&gt; o</pre></details>
+</figure>
+<div class="eq"><div>q = d − min(g,0)，ε = clamp(g,0,m)</div>
+ <div>ε ≤ 10⁻⁴ → φ = max(−q,0)</div>
+ <div>ε &gt; 10⁻⁴ → φ = −q+ε/2          当 q&lt;0</div>
+ <div>               (q−ε)²/(2ε)    当 0≤q&lt;ε</div>
+ <div>               0              当 q≥ε</div>
+</div>
+<figure><strong>分段势能 · ε=0.5 m</strong><svg viewBox="0 0 680 230" role="img" aria-label="分段势能 · ε=0.5 m" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots10" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots10)"/><path d="M60 190H635 M315 15V195" stroke="#748b99"/><path d="M60 25L315 135 Q442.5 190 570 190H635" fill="none" stroke="#008171" stroke-width="4"/><path d="M570 65V190" stroke="#ae7923" stroke-dasharray="4 3"/><text x="60" y="213" text-anchor="middle" fill="#19364b" font-size="15">−0.5</text><text x="315" y="213" text-anchor="middle" fill="#19364b" font-size="15">0</text><text x="570" y="213" text-anchor="middle" fill="#19364b" font-size="15">+0.5 m</text><text x="156" y="42" text-anchor="middle" fill="#19364b" font-size="15">侵入区 · 斜率 −1</text><text x="438" y="118" text-anchor="middle" fill="#19364b" font-size="15">缓冲区 · 梯度递减</text><text x="598" y="48" text-anchor="middle" fill="#19364b" font-size="15">安全区</text></svg>
+<figcaption>横轴为参考修正后的净空 q，纵轴为代价 φ。q=0 时 φ=0.25，斜率为 −1；q=ε 时函数与一阶导数均为零。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>道路</td><td>[B,K,8,4]，m=0.5 m</td><td>四圆读 288² 米制 SDF 后减半径。只按格心矩形与地图有效位判定，摒弃 V1 的额外半径范围。全卡按有效圆点数归一。</td></tr>
+<tr><td>碰撞</td><td>[B,K,8,4,32]，m=0.4 m</td><td>每个目标取四圆最大代价，然后沿目标求和，平均 B、K、T。只检查有效框，不沿用旧后追尾豁免。</td></tr>
+<tr><td>前瞻</td><td>[B,K,8,32]，m=0.5 m</td><td>最前圆沿当前速度平移半秒，最长 6 m。取同一步的目标盒，不移动障碍物。veh=碰撞+0.5×前瞻。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s3"><h2><em>03</em>时间差分与评分</h2>
+<p>首个速度由原点到第一步决定，初始加速度差分用实测 v₀，jerk 从第二步才有可用的两个加速度。姿态端另惩罚偏离运动方向的航向。</p>
+<div class="eq"><div>vₜ = Δp/0.5，aₜ = Δv/0.5，jₜ = ‖Δa‖/0.5，j₁=0</div>
+ <div>E = [‖a‖−4]₊² + [j−4]₊²</div>
+ <div>smooth = mean(E + 0.05j² + [|ω|−0.8]₊² + 𝟙(speed&gt;1)·(1−cosΔθ))</div>
+</div>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>评分特征</td><td>32→512→256；局部 2304→256</td><td>位置除 50 并拼 sin、cos，车体九点沿用 Listwise。干净状态 4→128→256。两个交互块后将输出与局部特征拼回 512，三个独立安全头。</td></tr>
+<tr><td>标签</td><td>绝对净空 &lt;0 判违规</td><td>前瞻改为 0.8 秒速度向量，逐步低于 0.5 m/s 不平移。初始速度模小于 0.5 时前瞻沿用碰撞标签。正常前瞻通过也要求无碰撞。</td></tr>
+<tr><td>分类与排序</td><td>三列未平滑 BCE 求和，pair 仅碰撞与前瞻</td><td>只在同帧有正有负时求 softplus(z负−z正)。每列先按有效对数，再按全卡混合帧归一，取两列均值。</td></tr>
+<tr><td>拟人偏好</td><td>σ=0.5 m，命令置空概率 0.4</td><td>用 ADE² 的高斯软目标。道路或碰撞不合规则另加 −log(1−p_im+10⁻⁶)，以全部帧和候选为分母。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s4"><h2><em>04</em>总损失与推理</h2>
+<p>模型前向产生的 selected 用于监控。训练对原始损失求导，选轨在 no_grad 下运行。几何势能与评分标签均来自训练几何，官方仿真器只在评测阶段使用。</p>
+<div class="eq"><div>rec = mean_B[w · (5R + 1.5H)]</div>
+ <div>scorer = BCE + 0.5 mean(pair_col,pair_hw) + CE_soft + 0.1 suppress</div>
+ <div>L = 0.5 depth_raw + rec + 15 road + 25 veh + 0.15 smooth + scorer</div>
+ <div>S = log q_road + 1.5 log q_col + 0.5 log q_hw + 0.10 log p_im − 0.02 meanₜ E</div>
+</div>
+<figure><strong>加权梯度范数相对重建项的比值</strong><div class="bars"><div><span>道路</span><i><b style="width:27.789%"></b></i><s>0.277894</s></div>
+<div><span>避撞</span><i><b style="width:31.208%"></b></i><s>0.312079</s></div>
+<div><span>平滑</span><i><b style="width:25.402%"></b></i><s>0.254024</s></div>
+<div><span>重建</span><i><b style="width:100.000%"></b></i><s>1.000000</s></div>
+</div>
+<figcaption>v3a_potential.md 中正式配方的共享激活梯度审计。三项位于目标带 [0.05,5]，用于检查是否有有效反馈。损失绝对值不等于梯度大小。</figcaption>
+</figure>
+<p class="note">默认进度权重为 0。代码仍保留进度计算，以模仿分布加权的候选末点为参考方向，长度不足 1 m 时清零，否则取非负投影并除以同帧最大投影加 1。</p>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>同一个净空，训练梯度和评分标签会一致吗？</strong><label><span>候选 d / m</span><input aria-label="候选 d / m" type="range" min="-1" max="1" step="0.01" value="0.1"><b>0.1</b></label>
+<label><span>专家 g / m</span><input aria-label="专家 g / m" type="range" min="-1" max="1" step="0.01" value="0.2"><b>0.2</b></label>
+<label><span>上限 m / m</span><input aria-label="上限 m / m" type="range" min="0.1" max="1" step="0.1" value="0.5"><b>0.5</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。这里只看一个有效圆对一个边界的代价，尚未叠加层权重或全局归约。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+
+ const q=a-Math.min(0,b),eps=Math.min(c,pos(b)),v=eps<=.0001?pos(-q):q<0?-q+eps/2:q<eps?sq(q-eps)/2/eps:0;
+ const grad=eps<=.0001?(q<0?-1:0):q<0?-1:q<eps?q/eps-1:0;
+ show('修正净空 q =',fmt(q),'    ε =',fmt(eps));show('相对势能 φ =',fmt(v),'    ∂φ/∂d =',fmt(grad));show('绝对几何检查',a<0?'违规':'通过');
+
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>从训练入口约定六项损失的单位</h3>
+<div class="signature">build(cfg, nuimages)<br>training_forward(net, model, features, labels, cfg)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v2_direct_e2e/navsim_base.html#fn1" title="V2 · Base · 删掉分支时同步检查参数和标签">NavsimPlannerV2A() ↗ V2 · Base</a><a class="call" href="#fn2" title="展开候选，保留会回传的路径">V3PlannerHead() ↓</a><a class="call" href="#fn15" title="找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling() ↓</a><a class="call" href="../v2_direct_e2e/navsim_base.html#fn2" title="V2 · Base · 从单卡四个样本算到时序层">net() ↗ V2 · Base</a><a class="call" href="../v2_direct_e2e/navsim_depth.html#fn3" title="V2 · Depth · 把预测和标注展平成同样的行序">model.compute_depth_loss() ↗ V2 · Depth</a><a class="call" href="#fn11" title="从 generation_losses 追到每层的参考和归约">generation_losses() ↓</a><a class="call" href="#fn10" title="对 64×64 个有序对只取正对负">scorer_loss() ↓</a></div>
+<p>先核对配置中的深度权重，再用静态位移锚构造视觉模型，把规划头换成 V3PlannerHead。取回的 out 同时含深度、三层候选与评分。compute_depth_loss 内部已经乘过 0.5，组装 raw 时先除回去，最后按字典统一加权。</p>
+<div class="explain">若原始 BCE 为 8，接口返回 4，日志 raw.depth 应为 8，送进总和的是 4。若直接用接口值再乘 0.5，深度梯度会少一半。</div>
+<details><summary>对照实现　v3_runtime.py · L40–65</summary>
+<div class="file"><a href="../../env/e2e/v3_runtime.py">env/e2e/v3_runtime.py</a></div>
+<pre><i>  40</i> def build(cfg, nuimages):
+<i>  41</i>     if (cfg[&#x27;use_aux_heads&#x27;] or cfg[&#x27;amp&#x27;] or cfg[&#x27;seed&#x27;] != 0 or not cfg[&#x27;deterministic&#x27;]
+<i>  42</i>             or cfg[&#x27;planner&#x27;] != &#x27;V3-A&#x27; or cfg[&#x27;epochs&#x27;] != 12 or cfg[&#x27;global_batch_size&#x27;] != 32
+<i>  43</i>             or cfg[&#x27;per_device_batch_size&#x27;] != 8 or cfg[&#x27;model&#x27;][&#x27;depth_net&#x27;][&#x27;loss_depth_weight&#x27;] != .5
+<i>  44</i>             or cfg[&#x27;loss_weights&#x27;][&#x27;depth&#x27;] != .5):
+<i>  45</i>         raise ValueError(&#x27;V3-A training contract mismatch&#x27;)
+<i>  46</i>     anchors = torch.from_numpy(np.load(Path(cfg[&#x27;cache&#x27;]) / &#x27;navtrain_anchors_64_disp.npy&#x27;))
+<i>  47</i>     model = <a class="call" href="../v2_direct_e2e/navsim_base.html#fn1" title="V2 · Base · 删掉分支时同步检查参数和标签">NavsimPlannerV2A</a>(cfg[&#x27;visual_config&#x27;], anchors, auxiliary=False)
+<i>  48</i>     model.planner_head = <a class="call" href="#fn2" title="展开候选，保留会回传的路径">V3PlannerHead</a>(model.planner_head, cfg[&#x27;energy&#x27;], cfg[&#x27;use_truncated_diffusion&#x27;])
+<i>  49</i>     model.load_nuimages(nuimages)
+<i>  50</i>     return model
+<i>  51</i>
+<i>  52</i>
+<i>  53</i> def move(batch, device):
+<i>  54</i>     return [{k: v.to(device, non_blocking=True) for k, v in d.items()} for d in batch]
+<i>  55</i>
+<i>  56</i>
+<i>  57</i> def training_forward(net, model, features, labels, cfg):
+<i>  58</i>     with <a class="call" href="#fn15" title="找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling</a>():
+<i>  59</i>         out = <a class="call" href="../v2_direct_e2e/navsim_base.html#fn2" title="V2 · Base · 从单卡四个样本算到时序层">net</a>(features, return_details=True)
+<i>  60</i>         # Repository implementation already multiplies the depth BCE by its weight.
+<i>  61</i>         raw = dict(depth=<a class="call" href="../v2_direct_e2e/navsim_depth.html#fn3" title="V2 · Depth · 把预测和标注展平成同样的行序">model.compute_depth_loss</a>(labels[&#x27;gt_depth&#x27;], out[&#x27;depth&#x27;]) / cfg[&#x27;loss_weights&#x27;][&#x27;depth&#x27;])
+<i>  62</i>         raw.update(<a class="call" href="#fn11" title="从 generation_losses 追到每层的参考和归约">generation_losses</a>(out[&#x27;layers&#x27;], labels, features[&#x27;ego_status&#x27;]))
+<i>  63</i>         raw[&#x27;scorer&#x27;] = <a class="call" href="#fn10" title="对 64×64 个有序对只取正对负">scorer_loss</a>(out, labels, features[&#x27;ego_status&#x27;])
+<i>  64</i>         weighted = {k: v * cfg[&#x27;loss_weights&#x27;][k] for k, v in raw.items()}
+<i>  65</i>     return out, raw, weighted</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn15">→ 找到普通 grid_sample 进入自定义反向的入口</a></div>
+</div>
+<div class="unit" id="fn15"><h3><em>02</em>找到普通 grid_sample 进入自定义反向的入口</h3>
+<div class="signature">DeterministicSampling.__torch_function__(func, types, args=(), kwargs=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn7" title="沿双线性采样把净空传回位置">Bilinear.apply() ↓</a></div>
+<p>训练包在 TorchFunctionMode 中，它在算子调用时检查函数身份、梯度开关以及输入或采样坐标是否可求导。满足条件的双线性读取进入 Bilinear.apply，其他场合走原调用。自适应均值池化在空间尺寸整除时改写为 reshape 后对块内两轴求均值。</p>
+<div class="explain">SDF 张量自身不需要梯度，但候选生成的 grid 需要，仍应进入定制反向。把判断写成两个输入都需要梯度，会漏掉这条从道路罚项返回轨迹的路径。</div>
+<details><summary>对照实现　v3_sampling.py · L57–77</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/v3_sampling.py">mmdet3d/models/fbbev/planner_head/v3_sampling.py</a></div>
+<pre><i>  57</i> class DeterministicSampling(TorchFunctionMode):
+<i>  58</i>     &quot;&quot;&quot;No global monkey-patching, and no change to the original visual modules.&quot;&quot;&quot;
+<i>  59</i>     def __torch_function__(self, func, types, args=(), kwargs=None):
+<i>  60</i>         kwargs = kwargs or {}
+<i>  61</i>         if func is F.grid_sample and torch.is_grad_enabled():
+<i>  62</i>             x, grid = args[:2]
+<i>  63</i>             if x.requires_grad or grid.requires_grad:
+<i>  64</i>                 padding = kwargs.get(&#x27;padding_mode&#x27;, &#x27;zeros&#x27;)
+<i>  65</i>                 if (len(args) != 2 or kwargs.get(&#x27;mode&#x27;, &#x27;bilinear&#x27;) != &#x27;bilinear&#x27;
+<i>  66</i>                         or kwargs.get(&#x27;align_corners&#x27;) is not False or padding not in (&#x27;zeros&#x27;, &#x27;border&#x27;)):
+<i>  67</i>                     raise ValueError(&#x27;Unsupported grid sampler&#x27;)
+<i>  68</i>                 return <a class="call" href="#fn7" title="沿双线性采样把净空传回位置">Bilinear.apply</a>(x, grid, padding)
+<i>  69</i>         if func is F.adaptive_avg_pool2d and torch.is_grad_enabled():
+<i>  70</i>             x = args[0]
+<i>  71</i>             out = args[1] if len(args) &gt; 1 else kwargs[&#x27;output_size&#x27;]
+<i>  72</i>             oh, ow = (out, out) if isinstance(out, int) else out
+<i>  73</i>             b, c, h, w = x.shape
+<i>  74</i>             if h % oh or w % ow:
+<i>  75</i>                 raise ValueError(&#x27;Nonintegral pooling stride&#x27;)
+<i>  76</i>             return x.reshape(b, c, oh, h//oh, ow, w//ow).mean((3, 5))
+<i>  77</i>         return func(*args, **kwargs)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 从训练入口约定六项损失的单位</a><a href="#fn2">→ 展开候选，保留会回传的路径</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>03</em>展开候选，保留会回传的路径</h3>
+<div class="signature">V3PlannerHead.generate(bev, ego, permutation=None)<br>V3PlannerHead.forward(bev, ego_status, command, permutation=None)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v2_direct_e2e/v2a.html#fn5" title="V2-A · 按轴实现一次可变形解码">layer() ↗ V2-A</a><a class="call" href="#fn9" title="评分器保留短距离视觉路径">self.scorer() ↓</a><a class="call" href="#fn14" title="检查选轨时的能量与训练时的损失">energy() ↓</a></div>
+<p>先对 [64,8,2] 沿时间 cumsum，展平到 [64,16] 只供初始嵌入。每层更新的仍是位移和方向。扩出批轴后时间变成维度 2。由 atan2(sin,cos) 得航向，拼成 [B,64,8,3]。末层把一个分离副本交给评分器。</p>
+<div class="explain">时刻 t 的位置由此前所有位移相加得到。若只在第 8 步施加位置梯度，对前 8 个位移都有贡献。把累加结果 detach 会切断这条通路。</div>
+<details><summary>对照实现　navsim_v3_planner_head.py · L89–121</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py">mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py</a></div>
+<pre><i>  89</i>     def generate(self, bev, ego, permutation=None):
+<i>  90</i>         b = len(bev)
+<i>  91</i>         dropped = torch.zeros_like(ego[:, :1])
+<i>  92</i>         if self.training:
+<i>  93</i>             dropped = (torch.rand_like(dropped) &lt; .4).to(ego)
+<i>  94</i>             ego = (ego + torch.randn_like(ego) * ego.new_tensor([.2, .2, .15, .15])) * (1. - dropped)
+<i>  95</i>         ego = self.ego_embed(torch.cat((ego, dropped), -1))
+<i>  96</i>         glob = self.global_downsample(bev).flatten(2).transpose(1, 2)
+<i>  97</i>         glob = glob + self.global_position(self.scorer.coords)[None]
+<i>  98</i>         disp = self.anchors_64_disp
+<i>  99</i>         q = self.anchor_embed(disp.cumsum(1).flatten(1)) + self.proposals.weight
+<i> 100</i>         if permutation is not None:
+<i> 101</i>             disp, q = disp[permutation], q[permutation]
+<i> 102</i>         disp = disp[None].expand(b, -1, -1, -1)
+<i> 103</i>         q = q[None].expand(b, -1, -1)
+<i> 104</i>         heading = None
+<i> 105</i>         layers = []
+<i> 106</i>         for layer in self.layers:
+<i> 107</i>             q, disp, heading = <a class="call" href="../v2_direct_e2e/v2a.html#fn5" title="V2-A · 按轴实现一次可变形解码">layer</a>(q, disp, bev, glob, ego, heading)
+<i> 108</i>             xy = disp.cumsum(2)
+<i> 109</i>             yaw = torch.atan2(heading[..., 0], heading[..., 1])
+<i> 110</i>             poses = torch.cat((xy, yaw[..., None]), -1)
+<i> 111</i>             layers.append(dict(disp=disp, traj=xy, heading=heading, poses=poses))
+<i> 112</i>         return layers
+<i> 113</i>
+<i> 114</i>     def forward(self, bev, ego_status, command, permutation=None):
+<i> 115</i>         layers = self.generate(bev, ego_status, permutation)
+<i> 116</i>         poses = layers[-1][&#x27;poses&#x27;]
+<i> 117</i>         safe, im = <a class="call" href="#fn9" title="评分器保留短距离视觉路径">self.scorer</a>(bev, poses.detach(), ego_status, command)
+<i> 118</i>         with torch.no_grad():
+<i> 119</i>             choice = <a class="call" href="#fn14" title="检查选轨时的能量与训练时的损失">energy</a>(poses.detach(), ego_status, safe, im, **self.energy_cfg)
+<i> 120</i>         selected = poses[torch.arange(len(bev), device=bev.device), choice[&#x27;selected&#x27;]]
+<i> 121</i>         return dict(layers=layers, poses=selected, z_safe=safe, z_im=im, **choice)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn15">← 找到普通 grid_sample 进入自定义反向的入口</a><a href="#fn9">→ 评分器保留短距离视觉路径</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>04</em>评分器保留短距离视觉路径</h3>
+<div class="signature">PhysicalScorer.forward(bev, poses, ego, command)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev() ↗ V1</a><a class="call" href="../v2_direct_e2e/listwise.html#fn4" title="V2 · Listwise · 算清交叉注意力和自注意力的轴">block() ↗ V2 · Listwise</a></div>
+<p>九点各自采样后保留顺序，沿时间和点展平。轨迹、局部和状态三项相加作为查询。全图池化为 256 个上下文 token，经两块交互后再把原局部特征拼入每个安全头。命令四维加一位置空标志，只门控进入 im。</p>
+<div class="explain">安全头的输入宽度 512，模仿头为 256。保持 BEV 和候选不变，推理时改命令可以改变 im，三个安全 logit 应逐项相同。</div>
+<details><summary>对照实现　navsim_v3_planner_head.py · L51–72</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py">mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py</a></div>
+<pre><i>  51</i>     def forward(self, bev, poses, ego, command):
+<i>  52</i>         poses = poses.detach().float()
+<i>  53</i>         yaw = poses[..., 2:3]
+<i>  54</i>         cs, sn = yaw.cos(), yaw.sin()
+<i>  55</i>         query = self.trajectory(torch.cat((poses[..., :2] / 50., sn, cs), -1).flatten(2))
+<i>  56</i>         x, y = self.offsets.unbind(-1)
+<i>  57</i>         grid = poses[..., None, :2] + torch.stack((x * cs - y * sn, x * sn + y * cs), -1)
+<i>  58</i>         local = self.local_embed(self.local_reduce(<a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">sample_bev</a>(bev, grid)).flatten(2))
+<i>  59</i>         q = query + local + self.ego_embed(ego)[:, None]
+<i>  60</i>         glob = F.adaptive_avg_pool2d(bev, (16, 16)).flatten(2).transpose(1, 2)
+<i>  61</i>         context = self.global_embed(glob) + self.global_position(self.coords)[None]
+<i>  62</i>         for block in self.blocks:
+<i>  63</i>             q = <a class="call" href="../v2_direct_e2e/listwise.html#fn4" title="V2 · Listwise · 算清交叉注意力和自注意力的轴">block</a>(q, context)
+<i>  64</i>         q = self.out_ln(q)
+<i>  65</i>         features = torch.cat((q, local), -1)
+<i>  66</i>         safe = torch.cat([head(features) for head in self.safety], -1)
+<i>  67</i>         null = torch.zeros_like(command[:, :1])
+<i>  68</i>         if self.training:
+<i>  69</i>             null = (torch.rand_like(null) &lt; .4).to(command)
+<i>  70</i>         cond = self.command_embed(torch.cat((command * (1. - null), null), -1))[:, None]
+<i>  71</i>         im = self.im(q + self.command_gate(cond).sigmoid() * cond).squeeze(-1)
+<i>  72</i>         return safe, im</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 展开候选，保留会回传的路径</a><a href="#fn14">→ 检查选轨时的能量与训练时的损失</a></div>
+</div>
+<div class="unit" id="fn14"><h3><em>05</em>检查选轨时的能量与训练时的损失</h3>
+<div class="signature">energy(poses, ego, z_safe, z_im, alpha_col=1.5, alpha_hw=0.5, w_im=0.1, w_prog=0.0, w_jerk=0.02)<br>progress(poses, z_im)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn8" title="用差分边界定义第一步和静止帧">kinematics() ↓</a></div>
+<p>安全项来自三个 log sigmoid，模仿项是候选维 log softmax。连续罚项取 kinematics 返回的第三项，沿时间轴平均，即加速度与 jerk 超限平方之和。progress 用模仿权重加权末点构造方向，默认系数为零。</p>
+<div class="explain">两条候选若只在碰撞通过概率上分别为 0.9 和 0.3，则得分差为 1.5·ln(3)≈1.648。argmax 只给出一条供评测的索引。训练仍对全体候选构造目标。</div>
+<details><summary>对照实现　navsim_v3_planner_head.py · L12–28</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py">mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py</a></div>
+<pre><i>  12</i> def progress(poses, z_im):
+<i>  13</i>     ends = poses[..., -1, :2].float()
+<i>  14</i>     mean = (ends * z_im.float().softmax(-1)[..., None]).sum(1)
+<i>  15</i>     length = mean.norm(dim=-1, keepdim=True)
+<i>  16</i>     direction = mean / length.clamp_min(1.)
+<i>  17</i>     proj = F.relu((ends * direction[:, None]).sum(-1))
+<i>  18</i>     return torch.where(length &lt; 1., 0., proj / (proj.amax(1, keepdim=True) + 1.))
+<i>  19</i>
+<i>  20</i>
+<i>  21</i> def energy(poses, ego, z_safe, z_im, alpha_col=1.5, alpha_hw=.5, w_im=.1, w_prog=0., w_jerk=.02):
+<i>  22</i>     road, col, hw = F.logsigmoid(z_safe.float()).unbind(-1)
+<i>  23</i>     penalty = <a class="call" href="#fn8" title="用差分边界定义第一步和静止帧">kinematics</a>(poses, ego)[2].mean(-1)
+<i>  24</i>     fixed = road + alpha_col * col + alpha_hw * hw - w_jerk * penalty
+<i>  25</i>     log_im = z_im.float().log_softmax(-1)
+<i>  26</i>     prog = progress(poses, z_im)
+<i>  27</i>     score = fixed + w_im * log_im + w_prog * prog
+<i>  28</i>     return dict(fixed=fixed, log_im=log_im, progress=prog, score=score, selected=score.argmax(-1))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn9">← 评分器保留短距离视觉路径</a><a href="#fn11">→ 从 generation_losses 追到每层的参考和归约</a></div>
+</div>
+<div class="unit" id="fn11"><h3><em>06</em>从 generation_losses 追到每层的参考和归约</h3>
+<div class="signature">generation_losses(layers, labels, ego_status)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn4" title="广播时固定同一时刻、同一目标">references() ↓</a><a class="call" href="#fn6" title="弄清每个 mean 的分母">potentials() ↓</a><a class="call" href="#fn8" title="用差分边界定义第一步和静止帧">smoothness() ↓</a><a class="call" href="#fn13" title="分开跟踪每一层的赢家与伪轨">reconstruction() ↓</a></div>
+<p>只在进入层循环前计算一次 references(gt,labels)，再把同一份参考传给三层。每层调用 potentials 和 smoothness 后堆成 [3]，元素依次为道路、车辆含前瞻、运动平滑。三层按加权和除 1.6，最后 unbind 成三个零维标量。</p>
+<div class="explain">重建的输入是所有层而非最后一次循环的 poses。若把 reconstruction 移进逐层循环，会重复三次匹配与三次监督。</div>
+<details><summary>对照实现　physical_potential_losses.py · L150–160</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i> 150</i>
+<i> 151</i> def generation_losses(layers, labels, ego_status):
+<i> 152</i>     gt = labels[&#x27;target&#x27;].float()
+<i> 153</i>     ref = <a class="call" href="#fn4" title="广播时固定同一时刻、同一目标">references</a>(gt, labels)
+<i> 154</i>     terms = []
+<i> 155</i>     for layer, weight in zip(layers, (.2, .4, 1.)):
+<i> 156</i>         poses = layer[&#x27;poses&#x27;]
+<i> 157</i>         road, col, hw = <a class="call" href="#fn6" title="弄清每个 mean 的分母">potentials</a>(poses, labels, ref)
+<i> 158</i>         terms.append(torch.stack((road, col + .5 * hw, <a class="call" href="#fn8" title="用差分边界定义第一步和静止帧">smoothness</a>(poses, ego_status))) * weight)
+<i> 159</i>     road, veh, smooth = (sum(terms) / 1.6).unbind()
+<i> 160</i>     return dict(rec=<a class="call" href="#fn13" title="分开跟踪每一层的赢家与伪轨">reconstruction</a>(layers, gt, labels), road=road, veh=veh, smooth=smooth)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn14">← 检查选轨时的能量与训练时的损失</a><a href="#fn13">→ 分开跟踪每一层的赢家与伪轨</a></div>
+</div>
+<div class="unit" id="fn13"><h3><em>07</em>分开跟踪每一层的赢家与伪轨</h3>
+<div class="signature">reconstruction(layers, gt, labels)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v2_direct_e2e/navsim_base.html#fn8" title="V2 · Base · 用一次设备传输解决三层离散匹配">_batched_distill() ↗ V2 · Base</a></div>
+<p>先把专家位置差分为位移，并将角度转为 [sin,cos]。层内只对 ADE 最小的一条计算位移 L1、0.5 倍位置 L1 和 0.5 倍朝向 Smooth L1。索引先 detach，取值使用原层张量。另把每层的赢家编号堆成 [3,B] 给 _batched_distill。</p>
+<div class="explain">若三层赢家依次为 2、5、5，则第一层的伪轨指派只能排除 2。误用末层索引会使第一层的一条轨迹同时承担专家与伪轨。5 倍回归与 1.5 倍蒸馏先相加，再按样本权重取均值。</div>
+<details><summary>对照实现　physical_potential_losses.py · L132–148</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i> 132</i> def reconstruction(layers, gt, labels):
+<i> 133</i>     &quot;&quot;&quot;Preserve V2-A&#x27;s WTA, Hungarian exclusion, layer and per-example weighting.&quot;&quot;&quot;
+<i> 134</i>     xy = gt[..., :2]
+<i> 135</i>     disp = torch.diff(xy, dim=1, prepend=torch.zeros_like(xy[:, :1]))
+<i> 136</i>     heading = torch.stack((gt[..., 2].sin(), gt[..., 2].cos()), -1)
+<i> 137</i>     rows = torch.arange(len(gt), device=gt.device)
+<i> 138</i>     winners = []
+<i> 139</i>     reg = gt.new_zeros(len(gt))
+<i> 140</i>     for w, layer in zip((.25, .5, 1.), layers):
+<i> 141</i>         k = (layer[&#x27;traj&#x27;].detach() - xy[:, None]).norm(dim=-1).mean(-1).argmin(-1)
+<i> 142</i>         winners.append(k)
+<i> 143</i>         reg = reg + w * ((layer[&#x27;disp&#x27;][rows, k] - disp).abs().mean((1, 2))
+<i> 144</i>                          + .5 * (layer[&#x27;traj&#x27;][rows, k] - xy).abs().mean((1, 2))
+<i> 145</i>                          + .5 * F.smooth_l1_loss(layer[&#x27;heading&#x27;][rows, k], heading,
+<i> 146</i>                                                 reduction=&#x27;none&#x27;).mean((1, 2)))
+<i> 147</i>     pseudo = <a class="call" href="../v2_direct_e2e/navsim_base.html#fn8" title="V2 · Base · 用一次设备传输解决三层离散匹配">_batched_distill</a>(layers, torch.stack(winners), labels[&#x27;pseudo&#x27;], labels[&#x27;pseudo_valid&#x27;])
+<i> 148</i>     return ((5. * reg + 1.5 * pseudo) * labels[&#x27;sample_weight&#x27;]).mean()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn11">← 从 generation_losses 追到每层的参考和归约</a><a href="#fn4">→ 广播时固定同一时刻、同一目标</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>08</em>广播时固定同一时刻、同一目标</h3>
+<div class="signature">distances(poses, labels, evaluation=False)<br>geometric_targets(poses, labels, ego_status)<br>references(gt, labels)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">body_circles() ↗ V1</a><a class="call" href="#fn3" title="将圆心与旋转框化成一个带符号标量">road_distance() ↓</a><a class="call" href="#fn3" title="将圆心与旋转框化成一个带符号标量">box_distance() ↓</a></div>
+<p>future_boxes 从 [B,32,8,5] 转为 [B,1,8,32,5]，在目标轴前再加圆轴。圆心在目标轴放 1，广播出 [B,64,8,4,32]。有效位、有限值、长宽大于零三者合取，先把坏框置零。GT 作为仅一条候选走同一函数，沿四圆取最小值。</p>
+<div class="explain">参考碰撞距离 [B,1,8,1,32] 保留目标身份。沿 32 取最小会让甲车处的专家侵入为乙车放宽惩罚。道路整步无效时参考为 +∞，截断后恢复基础余量。</div>
+<details><summary>对照实现　physical_potential_losses.py · L51–87</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i>  51</i> def distances(poses, labels, evaluation=False):
+<i>  52</i>     &quot;&quot;&quot;Shapes after batch and mode: road [T,C], col [T,C,A], hw [T,A].&quot;&quot;&quot;
+<i>  53</i>     poses = poses.float()
+<i>  54</i>     centers, _ = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">body_circles</a>(poses[..., :2], GEOMETRY, poses[..., 2])
+<i>  55</i>     road, valid = <a class="call" href="#fn3" title="将圆心与旋转框化成一个带符号标量">road_distance</a>(centers, labels)
+<i>  56</i>     boxes = labels[&#x27;future_boxes&#x27;].float().transpose(1, 2)[:, None]
+<i>  57</i>     good = (labels[&#x27;future_valid&#x27;].bool().transpose(1, 2)[:, None] &amp; torch.isfinite(boxes).all(-1)
+<i>  58</i>             &amp; (boxes[..., 2:4] &gt; 0).all(-1))
+<i>  59</i>     boxes = torch.where(good[..., None], boxes, 0.)
+<i>  60</i>     v = velocity(poses)
+<i>  61</i>     speed = v.norm(dim=-1, keepdim=True)
+<i>  62</i>     if evaluation:
+<i>  63</i>         shift = torch.where(speed &lt; .5, 0., v * .8)
+<i>  64</i>     else:
+<i>  65</i>         shift = v * (.5 * 12. / speed.clamp_min(12.))
+<i>  66</i>     probe = centers[..., -1, :] + shift
+<i>  67</i>     col = <a class="call" href="#fn3" title="将圆心与旋转框化成一个带符号标量">box_distance</a>(centers.unsqueeze(-2), boxes.unsqueeze(-3))
+<i>  68</i>     hw = <a class="call" href="#fn3" title="将圆心与旋转框化成一个带符号标量">box_distance</a>(probe.unsqueeze(-2), boxes)
+<i>  69</i>     return road, valid, col, hw, good
+<i>  70</i>
+<i>  71</i>
+<i>  72</i> @torch.no_grad()
+<i>  73</i> def references(gt, labels):
+<i>  74</i>     road, valid, col, hw, good = distances(gt[:, None], labels)
+<i>  75</i>     # An unknown GT step cannot establish an intrusion. Use the base margin.
+<i>  76</i>     road = road.masked_fill(~valid, torch.inf).amin(-1, keepdim=True)
+<i>  77</i>     return road, col.amin(-2, keepdim=True), hw, good
+<i>  78</i>
+<i>  79</i>
+<i>  80</i> @torch.no_grad()
+<i>  81</i> def geometric_targets(poses, labels, ego_status):
+<i>  82</i>     road, valid, col, hw, good = distances(poses.detach(), labels, evaluation=True)
+<i>  83</i>     y_road = ~((road &lt; 0) &amp; valid).any((2, 3))
+<i>  84</i>     y_col = ~((col &lt; 0) &amp; good.unsqueeze(-2)).any((2, 3, 4))
+<i>  85</i>     stopped = ego_status[:, :2].float().norm(dim=-1, keepdim=True) &lt; .5
+<i>  86</i>     y_hw = y_col &amp; (stopped | ~((hw &lt; 0) &amp; good).any((2, 3)))
+<i>  87</i>     return torch.stack((y_road, y_col, y_hw), -1).float()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn13">← 分开跟踪每一层的赢家与伪轨</a><a href="#fn3">→ 将圆心与旋转框化成一个带符号标量</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>09</em>将圆心与旋转框化成一个带符号标量</h3>
+<div class="signature">box_distance(points, boxes, radius=RADIUS)<br>road_distance(centers, labels)</div>
+<p>先减中心，按 −yaw 旋入目标局部系。取绝对值并减半长、半宽得到 u、v。外部取正部分的欧氏长度，内部加 min(max(u,v),0)，最后减自车圆半径。根号内加 10⁻⁸，再减 10⁻⁴，零点不引入正偏置。</p>
+<div class="explain">若点在 4 m × 2 m 框中心，u=−2，v=−1，框距离为 −1 m。若局部点为 (5,5)，外部两分量为 3 和 4，减半径前约 5 m。</div>
+<details><summary>对照实现　physical_potential_losses.py · L25–44</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i>  25</i> def box_distance(points, boxes, radius=RADIUS):
+<i>  26</i>     &quot;&quot;&quot;Broadcastable xy and cached (cx, cy, full length, full width, yaw).&quot;&quot;&quot;
+<i>  27</i>     boxes = boxes.float()
+<i>  28</i>     dx, dy = (points.float() - boxes[..., :2]).unbind(-1)
+<i>  29</i>     cs, sn = boxes[..., 4].cos(), boxes[..., 4].sin()
+<i>  30</i>     u = (dx * cs + dy * sn).abs() - boxes[..., 2] * .5
+<i>  31</i>     v = (dy * cs - dx * sn).abs() - boxes[..., 3] * .5
+<i>  32</i>     outer = (F.relu(u).square() + F.relu(v).square() + 1e-8).sqrt() - 1e-4
+<i>  33</i>     return outer + torch.maximum(u, v).clamp_max(0) - radius
+<i>  34</i>
+<i>  35</i>
+<i>  36</i> def road_distance(centers, labels):
+<i>  37</i>     x, y = centers.unbind(-1)
+<i>  38</i>     mask = ((x &gt;= -19.875) &amp; (x &lt;= 51.875) &amp; (y &gt;= -35.875) &amp; (y &lt;= 35.875)
+<i>  39</i>             &amp; labels[&#x27;has_valid_map&#x27;][:, None, None, None].bool())
+<i>  40</i>     grid = (centers - centers.new_tensor([-20., -36.])) / 36. - 1.
+<i>  41</i>     values = F.grid_sample(labels[&#x27;sdf&#x27;][:, None].float(), grid.reshape(len(grid), -1, 1, 2),
+<i>  42</i>                            mode=&#x27;bilinear&#x27;, padding_mode=&#x27;border&#x27;, align_corners=False)
+<i>  43</i>     return values.reshape_as(x) - RADIUS, mask
+<i>  44</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 广播时固定同一时刻、同一目标</a><a href="#fn5">→ 先平移，再决定缓冲带宽度</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>10</em>先平移，再决定缓冲带宽度</h3>
+<div class="signature">chomp(d, eps)<br>relative_cost(d, gt, base)</div>
+<p>g&lt;0 时只移动零点，例如 g=−0.3、d=−0.2，候选比专家少侵入 0.1 m，代价为零。若 g=0.2、d=0.1、m=0.5，则代价 0.025，导数 −0.5。专家参考无梯度，safe 只保证两条分支求值时分母非零。</p>
+<div class="explain">这里的零代价不能用于给评分器打通过标签。第一个例子的 d 仍为负，评分器必须看到违规。</div>
+<details><summary>对照实现　physical_potential_losses.py · L10–22</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i>  10</i> def chomp(d, eps):
+<i>  11</i>     d = d.float()
+<i>  12</i>     eps = torch.as_tensor(eps, dtype=d.dtype, device=d.device)
+<i>  13</i>     safe = eps.clamp_min(1e-4)
+<i>  14</i>     quad = .5 * (d - safe).square() / safe
+<i>  15</i>     lin = -d + .5 * safe
+<i>  16</i>     positive = torch.where(d &lt; 0, lin, torch.where(d &lt; safe, quad, torch.zeros_like(d)))
+<i>  17</i>     return torch.where(eps &gt; 1e-4, positive, F.relu(-d))
+<i>  18</i>
+<i>  19</i>
+<i>  20</i> def relative_cost(d, gt, base):
+<i>  21</i>     ref = gt.detach()
+<i>  22</i>     return chomp(d - ref.clamp_max(0), ref.clamp(0, base))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 将圆心与旋转框化成一个带符号标量</a><a href="#fn6">→ 弄清每个 mean 的分母</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>11</em>弄清每个 mean 的分母</h3>
+<div class="signature">global_mean(numerator, denominator, eps=0.0)<br>potentials(poses, labels, ref)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn4" title="广播时固定同一时刻、同一目标">distances() ↓</a><a class="call" href="#fn5" title="先平移，再决定缓冲带宽度">relative_cost() ↓</a></div>
+<p>道路分母是全卡有效圆数。每卡只归并无梯度计数，将本卡代价和乘 world 后除全局计数加 10⁻⁶，抵消 DDP 的梯度平均。碰撞对同一目标先保留最差圆的代价，再沿有效目标求和，最终只平均批、候选和时间。</p>
+<div class="explain">两卡分别有 1、9 个有效点，代价和为 2、0。两卡反传的局部贡献约为 0.4、0，全局平均约为 0.2。两张卡各求均值再平均会得到 1。</div>
+<details><summary>对照实现　physical_potential_losses.py · L90–107</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i>  90</i> def global_mean(numerator, denominator, eps=0.):
+<i>  91</i>     &quot;&quot;&quot;Local contribution scaled for DDP&#x27;s gradient average, including empty ranks.&quot;&quot;&quot;
+<i>  92</i>     count = denominator.detach().to(numerator).clone()
+<i>  93</i>     world = 1
+<i>  94</i>     if dist.is_initialized():
+<i>  95</i>         world = dist.get_world_size()
+<i>  96</i>         dist.all_reduce(count)
+<i>  97</i>     return numerator * world / (count + eps if eps else count.clamp_min(1))
+<i>  98</i>
+<i>  99</i>
+<i> 100</i> def potentials(poses, labels, ref):
+<i> 101</i>     road, valid, col, hw, good = <a class="call" href="#fn4" title="广播时固定同一时刻、同一目标">distances</a>(poses, labels)
+<i> 102</i>     gt_road, gt_col, gt_hw, _ = ref
+<i> 103</i>     cr = <a class="call" href="#fn5" title="先平移，再决定缓冲带宽度">relative_cost</a>(road, gt_road, .5)
+<i> 104</i>     road_loss = global_mean((cr * valid).sum(), valid.sum(), 1e-6)
+<i> 105</i>     cc = <a class="call" href="#fn5" title="先平移，再决定缓冲带宽度">relative_cost</a>(col, gt_col, .4).amax(-2)
+<i> 106</i>     ch = <a class="call" href="#fn5" title="先平移，再决定缓冲带宽度">relative_cost</a>(hw, gt_hw, .5)
+<i> 107</i>     return road_loss, (cc * good).sum(-1).mean(), (ch * good).sum(-1).mean()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 先平移，再决定缓冲带宽度</a><a href="#fn7">→ 沿双线性采样把净空传回位置</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>12</em>沿双线性采样把净空传回位置</h3>
+<div class="signature">Bilinear.backward(ctx, grad)<br>Bilinear.forward(ctx, x, grid, padding)</div>
+<p>归一化坐标 g 转为像素 (g+1)·[W,H]/2−0.5。四角权重由 fx、fy 与各自补数组成。对特征的梯度以权重乘上游向量，按批偏移后的平铺地址 index_add。对横坐标则把左右角的差按纵向权重混合，再与上游梯度作通道点积。</p>
+<div class="explain">border 钳位轴越界时该轴导数置零。对 288 列、72 m 宽的 SDF，横轴归一化反传乘 144，米到归一化再乘 1/36，合成每米 4 格。</div>
+<details><summary>对照实现　v3_sampling.py · L10–54</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/v3_sampling.py">mmdet3d/models/fbbev/planner_head/v3_sampling.py</a></div>
+<pre><i>  10</i>     def forward(ctx, x, grid, padding):
+<i>  11</i>         ctx.padding = padding
+<i>  12</i>         ctx.save_for_backward(x, grid)
+<i>  13</i>         return F.grid_sample(x, grid, mode=&#x27;bilinear&#x27;, padding_mode=padding, align_corners=False)
+<i>  14</i>
+<i>  15</i>     @staticmethod
+<i>  16</i>     def backward(ctx, grad):
+<i>  17</i>         x, grid = ctx.saved_tensors
+<i>  18</i>         b, c, h, w = x.shape
+<i>  19</i>         g = grad.permute(0, 2, 3, 1).reshape(-1, c)
+<i>  20</i>         uv = grid.reshape(b, -1, 2)
+<i>  21</i>         scales = uv.new_tensor([w, h]) * .5
+<i>  22</i>         raw = (uv + 1.) * scales - .5
+<i>  23</i>         if ctx.padding == &#x27;border&#x27;:
+<i>  24</i>             upper = uv.new_tensor([w - 1., h - 1.])
+<i>  25</i>             xy = torch.minimum(raw.clamp_min(0), upper)
+<i>  26</i>         else:
+<i>  27</i>             xy = raw
+<i>  28</i>         lo = xy.floor()
+<i>  29</i>         ix, iy = lo.long().unbind(-1)
+<i>  30</i>         fx, fy = (xy - lo).unbind(-1)
+<i>  31</i>         batch = torch.arange(b, device=grid.device)[:, None] * (h * w)
+<i>  32</i>         dx = x.new_zeros(b * h * w, c) if ctx.needs_input_grad[0] else None
+<i>  33</i>         dg = torch.zeros_like(raw) if ctx.needs_input_grad[1] else None
+<i>  34</i>         if dg is not None:
+<i>  35</i>             flat = x.permute(0, 2, 3, 1).reshape(-1, c)
+<i>  36</i>         for j in range(2):
+<i>  37</i>             for i in range(2):
+<i>  38</i>                 u, v = ix + i, iy + j
+<i>  39</i>                 ok = (0 &lt;= u) &amp; (u &lt; w) &amp; (0 &lt;= v) &amp; (v &lt; h)
+<i>  40</i>                 index = (batch + v.clamp(0, h-1) * w + u.clamp(0, w-1)).flatten()
+<i>  41</i>                 wx, wy = (fx if i else 1.-fx), (fy if j else 1.-fy)
+<i>  42</i>                 if dx is not None:
+<i>  43</i>                     dx.index_add_(0, index, g * (wx * wy * ok).reshape(-1, 1))
+<i>  44</i>                 if dg is not None:
+<i>  45</i>                     dot = (flat.index_select(0, index) * g).sum(-1).view_as(fx) * ok
+<i>  46</i>                     dg[..., 0].add_(dot * wy * (1 if i else -1))
+<i>  47</i>                     dg[..., 1].add_(dot * wx * (1 if j else -1))
+<i>  48</i>         if dg is not None:
+<i>  49</i>             if ctx.padding == &#x27;border&#x27;:
+<i>  50</i>                 dg = dg * ((raw &gt; 0) &amp; (raw &lt; upper))
+<i>  51</i>             dg = (dg * scales).reshape_as(grid)
+<i>  52</i>         if dx is not None:
+<i>  53</i>             dx = dx.view(b, h, w, c).permute(0, 3, 1, 2)
+<i>  54</i>         return dx, dg, None</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 弄清每个 mean 的分母</a><a href="#fn8">→ 用差分边界定义第一步和静止帧</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>13</em>用差分边界定义第一步和静止帧</h3>
+<div class="signature">smoothness(poses, ego_status)<br>kinematics(poses, ego_status)</div>
+<p>拼入原点求速度，拼入当前二维实测速度求加速度。对加速度只做相邻差，取模后左补 0。角速度用 atan2(sin Δθ,cos Δθ) 过 ±π 接缝。方向项使用 (v·heading)/(‖v‖+10⁻⁶)，夹在 [−1,1]，只对速度大于 1 的位置生效。</p>
+<div class="explain">若当前速度为 (4,0)，第一步到 (2,0)，第二步到 (4,0)，前两步的加速度和 jerk 都是零。用零速度作前缀会凭空制造 8 m/s²。</div>
+<details><summary>对照实现　physical_potential_losses.py · L110–129</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i> 110</i> def kinematics(poses, ego_status):
+<i> 111</i>     v = velocity(poses)
+<i> 112</i>     v0 = ego_status[:, None, None, :2].float().expand(-1, poses.size(1), 1, -1)
+<i> 113</i>     a = torch.diff(v, dim=2, prepend=v0) / .5
+<i> 114</i>     # j is defined on steps 2..8 only. Its contribution at t=1 is exactly zero.
+<i> 115</i>     jerk = F.pad(torch.diff(a, dim=2).norm(dim=-1) / .5, (1, 0))
+<i> 116</i>     excess = F.relu(a.norm(dim=-1) - 4.).square() + F.relu(jerk - 4.).square()
+<i> 117</i>     return v, jerk, excess
+<i> 118</i>
+<i> 119</i>
+<i> 120</i> def smoothness(poses, ego_status):
+<i> 121</i>     poses = poses.float()
+<i> 122</i>     v, jerk, excess = kinematics(poses, ego_status)
+<i> 123</i>     yaw = poses[..., 2]
+<i> 124</i>     diff = torch.diff(yaw, dim=2, prepend=torch.zeros_like(yaw[:, :, :1]))
+<i> 125</i>     rate = torch.atan2(diff.sin(), diff.cos()) / .5
+<i> 126</i>     kin = excess + .05 * jerk.square() + F.relu(rate.abs() - .8).square()
+<i> 127</i>     speed = v.norm(dim=-1)
+<i> 128</i>     dot = (v[..., 0] * yaw.cos() + v[..., 1] * yaw.sin()) / (speed + 1e-6)
+<i> 129</i>     return (kin + (speed &gt; 1.) * (1. - dot.clamp(-1., 1.))).mean()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 沿双线性采样把净空传回位置</a><a href="#fn10">→ 对 64×64 个有序对只取正对负</a></div>
+</div>
+<div class="unit" id="fn10"><h3><em>14</em>对 64×64 个有序对只取正对负</h3>
+<div class="signature">scorer_loss(pred, labels, ego_status)<br>pair_loss(z, y)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn6" title="弄清每个 mean 的分母">global_mean() ↓</a><a class="call" href="#fn4" title="广播时固定同一时刻、同一目标">geometric_targets() ↓</a></div>
+<p>第 i 行是正例，第 j 列是负例，损失为 softplus(zⱼ−zᵢ)。先按当前帧的有效对数归一，再用 global_mean 平均至少有一对的帧。BCE 始终覆盖全部候选。模仿分沿候选轴 softmax，安全分沿各自通道 sigmoid。</p>
+<div class="explain">只有 2 个正例时，有效对数为 2×62=124。全正帧仍贡献 BCE，pair 对分子和分母都无贡献。pair 内两列平均，总损失外再乘 0.5。</div>
+<details><summary>对照实现　physical_potential_losses.py · L163–181</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i> 163</i> def pair_loss(z, y):
+<i> 164</i>     pos = y.unsqueeze(2) &gt; y.unsqueeze(1)
+<i> 165</i>     count = pos.sum((1, 2))
+<i> 166</i>     loss = F.softplus(z.unsqueeze(1) - z.unsqueeze(2)) * pos
+<i> 167</i>     return <a class="call" href="#fn6" title="弄清每个 mean 的分母">global_mean</a>((loss.sum((1, 2)) / count.clamp_min(1)).sum(), (count &gt; 0).sum())
+<i> 168</i>
+<i> 169</i>
+<i> 170</i> def scorer_loss(pred, labels, ego_status):
+<i> 171</i>     poses = pred[&#x27;layers&#x27;][-1][&#x27;poses&#x27;].detach()
+<i> 172</i>     z, im = pred[&#x27;z_safe&#x27;].float(), pred[&#x27;z_im&#x27;].float()
+<i> 173</i>     y = <a class="call" href="#fn4" title="广播时固定同一时刻、同一目标">geometric_targets</a>(poses, labels, ego_status)
+<i> 174</i>     bce = F.binary_cross_entropy_with_logits(z, y, reduction=&#x27;none&#x27;).sum(-1).mean()
+<i> 175</i>     pair = .5 * sum(pair_loss(z[..., i], y[..., i]) for i in (1, 2))
+<i> 176</i>     ade = (poses[..., :2] - labels[&#x27;target&#x27;][:, None, :, :2]).norm(dim=-1).mean(-1)
+<i> 177</i>     target = (-ade.square() / (2 * .5**2)).softmax(-1)
+<i> 178</i>     imit = -(target * im.log_softmax(-1)).sum(-1).mean()
+<i> 179</i>     unsafe = (y[..., :2] == 0).any(-1)
+<i> 180</i>     suppress = (-torch.log(1. - im.softmax(-1) + 1e-6) * unsafe).mean()
+<i> 181</i>     return bce + .5 * pair + imit + .1 * suppress</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 用差分边界定义第一步和静止帧</a><a href="#fn12">→ 跟踪六项加权和之后的参数写入</a></div>
+</div>
+<div class="unit" id="fn12"><h3><em>15</em>跟踪六项加权和之后的参数写入</h3>
+<div class="signature">train(args)</div>
+<p>total.backward 触发 DDP 归约。逐参数检查 requires_grad 与 grad 是否一致，再把全网梯度视作一个向量裁剪。用当前零基 step 计算 factor，在非主干、主干两个参数组内分别乘 lr 和 backbone_lr，清梯度后更新 EMA。</p>
+<div class="explain">grad=None 表明该轮没有建立路径。一个数值恰为零的梯度张量依然满足图连通检查。对安全样本，许多超限项梯度为零是正常情况。</div>
+<details><summary>对照实现　v3_train.py · L121–133</summary>
+<div class="file"><a href="../../env/e2e/v3_train.py">env/e2e/v3_train.py</a></div>
+<pre><i> 121</i>             total.backward()
+<i> 122</i>             missing = [n for n,p in model.named_parameters() if p.requires_grad and p.grad is None]
+<i> 123</i>             if missing:
+<i> 124</i>                 raise RuntimeError(f&#x27;Disconnected parameters: {missing}&#x27;)
+<i> 125</i>             norm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg[&#x27;grad_clip&#x27;])
+<i> 126</i>             monitor.check_finite(norm, step+1, epoch+1, phase=&#x27;gradient&#x27;)
+<i> 127</i>             factor = rate(step, max_steps, cfg)
+<i> 128</i>             for group, key in zip(opt.param_groups, (&#x27;lr&#x27;,&#x27;backbone_lr&#x27;)):
+<i> 129</i>                 group[&#x27;lr&#x27;] = cfg[key]*factor
+<i> 130</i>             opt.step()
+<i> 131</i>             opt.zero_grad(set_to_none=True)
+<i> 132</i>             update_ema(ema, model, cfg[&#x27;ema_decay&#x27;])
+<i> 133</i>             step += 1</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn10">← 对 64×64 个有序对只取正对负</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>数据和初始化</td><td>85,109 帧，4×8，seed 0，确定性 FP32/TF32</td><td>每轮打乱，补前 11 项使全局批满，12×2,660=31,920 步。无 AMP。</td></tr>
+<tr><td>参数组</td><td>AdamW 主干 2e−5，其余 1e−4</td><td>继承 Depth 的 WD 0.01、clip 35、1,000 步预热与余弦下限 0.001。参数 EMA 0.999。</td></tr>
+<tr><td>验证</td><td>几何轮 2、4、6、8、10、11、12</td><td>完整 val 官方评分第 6、8、10、12 轮，分别为 0.872843、0.882302、0.882133、0.879704。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">按完整验证集默认分数选第 8 轮 EMA，21,280 步。navtest PDMS 0.8816，单阶段 EPDMS 0.8788。静态八步几何代理与跟踪后评分口径不同。训练源码快照前缀 70d527b5489e。</p>
+<div class="links"><a href="v3a_potential.md">实验记录 ↗</a><a href="../../env/e2e/v3_data.py">v3_data.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/navsim_v3_potential.json</summary>
+<pre>{
+  &quot;arch_version&quot;: &quot;v2a&quot;,
+  &quot;visual_config&quot;: &quot;configs/e2e/navsim_v3_potential.json&quot;,
+  &quot;use_aux_heads&quot;: false,
+  &quot;planner&quot;: &quot;V3-A&quot;,
+  &quot;use_truncated_diffusion&quot;: false,
+  &quot;amp&quot;: false,
+  &quot;deterministic&quot;: true,
+  &quot;epochs&quot;: 12,
+  &quot;val_epochs&quot;: [2, 4, 6, 8, 10, 11, 12],
+  &quot;loss_weights&quot;: {&quot;depth&quot;: 0.5, &quot;rec&quot;: 1.0, &quot;road&quot;: 15.0, &quot;veh&quot;: 25.0, &quot;smooth&quot;: 0.15, &quot;scorer&quot;: 1.0},
+  &quot;energy&quot;: {&quot;alpha_col&quot;: 1.5, &quot;alpha_hw&quot;: 0.5, &quot;w_im&quot;: 0.10, &quot;w_prog&quot;: 0.0, &quot;w_jerk&quot;: 0.02},
+  &quot;index&quot;: &quot;work_dirs/navsim/navtrain.sqlite&quot;,
+  &quot;cache&quot;: &quot;work_dirs/navsim/v2a/cache&quot;,
+  &quot;manifests&quot;: &quot;work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3&quot;,
+  &quot;global_batch_size&quot;: 32,
+  &quot;per_device_batch_size&quot;: 8,
+  &quot;detach_history&quot;: true,
+  &quot;workers&quot;: 6,
+  &quot;prefetch_factor&quot;: 2,
+  &quot;tf32_matmul&quot;: true,
+  &quot;tf32_cudnn&quot;: true,
+  &quot;lr&quot;: 0.0001,
+  &quot;backbone_lr&quot;: 2e-05,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;grad_clip&quot;: 35,
+  &quot;warmup_steps&quot;: 1000,
+  &quot;minimum_lr_ratio&quot;: 0.001,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;seed&quot;: 0,
+  &quot;align_prev_bev&quot;: true,
+  &quot;enable_momentum&quot;: false,
+  &quot;normalize_cfg&quot;: {
+    &quot;mean&quot;: [123.675, 116.28, 103.53],
+    &quot;std&quot;: [58.395, 57.12, 57.375]
+  },
+  &quot;grid_config&quot;: {
+    &quot;x&quot;: [-16, 48, 0.5],
+    &quot;y&quot;: [-32, 32, 0.5],
+    &quot;z&quot;: [-5, 3, 8],
+    &quot;depth&quot;: [1, 60, 0.5]
+  },
+  &quot;model&quot;: {
+    &quot;img_backbone&quot;: {
+      &quot;type&quot;: &quot;ResNet&quot;,
+      &quot;depth&quot;: 50,
+      &quot;num_stages&quot;: 4,
+      &quot;out_indices&quot;: [2, 3],
+      &quot;frozen_stages&quot;: -1,
+      &quot;norm_cfg&quot;: {&quot;type&quot;: &quot;BN2d&quot;, &quot;requires_grad&quot;: false},
+      &quot;norm_eval&quot;: true,
+      &quot;with_cp&quot;: false,
+      &quot;style&quot;: &quot;pytorch&quot;
+    },
+    &quot;img_neck&quot;: {
+      &quot;type&quot;: &quot;CustomFPN&quot;,
+      &quot;in_channels&quot;: [1024, 2048],
+      &quot;out_channels&quot;: 256,
+      &quot;num_outs&quot;: 1,
+      &quot;start_level&quot;: 0,
+      &quot;with_cp&quot;: false,
+      &quot;out_ids&quot;: [0]
+    },
+    &quot;depth_net&quot;: {
+      &quot;type&quot;: &quot;CM_DepthNet&quot;,
+      &quot;in_channels&quot;: 256,
+      &quot;context_channels&quot;: 80,
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [-16, 48, 0.5],
+        &quot;y&quot;: [-32, 32, 0.5],
+        &quot;z&quot;: [-5, 3, 8],
+        &quot;depth&quot;: [1, 60, 0.5]
+      },
+      &quot;depth_channels&quot;: 118,
+      &quot;with_cp&quot;: false,
+      &quot;loss_depth_weight&quot;: 0.5,
+      &quot;aspp_mid_channels&quot;: 96,
+      &quot;use_dcn&quot;: false
+    },
+    &quot;forward_projection&quot;: {
+      &quot;type&quot;: &quot;NativeLSS&quot;,
+      &quot;input_size&quot;: [256, 704],
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [-16, 48, 0.5],
+        &quot;y&quot;: [-32, 32, 0.5],
+        &quot;z&quot;: [-5, 3, 8],
+        &quot;depth&quot;: [1, 60, 0.5]
+      }
+    },
+    &quot;img_bev_encoder_backbone&quot;: {
+      &quot;type&quot;: &quot;CustomResNet&quot;,
+      &quot;numC_input&quot;: 80,
+      &quot;num_channels&quot;: [160, 320, 640]
+    },
+    &quot;img_bev_encoder_neck&quot;: {
+      &quot;type&quot;: &quot;FPN_LSS&quot;,
+      &quot;in_channels&quot;: 800,
+      &quot;out_channels&quot;: 256
+    }
+  }
+}</pre></details>
+<details><summary>重用生成层并移除旧头 <small>navsim_v3_planner_head.py · L75–121</small></summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py">mmdet3d/models/fbbev/planner_head/navsim_v3_planner_head.py</a></div>
+<pre><i>  75</i> class V3PlannerHead(nn.Module):
+<i>  76</i>     def __init__(self, generator, energy_cfg, use_truncated_diffusion=False):
+<i>  77</i>         super().__init__()
+<i>  78</i>         if use_truncated_diffusion:
+<i>  79</i>             raise NotImplementedError(&#x27;V3-A is deterministic&#x27;)
+<i>  80</i>         if not isinstance(generator, NavsimMMPHeadV2A) or generator.num_steps != 8:
+<i>  81</i>             raise ValueError(&#x27;Expected the eight-step MMP generator&#x27;)
+<i>  82</i>         # Adopt only the generator submodules. No legacy scorer parameters in state/optimizer.
+<i>  83</i>         for key in (&#x27;anchor_embed&#x27;, &#x27;proposals&#x27;, &#x27;ego_embed&#x27;, &#x27;global_downsample&#x27;, &#x27;global_position&#x27;, &#x27;layers&#x27;):
+<i>  84</i>             setattr(self, key, getattr(generator, key))
+<i>  85</i>         self.register_buffer(&#x27;anchors_64_disp&#x27;, generator.anchors_64_disp)
+<i>  86</i>         self.scorer = PhysicalScorer()
+<i>  87</i>         self.energy_cfg = energy_cfg
+<i>  88</i>
+<i>  89</i>     def generate(self, bev, ego, permutation=None):
+<i>  90</i>         b = len(bev)
+<i>  91</i>         dropped = torch.zeros_like(ego[:, :1])
+<i>  92</i>         if self.training:
+<i>  93</i>             dropped = (torch.rand_like(dropped) &lt; .4).to(ego)
+<i>  94</i>             ego = (ego + torch.randn_like(ego) * ego.new_tensor([.2, .2, .15, .15])) * (1. - dropped)
+<i>  95</i>         ego = self.ego_embed(torch.cat((ego, dropped), -1))
+<i>  96</i>         glob = self.global_downsample(bev).flatten(2).transpose(1, 2)
+<i>  97</i>         glob = glob + self.global_position(self.scorer.coords)[None]
+<i>  98</i>         disp = self.anchors_64_disp
+<i>  99</i>         q = self.anchor_embed(disp.cumsum(1).flatten(1)) + self.proposals.weight
+<i> 100</i>         if permutation is not None:
+<i> 101</i>             disp, q = disp[permutation], q[permutation]
+<i> 102</i>         disp = disp[None].expand(b, -1, -1, -1)
+<i> 103</i>         q = q[None].expand(b, -1, -1)
+<i> 104</i>         heading = None
+<i> 105</i>         layers = []
+<i> 106</i>         for layer in self.layers:
+<i> 107</i>             q, disp, heading = layer(q, disp, bev, glob, ego, heading)
+<i> 108</i>             xy = disp.cumsum(2)
+<i> 109</i>             yaw = torch.atan2(heading[..., 0], heading[..., 1])
+<i> 110</i>             poses = torch.cat((xy, yaw[..., None]), -1)
+<i> 111</i>             layers.append(dict(disp=disp, traj=xy, heading=heading, poses=poses))
+<i> 112</i>         return layers
+<i> 113</i>
+<i> 114</i>     def forward(self, bev, ego_status, command, permutation=None):
+<i> 115</i>         layers = self.generate(bev, ego_status, permutation)
+<i> 116</i>         poses = layers[-1][&#x27;poses&#x27;]
+<i> 117</i>         safe, im = self.scorer(bev, poses.detach(), ego_status, command)
+<i> 118</i>         with torch.no_grad():
+<i> 119</i>             choice = energy(poses.detach(), ego_status, safe, im, **self.energy_cfg)
+<i> 120</i>         selected = poses[torch.arange(len(bev), device=bev.device), choice[&#x27;selected&#x27;]]
+<i> 121</i>         return dict(layers=layers, poses=selected, z_safe=safe, z_im=im, **choice)</pre></details>
+<details><summary>时域差分与层间归约 <small>physical_potential_losses.py · L108–161</small></summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/physical_potential_losses.py">mmdet3d/models/fbbev/planner_head/physical_potential_losses.py</a></div>
+<pre><i> 108</i>
+<i> 109</i>
+<i> 110</i> def kinematics(poses, ego_status):
+<i> 111</i>     v = velocity(poses)
+<i> 112</i>     v0 = ego_status[:, None, None, :2].float().expand(-1, poses.size(1), 1, -1)
+<i> 113</i>     a = torch.diff(v, dim=2, prepend=v0) / .5
+<i> 114</i>     # j is defined on steps 2..8 only. Its contribution at t=1 is exactly zero.
+<i> 115</i>     jerk = F.pad(torch.diff(a, dim=2).norm(dim=-1) / .5, (1, 0))
+<i> 116</i>     excess = F.relu(a.norm(dim=-1) - 4.).square() + F.relu(jerk - 4.).square()
+<i> 117</i>     return v, jerk, excess
+<i> 118</i>
+<i> 119</i>
+<i> 120</i> def smoothness(poses, ego_status):
+<i> 121</i>     poses = poses.float()
+<i> 122</i>     v, jerk, excess = kinematics(poses, ego_status)
+<i> 123</i>     yaw = poses[..., 2]
+<i> 124</i>     diff = torch.diff(yaw, dim=2, prepend=torch.zeros_like(yaw[:, :, :1]))
+<i> 125</i>     rate = torch.atan2(diff.sin(), diff.cos()) / .5
+<i> 126</i>     kin = excess + .05 * jerk.square() + F.relu(rate.abs() - .8).square()
+<i> 127</i>     speed = v.norm(dim=-1)
+<i> 128</i>     dot = (v[..., 0] * yaw.cos() + v[..., 1] * yaw.sin()) / (speed + 1e-6)
+<i> 129</i>     return (kin + (speed &gt; 1.) * (1. - dot.clamp(-1., 1.))).mean()
+<i> 130</i>
+<i> 131</i>
+<i> 132</i> def reconstruction(layers, gt, labels):
+<i> 133</i>     &quot;&quot;&quot;Preserve V2-A&#x27;s WTA, Hungarian exclusion, layer and per-example weighting.&quot;&quot;&quot;
+<i> 134</i>     xy = gt[..., :2]
+<i> 135</i>     disp = torch.diff(xy, dim=1, prepend=torch.zeros_like(xy[:, :1]))
+<i> 136</i>     heading = torch.stack((gt[..., 2].sin(), gt[..., 2].cos()), -1)
+<i> 137</i>     rows = torch.arange(len(gt), device=gt.device)
+<i> 138</i>     winners = []
+<i> 139</i>     reg = gt.new_zeros(len(gt))
+<i> 140</i>     for w, layer in zip((.25, .5, 1.), layers):
+<i> 141</i>         k = (layer[&#x27;traj&#x27;].detach() - xy[:, None]).norm(dim=-1).mean(-1).argmin(-1)
+<i> 142</i>         winners.append(k)
+<i> 143</i>         reg = reg + w * ((layer[&#x27;disp&#x27;][rows, k] - disp).abs().mean((1, 2))
+<i> 144</i>                          + .5 * (layer[&#x27;traj&#x27;][rows, k] - xy).abs().mean((1, 2))
+<i> 145</i>                          + .5 * F.smooth_l1_loss(layer[&#x27;heading&#x27;][rows, k], heading,
+<i> 146</i>                                                 reduction=&#x27;none&#x27;).mean((1, 2)))
+<i> 147</i>     pseudo = _batched_distill(layers, torch.stack(winners), labels[&#x27;pseudo&#x27;], labels[&#x27;pseudo_valid&#x27;])
+<i> 148</i>     return ((5. * reg + 1.5 * pseudo) * labels[&#x27;sample_weight&#x27;]).mean()
+<i> 149</i>
+<i> 150</i>
+<i> 151</i> def generation_losses(layers, labels, ego_status):
+<i> 152</i>     gt = labels[&#x27;target&#x27;].float()
+<i> 153</i>     ref = references(gt, labels)
+<i> 154</i>     terms = []
+<i> 155</i>     for layer, weight in zip(layers, (.2, .4, 1.)):
+<i> 156</i>         poses = layer[&#x27;poses&#x27;]
+<i> 157</i>         road, col, hw = potentials(poses, labels, ref)
+<i> 158</i>         terms.append(torch.stack((road, col + .5 * hw, smoothness(poses, ego_status))) * weight)
+<i> 159</i>     road, veh, smooth = (sum(terms) / 1.6).unbind()
+<i> 160</i>     return dict(rec=reconstruction(layers, gt, labels), road=road, veh=veh, smooth=smooth)
+<i> 161</i> </pre></details>
+<details><summary>补样、梯度与预热 <small>v3_train.py · L23–52</small></summary>
+<div class="file"><a href="../../env/e2e/v3_train.py">env/e2e/v3_train.py</a></div>
+<pre><i>  23</i>
+<i>  24</i> def epoch_indices(n, epoch, rank, world=4, batch=8):
+<i>  25</i>     # Cover every training frame. Pad only the final global batch with 11 shuffled frames.
+<i>  26</i>     order = torch.randperm(n, generator=torch.Generator().manual_seed(epoch)).tolist()
+<i>  27</i>     order += order[:(-n) % (world * batch)]
+<i>  28</i>     return order[rank::world]
+<i>  29</i>
+<i>  30</i>
+<i>  31</i> def norms(parts, out):
+<i>  32</i>     squared = []
+<i>  33</i>     for k in KEYS:
+<i>  34</i>         # Depth is upstream of F_bev. Its shared activation is the current sweep depth distribution.
+<i>  35</i>         activation = out[&#x27;depth&#x27; if k == &#x27;depth&#x27; else &#x27;bev&#x27;]
+<i>  36</i>         grad, = torch.autograd.grad(parts[k], activation, retain_graph=True)
+<i>  37</i>         squared.append(grad.detach().square().sum())
+<i>  38</i>     value = torch.stack(squared)
+<i>  39</i>     dist.all_reduce(value)
+<i>  40</i>     result = value.sqrt() / dist.get_world_size()
+<i>  41</i>     if not torch.isfinite(result).all():
+<i>  42</i>         raise FloatingPointError(&#x27;Nonfinite branch gradient&#x27;)
+<i>  43</i>     return dict(zip(KEYS, result.tolist()))
+<i>  44</i>
+<i>  45</i>
+<i>  46</i> def rate(step, total, cfg):
+<i>  47</i>     warm = cfg[&#x27;warmup_steps&#x27;]
+<i>  48</i>     low = cfg[&#x27;minimum_lr_ratio&#x27;]
+<i>  49</i>     if step &lt; warm:
+<i>  50</i>         return (step+1)/warm
+<i>  51</i>     return low + (1.-low)*(1.+math.cos(math.pi*(step-warm)/(total-warm-1)))/2.
+<i>  52</i> </pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

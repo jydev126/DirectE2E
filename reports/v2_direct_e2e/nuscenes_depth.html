@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V2 · nuScenes · 只训练完整未来，并恢复块级深度 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">按索引筛选</a><a href="#s2">LiDAR 如何与裁剪图对齐</a><a href="#s3">训练预算与验证</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V2 · nuScenes</span><em>nuScenes</em><strong>nuScenes Depth</strong></div>
+
+<h1>只训练完整未来，并恢复块级深度</h1>
+
+<p class="lead">同时修正两处训练信号。完整前缀筛选保证六步目标时长一致，LiDAR 点经车体外参后提供米制距离监督。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>NuScenesE2EDataset → Planner · 几何标定与深度回传</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 888" role="group" aria-label="NuScenesE2EDataset → Planner · 几何标定与深度回传" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M449 81 C449 110 255 94 255 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M491 81 C491 110 685 94 685 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M234 195 C234 224 255 208 255 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M276 195 C276 224 685 208 685 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 195 V208 H925 V338 H664 V350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 309 C255 338 234 322 234 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M664 309 C664 338 276 322 276 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M706 309 C706 338 706 322 706 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M234 423 C234 452 183 436 183 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M276 423 C276 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 423 C685 452 756 436 756 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 537 C183 566 255 550 255 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 537 C470 566 664 550 664 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 537 C756 566 706 550 706 578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 651 C255 680 449 664 449 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 651 C685 680 491 664 491 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 765 C470 794 470 778 470 806" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="全量记录 · 先建立时间关系再过滤"><title>全量记录 · 先建立时间关系再过滤</title><rect x="315.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">全量记录</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#1f4763">28,130 关键帧</text></a><a href="#fn1" class="node I" aria-label="active_indices · 先建立时间关系再过滤"><title>active_indices · 先建立时间关系再过滤</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">active_indices</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#1f4763">23,930 个训练样本</text></a><a href="#fn6" class="node I" aria-label="原始标定与点云 · 核对 __getitem__ 最后一次标签写入"><title>原始标定与点云 · 核对 __getitem__ 最后一次标签写入</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">原始标定与点云</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#1f4763">当前 LiDAR 到车体</text></a><a href="#fn2" class="node I" aria-label="四帧六摄图像 · 把图像几何写成一次矩阵乘法"><title>四帧六摄图像 · 把图像几何写成一次矩阵乘法</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">四帧六摄图像</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#1f4763">704 × 256</text></a><a href="#fn2" class="node I" aria-label="相机内参 K′ · 把图像几何写成一次矩阵乘法"><title>相机内参 K′ · 把图像几何写成一次矩阵乘法</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">相机内参 K′</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#1f4763">缩放、裁剪、像素中心</text></a><a href="#fn7" class="node M" aria-label="当前帧与历史编码 · 让一次前向同时服务规划和深度"><title>当前帧与历史编码 · 让一次前向同时服务规划和深度</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前帧与历史编码</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#00594f">当前可导 · 历史截断</text></a><a href="#fn3" class="node I" aria-label="投影到相机坐标 · 区分深度与三维斜距"><title>投影到相机坐标 · 区分深度与三维斜距</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">投影到相机坐标</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#1f4763">每摄 16 × 44 块</text></a><a href="#fn7" class="node M" aria-label="对齐后规划 · 让一次前向同时服务规划和深度"><title>对齐后规划 · 让一次前向同时服务规划和深度</title><rect x="50.0" y="466" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">对齐后规划</text><text x="183" y="519" font-size="14" text-anchor="middle" fill="#00594f">64 × 6 位置与方向</text></a><a href="#fn4" class="node M" aria-label="当前深度分布 · 验证六摄块的标签对齐"><title>当前深度分布 · 验证六摄块的标签对齐</title><rect x="337.0" y="466" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">当前深度分布</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">6 × 118 × 16 × 44</text></a><a href="#fn4" class="node I" aria-label="one_hot 真值 · 验证六摄块的标签对齐"><title>one_hot 真值 · 验证六摄块的标签对齐</title><rect x="623.0" y="466" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">one_hot 真值</text><text x="756" y="519" font-size="14" text-anchor="middle" fill="#1f4763">空块列丢弃</text></a><a href="#fn5" class="node L" aria-label="完整六步规划目标 · 从一轮样本量推到实际参数更新"><title>完整六步规划目标 · 从一轮样本量推到实际参数更新</title><rect x="100.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="255" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">完整六步规划目标</text><text x="255" y="633" font-size="14" text-anchor="middle" fill="#603887">样本权重只在此处</text></a><a href="#fn4" class="node L" aria-label="compute_depth_loss · 验证六摄块的标签对齐"><title>compute_depth_loss · 验证六摄块的标签对齐</title><rect x="530.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="685" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">compute_depth_loss</text><text x="685" y="633" font-size="14" text-anchor="middle" fill="#603887">有效块 BCE × 0.5</text></a><a href="#fn5" class="node L" aria-label="总损失与优化 · 从一轮样本量推到实际参数更新"><title>总损失与优化 · 从一轮样本量推到实际参数更新</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">总损失与优化</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">747 步每轮</text></a><a href="#fn5" class="node O" aria-label="EMA 与验证 · 从一轮样本量推到实际参数更新"><title>EMA 与验证 · 从一轮样本量推到实际参数更新</title><rect x="315.0" y="808" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">EMA 与验证</text><text x="470" y="861" font-size="14" text-anchor="middle" fill="#cee9f4">验证仍读 6,019 行</text></a></svg>
+</div>
+<figcaption>点云和图像共用经过裁剪的 K′。单独看这个预处理步骤能解释为何几何和 RGB 不能使用两套像素原点。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;全量记录&lt;br/&gt;28,130 关键帧&quot;]
+    b[&quot;active_indices&lt;br/&gt;23,930 个训练样本&quot;]
+    c[&quot;原始标定与点云&lt;br/&gt;当前 LiDAR 到车体&quot;]
+    d[&quot;四帧六摄图像&lt;br/&gt;704 × 256&quot;]
+    e[&quot;相机内参 K′&lt;br/&gt;缩放、裁剪、像素中心&quot;]
+    f[&quot;当前帧与历史编码&lt;br/&gt;当前可导 · 历史截断&quot;]
+    g[&quot;投影到相机坐标&lt;br/&gt;每摄 16 × 44 块&quot;]
+    h[&quot;对齐后规划&lt;br/&gt;64 × 6 位置与方向&quot;]
+    i[&quot;当前深度分布&lt;br/&gt;6 × 118 × 16 × 44&quot;]
+    j[&quot;one_hot 真值&lt;br/&gt;空块列丢弃&quot;]
+    k[&quot;完整六步规划目标&lt;br/&gt;样本权重只在此处&quot;]
+    l[&quot;compute_depth_loss&lt;br/&gt;有效块 BCE × 0.5&quot;]
+    m[&quot;总损失与优化&lt;br/&gt;747 步每轮&quot;]
+    n[&quot;EMA 与验证&lt;br/&gt;验证仍读 6,019 行&quot;]
+    a --&gt; b
+    a --&gt; c
+    b --&gt; d
+    b --&gt; e
+    c --&gt; g
+    d --&gt; f
+    e --&gt; f
+    e --&gt; g
+    f --&gt; h
+    f --&gt; i
+    g --&gt; j
+    h --&gt; k
+    i --&gt; l
+    j --&gt; l
+    k --&gt; m
+    l --&gt; m
+    m --&gt; n</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>深度只更新当前帧视觉，规划项回传方式继承 Base。过滤作用在数据集索引层，不会把历史窗口切短。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="nuscenes_history.html">V2 · nuScenes · nuScenes Base</a><a href="navsim_depth.html">V2 · Depth · NAVSIM Depth</a></div>
+<p>沿用 nuScenes Base 的结构、锚点和优化器。历史版本和本页共用配置文件名，本页以 02c3d8b 引入的 filter_incomplete_train=true 和 loss_depth_weight=0.5 为准。独立从 nuImages 开训。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/nuscenes_base.json">configs/e2e/nuscenes_base.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>先建立时间关系再过滤</b><code>NuScenesE2EDataset.__init__</code></div>
+</a><a href="#fn6"><span>02</span><div><b>核对 __getitem__ 最后一次标签写入</b><code>NuScenesE2EDataset.__getitem__</code></div>
+</a><a href="#fn2"><span>03</span><div><b>把图像几何写成一次矩阵乘法</b><code>_resize_crop_image</code></div>
+</a><a href="#fn3"><span>04</span><div><b>区分深度与三维斜距</b><code>NuScenesE2EDataset._project_lidar_depth_blocks</code></div>
+</a><a href="#fn7"><span>05</span><div><b>让一次前向同时服务规划和深度</b><code>NuScenesE2EPlanner.encode_bev</code></div>
+</a><a href="#fn4"><span>06</span><div><b>验证六摄块的标签对齐</b><code>NuScenesE2EPlanner.compute_depth_loss</code></div>
+</a><a href="nuscenes_history.html#fn9"><span>07</span><div><b>V2 · nuScenes · 从六列质量误差返回标量字典</b><code>planning_losses</code></div>
+</a><a href="#fn5"><span>08</span><div><b>从一轮样本量推到实际参数更新</b><code>main</code></div>
+</a><a href="nuscenes_history.html#fn6"><span>09</span><div><b>V2 · nuScenes · 把参数时间平均与 BN 统计分开</b><code>_recalibrate_ema_bn</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">idx = active_indices[item]
+x, y = read_by_original_row(idx)
+y.gt_depth = project_lidar(infos[idx], x.intrinsics[-1], x.camera_to_ego[-1])
+assert y.fut_valid.all()
+out = model(x, return_details=True)
+parts = planning_losses(out, y, x.ego_status)
+D = model.compute_depth_loss(y.gt_depth, out.depth)
+step_and_warm_ema(parts.total + D)</pre><p class="note">新版本不复用旧版总步数。热身后的余弦长度按 8,964 次更新计算，BN 校准只取训练数据。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>按索引筛选</h2>
+<p>先为原始全集建立历史、未来索引和标签缓存，再建立 active_indices。第六个未来索引有效才加入训练。保留原始行号，才能让图像、地图、框和伪标签同步。</p>
+<figure><strong>同一轮可用关键帧数量</strong><div class="bars"><div><span>原始训练集</span><i><b style="width:100.000%"></b></i><s>28130</s></div>
+<div><span>六步齐全</span><i><b style="width:85.069%"></b></i><s>23930</s></div>
+<div><span>被过滤</span><i><b style="width:14.931%"></b></i><s>4200</s></div>
+</div>
+<figcaption>700 个场景，每场景末尾 6 帧没有完整未来。统计中包含完全无未来的帧。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>输入索引</td><td>item_idx → active_indices → idx</td><td>先映射回全量索引，再取历史与缓存行。验证 active_indices 仍为全量。</td></tr>
+<tr><td>未来标签</td><td>[B,6,3]，有效位均真</td><td>原来的回归、匹配、质量分支仍能处理掩码。完整未来只保证时间长度，地图可能无覆盖。</td></tr>
+<tr><td>训练批</td><td>23,930 // 32 = 747</td><td>DistributedSampler 按卡分发，训练 loader 丢弃不完整微批，每轮 23,904 个训练位置。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>LiDAR 如何与裁剪图对齐</h2>
+<p>读当前 .bin 的 float32 五列记录，只取 xyz。点云坐标与车体存在安装偏移，需显式变换。当前标定和投影点用 float64 完成变换，最终块深度写回 float32。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>_project_lidar_depth_blocks · 追踪一个回波</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 660" role="group" aria-label="_project_lidar_depth_blocks · 追踪一个回波" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M255 81 C255 110 234 94 234 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 81 C685 110 276 94 276 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M234 195 C234 224 234 208 234 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M664 195 C664 224 276 208 276 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M276 195 C276 224 664 208 664 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M706 195 C706 224 706 208 706 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M255 309 C255 338 449 322 449 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 309 C685 338 491 322 491 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M470 423 C470 452 255 436 255 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M255 537 C255 566 449 550 449 578" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 537 C685 566 491 550 491 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn3" class="node I" aria-label="五列 LiDAR 记录 · 区分深度与三维斜距"><title>五列 LiDAR 记录 · 区分深度与三维斜距</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">五列 LiDAR 记录</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">取前三列</text></a><a href="#fn3" class="node I" aria-label="lidar2ego · 区分深度与三维斜距"><title>lidar2ego · 区分深度与三维斜距</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">lidar2ego</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">旋转与安装平移</text></a><a href="#fn3" class="node I" aria-label="当前车体系 xyz · 区分深度与三维斜距"><title>当前车体系 xyz · 区分深度与三维斜距</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">当前车体系 xyz</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#1f4763">双精度变换</text></a><a href="#fn2" class="node I" aria-label="camera_to_ego · 把图像几何写成一次矩阵乘法"><title>camera_to_ego · 把图像几何写成一次矩阵乘法</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">camera_to_ego</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#1f4763">取逆进入各摄像机</text></a><a href="#fn3" class="node I" aria-label="光轴深度 z · 区分深度与三维斜距"><title>光轴深度 z · 区分深度与三维斜距</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">光轴深度 z</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#1f4763">[1,60) m</text></a><a href="#fn2" class="node I" aria-label="裁剪内参 K′ · 把图像几何写成一次矩阵乘法"><title>裁剪内参 K′ · 把图像几何写成一次矩阵乘法</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">裁剪内参 K′</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#1f4763">投影 u、v 并判图内</text></a><a href="#fn3" class="node I" aria-label="整数块地址 · 区分深度与三维斜距"><title>整数块地址 · 区分深度与三维斜距</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">整数块地址</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#1f4763">行 ⌊v/16⌋ · 列 ⌊u/16⌋</text></a><a href="#fn3" class="node I" aria-label="同地址取最小 z · 区分深度与三维斜距"><title>同地址取最小 z · 区分深度与三维斜距</title><rect x="100.0" y="466" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">同地址取最小 z</text><text x="255" y="519" font-size="14" text-anchor="middle" fill="#1f4763">空块 0 · 其余写回 FP32</text></a><a href="#fn4" class="node M" aria-label="相机预测 · 验证六摄块的标签对齐"><title>相机预测 · 验证六摄块的标签对齐</title><rect x="530.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">相机预测</text><text x="685" y="519" font-size="14" text-anchor="middle" fill="#00594f">每个块 118 维概率</text></a><a href="#fn4" class="node L" aria-label="与概率逐行对齐 · 验证六摄块的标签对齐"><title>与概率逐行对齐 · 验证六摄块的标签对齐</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">与概率逐行对齐</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#603887">正桶和 117 个负桶一起求和</text></a></svg>
+</div>
+<figcaption>点云和标定只生成标签。切换到反向传播，可以看到 BCE 只对相机预测求导。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;五列 LiDAR 记录&lt;br/&gt;取前三列&quot;]
+    b[&quot;lidar2ego&lt;br/&gt;旋转与安装平移&quot;]
+    c[&quot;当前车体系 xyz&lt;br/&gt;双精度变换&quot;]
+    d[&quot;camera_to_ego&lt;br/&gt;取逆进入各摄像机&quot;]
+    e[&quot;光轴深度 z&lt;br/&gt;[1,60) m&quot;]
+    f[&quot;裁剪内参 K′&lt;br/&gt;投影 u、v 并判图内&quot;]
+    g[&quot;整数块地址&lt;br/&gt;行 ⌊v/16⌋ · 列 ⌊u/16⌋&quot;]
+    h[&quot;同地址取最小 z&lt;br/&gt;空块 0 · 其余写回 FP32&quot;]
+    p[&quot;相机预测&lt;br/&gt;每个块 118 维概率&quot;]
+    i[&quot;与概率逐行对齐&lt;br/&gt;正桶和 117 个负桶一起求和&quot;]
+    a --&gt; c
+    b --&gt; c
+    c --&gt; e
+    d --&gt; e
+    c --&gt; f
+    d --&gt; f
+    e --&gt; g
+    f --&gt; g
+    g --&gt; h
+    h --&gt; i
+    p --&gt; i</pre></details>
+</figure>
+<div class="eq"><div>p_E = R_L→E p_L + t_L→E</div>
+ <div>p_C = (T_C→E)⁻¹ p_E</div>
+ <div>K′ = [[sx,0,0.5sx−0.5],[0,sy,0.5sy−0.5−crop],[0,0,1]] K</div>
+ <div>L = L_plan + 0.5 · BCE_sum / max(1,N_valid)</div>
+</div>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>深度图</td><td>[B,6,16,44]，每样本 4,224 块</td><td>取相机 z∈[1,60)，像素在图内，块内取最小。有效块数按投影覆盖逐批统计。</td></tr>
+<tr><td>概率图</td><td>[B,6,118,16,44]</td><td>与 NAVSIM Depth 共享分桶思想。当前帧标签不传给历史帧，空块忽略。</td></tr>
+<tr><td>监督汇合</td><td>先算样本加权 plan，再单独加深度</td><td>实际项名 depth 已含 0.5，日志不能再乘一次。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s3"><h2><em>03</em>训练预算与验证</h2>
+<p>轮数相同，参与训练的帧数已经变化。独立审计应按 epoch 对齐两次运行，比较当前版本与 GTRS 时才具有相同更新数量。</p>
+<figure><strong>训练内验证 · EMA 平均 L2（m）</strong><svg viewBox="0 0 680 230" role="img" aria-label="训练内验证 · EMA 平均 L2（m）" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots7" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots7)"/><text x="65" y="195.0" text-anchor="end" fill="#19364b" font-size="13">0.566</text><path d="M75 190.0H635" stroke="#d1dfe5"/><text x="65" y="122.99999999999999" text-anchor="end" fill="#19364b" font-size="13">0.762</text><path d="M75 117.99999999999999H635" stroke="#d1dfe5"/><text x="65" y="51.0" text-anchor="end" fill="#19364b" font-size="13">0.958</text><path d="M75 46.0H635" stroke="#d1dfe5"/><polyline stroke="#087f74" stroke-width="3" fill="none" points="75.0,46.0 125.9090909090909,130.67028516604836 176.8181818181818,151.95256713482746 227.72727272727272,166.22814512274405 278.6363636363636,173.17362811876828 329.5454545454545,171.85287037762788 380.45454545454544,178.79102833180988 431.3636363636364,183.03353337321622 482.27272727272725,187.10669474894658 533.1818181818182,190.0 584.090909090909,185.8980865431213 635.0,187.02446208128652"/><circle fill="#087f74" cx="75.0" cy="46.0" r="5"><title>Ep 1 · 0.957752</title></circle><text x="75.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E1</text><text x="75.0" y="33.0" text-anchor="middle" fill="#006956" font-size="14">0.9578</text><circle fill="#087f74" cx="125.9090909090909" cy="130.67028516604836" r="5"><title>Ep 2 · 0.727665</title></circle><text x="125.9090909090909" y="215" text-anchor="middle" fill="#19364b" font-size="13">E2</text><circle fill="#087f74" cx="176.8181818181818" cy="151.95256713482746" r="5"><title>Ep 3 · 0.669831</title></circle><text x="176.8181818181818" y="215" text-anchor="middle" fill="#19364b" font-size="13">E3</text><circle fill="#087f74" cx="227.72727272727272" cy="166.22814512274405" r="5"><title>Ep 4 · 0.631038</title></circle><text x="227.72727272727272" y="215" text-anchor="middle" fill="#19364b" font-size="13">E4</text><circle fill="#087f74" cx="278.6363636363636" cy="173.17362811876828" r="5"><title>Ep 5 · 0.612164</title></circle><text x="278.6363636363636" y="215" text-anchor="middle" fill="#19364b" font-size="13">E5</text><circle fill="#087f74" cx="329.5454545454545" cy="171.85287037762788" r="5"><title>Ep 6 · 0.615753</title></circle><text x="329.5454545454545" y="215" text-anchor="middle" fill="#19364b" font-size="13">E6</text><circle fill="#087f74" cx="380.45454545454544" cy="178.79102833180988" r="5"><title>Ep 7 · 0.596899</title></circle><text x="380.45454545454544" y="215" text-anchor="middle" fill="#19364b" font-size="13">E7</text><circle fill="#087f74" cx="431.3636363636364" cy="183.03353337321622" r="5"><title>Ep 8 · 0.585370</title></circle><text x="431.3636363636364" y="215" text-anchor="middle" fill="#19364b" font-size="13">E8</text><circle fill="#087f74" cx="482.27272727272725" cy="187.10669474894658" r="5"><title>Ep 9 · 0.574301</title></circle><text x="482.27272727272725" y="215" text-anchor="middle" fill="#19364b" font-size="13">E9</text><circle fill="#087f74" cx="533.1818181818182" cy="190.0" r="5"><title>Ep 10 · 0.566439</title></circle><text x="533.1818181818182" y="215" text-anchor="middle" fill="#19364b" font-size="13">E10</text><text x="533.1818181818182" y="177.0" text-anchor="middle" fill="#006956" font-size="14">0.5664</text><circle fill="#087f74" cx="584.090909090909" cy="185.8980865431213" r="5"><title>Ep 11 · 0.577586</title></circle><text x="584.090909090909" y="215" text-anchor="middle" fill="#19364b" font-size="13">E11</text><circle fill="#087f74" cx="635.0" cy="187.02446208128652" r="5"><title>Ep 12 · 0.574525</title></circle><text x="635.0" y="215" text-anchor="middle" fill="#19364b" font-size="13">E12</text><text x="635.0" y="174.02446208128652" text-anchor="middle" fill="#006956" font-size="14">0.5745</text></svg>
+<figcaption>逐轮读取 work_dirs/e2e/nuscenes_base_train_v3_depth_filter/metrics.jsonl。训练内验证与独立推理存在浮点差别，后文对照用独立推理值。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>换算一个原图点的块编号</strong><label><span>原图列 u</span><input aria-label="原图列 u" type="range" min="0" max="1599" step="1" value="800"><b>800</b></label>
+<label><span>原图行 v</span><input aria-label="原图行 v" type="range" min="0" max="899" step="1" value="450"><b>450</b></label>
+<label><span>相机 z（m）</span><input aria-label="相机 z（m）" type="range" min="0.5" max="61" step="0.5" value="12"><b>12</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。原始图像为 1600×900，示例默认点为本块最近回波。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+ let u=.44*(a+.5)-.5,v=.44*(b+.5)-.5-140;show('裁剪后 (u,v)',fmt(u,2),fmt(v,2));if(u<0||u>=704||v<0||v>=256||c<1||c>=60)show('投影无效，不进入 BCE');else{show('块行、列',Math.floor(v/16),Math.floor(u/16));show('118 桶有效列',Math.floor((c-1)*2))}
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>先建立时间关系再过滤</h3>
+<div class="signature">NuScenesE2EDataset.__init__(data_root, cache_dir, split=&#x27;train&#x27;, history_frames=4, cameras=CAMERAS, filter_incomplete_future=False, load_depth=False)</div>
+<p>active_indices 的成员是原始行号。假设两个场景各 10 帧，过滤后保留 [0,1,2,3,10,11,12,13]。dataset[4] 必须取原第 10 行，其历史补齐也应全部使用第 10 行。</p>
+<div class="explain">别先裁原始表再构造未来。第 3 行仍需把原始第 4–9 行作为真值。删除被过滤帧的底层数据会恰好删掉这些标签。</div>
+<details><summary>对照实现　nuscenes_data.py · L80–105</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i>  80</i>         self.history_indices = []
+<i>  81</i>         self.future_indices = []
+<i>  82</i>         scene_start = 0
+<i>  83</i>         for idx in range(self.length):
+<i>  84</i>             if starts[idx]:
+<i>  85</i>                 scene_start = idx
+<i>  86</i>             hist = [max(scene_start, idx - (self.history_frames - 1 - k)) for k in range(self.history_frames)]
+<i>  87</i>             fut = []
+<i>  88</i>             stopped = False
+<i>  89</i>             for t in range(1, 7):
+<i>  90</i>                 j = idx + t
+<i>  91</i>                 if stopped or j &gt;= total or starts[j]:
+<i>  92</i>                     stopped = True
+<i>  93</i>                     fut.append(-1)
+<i>  94</i>                 else:
+<i>  95</i>                     fut.append(j)
+<i>  96</i>             self.history_indices.append(hist)
+<i>  97</i>             self.future_indices.append(fut)
+<i>  98</i>
+<i>  99</i>         if self.filter_incomplete_future:
+<i> 100</i>             self.active_indices = [
+<i> 101</i>                 idx for idx in range(self.length) if self.future_indices[idx][-1] &gt;= 0
+<i> 102</i>             ]
+<i> 103</i>         else:
+<i> 104</i>             self.active_indices = list(range(self.length))
+<i> 105</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">→ 核对 __getitem__ 最后一次标签写入</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>02</em>核对 __getitem__ 最后一次标签写入</h3>
+<div class="signature">NuScenesE2EDataset.__getitem__(item_idx)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="把图像几何写成一次矩阵乘法">_resize_crop_image() ↓</a><a class="call" href="#fn3" title="区分深度与三维斜距">self._project_lidar_depth_blocks() ↓</a></div>
+<p>先让历史下标从全量记录中取回正确图像。decoded_cache 只在这一个样本内部复用重复帧。按当前行拼出 target 与 fut_valid，并读取几何缓存。load_depth 为真时给 _project_lidar_depth_blocks 的三个参数分别是当前记录、最后一时刻的内参、最后一时刻的静态外参。</p>
+<div class="explain">若历史起点复制了多帧，它们也不额外生成点云标签。验证不需要为了求轨迹而读取激光文件。深度目标不应出现在 features 字典中。</div>
+<details><summary>对照实现　nuscenes_data.py · L186–242</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i> 186</i>         ego2curr = np.tile(np.eye(4, dtype=np.float32), (self.history_frames, 1, 1))
+<i> 187</i>
+<i> 188</i>         decoded_cache = {}
+<i> 189</i>         for t, hidx in enumerate(hist_ids):
+<i> 190</i>             frame = curr if hidx == idx else self.infos[hidx]
+<i> 191</i>             prev_e2g = _pose_matrix(frame[&#x27;ego2global_translation&#x27;], frame[&#x27;ego2global_rotation&#x27;])
+<i> 192</i>             ego2curr[t] = (curr_g2e @ prev_e2g).astype(np.float32)
+<i> 193</i>             if hidx in decoded_cache:
+<i> 194</i>                 images[t], intrinsics[t], cam2ego[t] = decoded_cache[hidx]
+<i> 195</i>                 continue
+<i> 196</i>             for c, cname in enumerate(self.cameras):
+<i> 197</i>                 cam = frame[&#x27;cams&#x27;][cname]
+<i> 198</i>                 bgr = cv2.imread(str(self._resolve_cam_path(cam[&#x27;data_path&#x27;])), cv2.IMREAD_COLOR)
+<i> 199</i>                 if bgr is None:
+<i> 200</i>                     raise RuntimeError(f&#x27;Failed reading {cam[&quot;data_path&quot;]}&#x27;)
+<i> 201</i>                 rgb, adj_k = <a class="call" href="#fn2" title="把图像几何写成一次矩阵乘法">_resize_crop_image</a>(bgr, cam[&#x27;cam_intrinsic&#x27;])
+<i> 202</i>                 images[t, c] = rgb
+<i> 203</i>                 intrinsics[t, c] = adj_k
+<i> 204</i>                 cam2ego[t, c, :3, :3] = Quaternion(cam[&#x27;sensor2ego_rotation&#x27;]).rotation_matrix.astype(np.float32)
+<i> 205</i>                 cam2ego[t, c, :3, 3] = np.asarray(cam[&#x27;sensor2ego_translation&#x27;], dtype=np.float32)
+<i> 206</i>             decoded_cache[hidx] = (images[t], intrinsics[t], cam2ego[t])
+<i> 207</i>
+<i> 208</i>         lcf = np.asarray(curr[&#x27;gt_ego_lcf_feat&#x27;], dtype=np.float32)
+<i> 209</i>         ego_status = np.nan_to_num(lcf[:4], nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+<i> 210</i>         command = np.asarray(curr[&#x27;gt_ego_fut_cmd&#x27;], dtype=np.float32).reshape(3)
+<i> 211</i>
+<i> 212</i>         gt_xy = np.cumsum(np.asarray(curr[&#x27;gt_ego_fut_trajs&#x27;], dtype=np.float32), axis=0)[:6]
+<i> 213</i>         fut_valid = np.asarray(curr[&#x27;gt_ego_fut_masks&#x27;])[:6].astype(bool)
+<i> 214</i>         gt_yaw = np.zeros(6, dtype=np.float32)
+<i> 215</i>         for t, fidx in enumerate(self.future_indices[idx]):
+<i> 216</i>             if fidx &gt;= 0 and fut_valid[t]:
+<i> 217</i>                 f_info = self.infos[fidx]
+<i> 218</i>                 f_e2g = _pose_matrix(f_info[&#x27;ego2global_translation&#x27;], f_info[&#x27;ego2global_rotation&#x27;])
+<i> 219</i>                 rel = curr_g2e @ f_e2g
+<i> 220</i>                 gt_yaw[t] = float(np.arctan2(rel[1, 0], rel[0, 0]))
+<i> 221</i>             elif t &gt; 0:
+<i> 222</i>                 gt_yaw[t] = gt_yaw[t - 1]
+<i> 223</i>         target = np.concatenate((gt_xy, gt_yaw[:, None]), axis=-1).astype(np.float32)
+<i> 224</i>
+<i> 225</i>         features = dict(
+<i> 226</i>             images=torch.from_numpy(images),
+<i> 227</i>             intrinsics=torch.from_numpy(intrinsics),
+<i> 228</i>             camera_to_ego=torch.from_numpy(cam2ego),
+<i> 229</i>             ego_to_current=torch.from_numpy(ego2curr),
+<i> 230</i>             ego_status=torch.from_numpy(ego_status),
+<i> 231</i>             command=torch.from_numpy(command),
+<i> 232</i>         )
+<i> 233</i>         labels = dict(
+<i> 234</i>             target=torch.from_numpy(target),
+<i> 235</i>             fut_valid=torch.from_numpy(fut_valid),
+<i> 236</i>             **{k: torch.from_numpy(np.array(v[idx])) for k, v in self.arrays.items()},
+<i> 237</i>         )
+<i> 238</i>         if self.load_depth:
+<i> 239</i>             labels[&#x27;gt_depth&#x27;] = torch.from_numpy(
+<i> 240</i>                 <a class="call" href="#fn3" title="区分深度与三维斜距">self._project_lidar_depth_blocks</a>(curr, intrinsics[-1], cam2ego[-1])
+<i> 241</i>             )
+<i> 242</i>         return features, labels</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 先建立时间关系再过滤</a><a href="#fn2">→ 把图像几何写成一次矩阵乘法</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>03</em>把图像几何写成一次矩阵乘法</h3>
+<div class="signature">_resize_crop_image(bgr_img, intrinsic)</div>
+<p>标准输入 1600×900 缩到 704×396，上裁 140 行。半像素规则 u′=0.44(u+0.5)−0.5。以主点 (800,450) 为例，得到 (351.72,57.72)。把同一个 post 左乘 K，像素特征与深度标签就使用同一坐标约定。</p>
+<div class="explain">相机外参是静态安装参数。不要把 lidar2ego 的平移在图像增强矩阵里再加一次。</div>
+<details><summary>对照实现　nuscenes_data.py · L31–47</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i>  31</i> def _resize_crop_image(bgr_img, intrinsic):
+<i>  32</i>     h, w = bgr_img.shape[:2]
+<i>  33</i>     scale = WIDTH / float(w)
+<i>  34</i>     new_h = round(h * scale)
+<i>  35</i>     crop_top = new_h - HEIGHT
+<i>  36</i>     resized = cv2.resize(bgr_img, (WIDTH, new_h), interpolation=cv2.INTER_LINEAR)
+<i>  37</i>     cropped = resized[crop_top : crop_top + HEIGHT, :WIDTH]
+<i>  38</i>     rgb = cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB).transpose(2, 0, 1)
+<i>  39</i>
+<i>  40</i>     sx = WIDTH / float(w)
+<i>  41</i>     sy = new_h / float(h)
+<i>  42</i>     post = np.array(
+<i>  43</i>         [[sx, 0.0, 0.5 * sx - 0.5], [0.0, sy, 0.5 * sy - 0.5 - crop_top], [0.0, 0.0, 1.0]],
+<i>  44</i>         dtype=np.float64,
+<i>  45</i>     )
+<i>  46</i>     adj_k = (post @ np.asarray(intrinsic, dtype=np.float64)).astype(np.float32)
+<i>  47</i>     return rgb, adj_k</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 核对 __getitem__ 最后一次标签写入</a><a href="#fn3">→ 区分深度与三维斜距</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>04</em>区分深度与三维斜距</h3>
+<div class="signature">NuScenesE2EDataset._project_lidar_depth_blocks(curr, intrinsics_curr, cam2ego_curr)</div>
+<p>一个点先从 LiDAR 变换到当前车体，再进相机。若相机坐标为 (3,4,12) m，则用于深度标签的是 12，欧氏距离是 13。投影 u、v 分别除以 12。有效像素按 v 决定行，按 u 决定列。</p>
+<div class="explain">读取 .bin 时每点五个 float32，先 reshape(−1,5) 再切前三列。直接 reshape(−1,3) 会让强度等字段串进后续点。</div>
+<details><summary>对照实现　nuscenes_data.py · L139–173</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i> 139</i>     def _project_lidar_depth_blocks(self, curr, intrinsics_curr, cam2ego_curr):
+<i> 140</i>         &quot;&quot;&quot;Project current-frame LiDAR to 6 cameras and min-pool to (6, 16, 44) blocks (16x downsample).&quot;&quot;&quot;
+<i> 141</i>         lidar_path = self._resolve_sensor_path(curr[&#x27;lidar_path&#x27;], kind=&#x27;LiDAR file&#x27;)
+<i> 142</i>         pts = np.fromfile(str(lidar_path), dtype=np.float32).reshape(-1, 5)[:, :3]
+<i> 143</i>         l2e_r = Quaternion(curr[&#x27;lidar2ego_rotation&#x27;]).rotation_matrix
+<i> 144</i>         l2e_t = np.asarray(curr[&#x27;lidar2ego_translation&#x27;], dtype=np.float64)
+<i> 145</i>         pts_ego = pts.astype(np.float64) @ l2e_r.T + l2e_t
+<i> 146</i>
+<i> 147</i>         h_blk, w_blk = HEIGHT // 16, WIDTH // 16
+<i> 148</i>         gt_depth = np.zeros((len(self.cameras), h_blk, w_blk), dtype=np.float32)
+<i> 149</i>         intr = intrinsics_curr.astype(np.float64)
+<i> 150</i>         c2e = cam2ego_curr.astype(np.float64)
+<i> 151</i>         for c in range(len(self.cameras)):
+<i> 152</i>             e2c = np.linalg.inv(c2e[c])
+<i> 153</i>             pts_cam = pts_ego @ e2c[:3, :3].T + e2c[:3, 3]
+<i> 154</i>             z = pts_cam[:, 2]
+<i> 155</i>             m = (z &gt;= 1.0) &amp; (z &lt; 60.0)
+<i> 156</i>             if not m.any():
+<i> 157</i>                 continue
+<i> 158</i>             uv = pts_cam[m] @ intr[c].T
+<i> 159</i>             u = uv[:, 0] / uv[:, 2]
+<i> 160</i>             v = uv[:, 1] / uv[:, 2]
+<i> 161</i>             zc = z[m]
+<i> 162</i>             in_img = (u &gt;= 0.0) &amp; (u &lt; float(WIDTH)) &amp; (v &gt;= 0.0) &amp; (v &lt; float(HEIGHT))
+<i> 163</i>             if not in_img.any():
+<i> 164</i>                 continue
+<i> 165</i>             bx = (u[in_img] // 16.0).astype(np.int32)
+<i> 166</i>             by = (v[in_img] // 16.0).astype(np.int32)
+<i> 167</i>             zb = zc[in_img]
+<i> 168</i>             grid = np.full((h_blk, w_blk), np.inf, dtype=np.float64)
+<i> 169</i>             np.minimum.at(grid, (by, bx), zb)
+<i> 170</i>             valid = np.isfinite(grid)
+<i> 171</i>             if valid.any():
+<i> 172</i>                 gt_depth[c, valid] = grid[valid].astype(np.float32)
+<i> 173</i>         return gt_depth</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 把图像几何写成一次矩阵乘法</a><a href="#fn7">→ 让一次前向同时服务规划和深度</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>05</em>让一次前向同时服务规划和深度</h3>
+<div class="signature">NuScenesE2EPlanner.encode_bev(features, return_depth=False)<br>NuScenesE2EPlanner.forward(features, return_details=False)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn4" title="验证六摄块的标签对齐">self.encode_sweep() ↓</a><a class="call" href="v2a.html#fn12" title="V2-A · 逐格计算历史特征的读取地址">align_history() ↗ V2-A</a><a class="call" href="navsim_base.html#fn7" title="V2 · Base · 检查 forward 返回的六维 logits 和选轨索引">self.planner_head() ↗ V2 · Base</a></div>
+<p>encode_bev 对图像的类型与尾部五个维度做约束。当前帧显式索取两项输出，历史只要 BEV。返回路径由 return_details 决定。训练取完整 output，明确写入 bev 和 depth。默认推理只回传 poses。</p>
+<div class="explain">当前帧深度概率是投影前的原张量。若先跑一次模型生成计划，再单跑一遍主干取深度，BN 统计量与抽样状态可能被更新两次，计算开销也会增加。</div>
+<details><summary>对照实现　nuscenes_e2e_planner.py · L112–158</summary>
+<div class="file"><a href="../../mmdet3d/models/nuscenes_e2e_planner.py">mmdet3d/models/nuscenes_e2e_planner.py</a></div>
+<pre><i> 112</i>     def encode_bev(self, features, return_depth=False):
+<i> 113</i>         images = features[&#x27;images&#x27;]
+<i> 114</i>         expected = (self.history_frames, self.num_cameras, 3, 256, 704)
+<i> 115</i>         if images.dtype != torch.uint8 or tuple(images.shape[1:]) != expected:
+<i> 116</i>             raise ValueError(f&#x27;Expected B x {expected} RGB uint8, got {images.dtype} {tuple(images.shape)}&#x27;)
+<i> 117</i>         current, current_depth = <a class="call" href="#fn4" title="验证六摄块的标签对齐">self.encode_sweep</a>(
+<i> 118</i>             images[:, -1], features[&#x27;intrinsics&#x27;][:, -1], features[&#x27;camera_to_ego&#x27;][:, -1], return_depth=True
+<i> 119</i>         )
+<i> 120</i>         hist_sweeps = []
+<i> 121</i>         for t in range(self.history_frames - 1):
+<i> 122</i>             if self.detach_history:
+<i> 123</i>                 with torch.no_grad():
+<i> 124</i>                     hist_sweeps.append(<a class="call" href="#fn4" title="验证六摄块的标签对齐">self.encode_sweep</a>(images[:, t], features[&#x27;intrinsics&#x27;][:, t], features[&#x27;camera_to_ego&#x27;][:, t]))
+<i> 125</i>             else:
+<i> 126</i>                 hist_sweeps.append(<a class="call" href="#fn4" title="验证六摄块的标签对齐">self.encode_sweep</a>(images[:, t], features[&#x27;intrinsics&#x27;][:, t], features[&#x27;camera_to_ego&#x27;][:, t]))
+<i> 127</i>         history, masks = [], []
+<i> 128</i>         drop = torch.rand(current.size(0), 1, 1, 1, device=current.device) &lt; 0.25 if self.training else None
+<i> 129</i>         for t in range(self.history_frames - 1):
+<i> 130</i>             aligned, mask = <a class="call" href="v2a.html#fn12" title="V2-A · 逐格计算历史特征的读取地址">align_history</a>(hist_sweeps[t], features[&#x27;ego_to_current&#x27;][:, t])
+<i> 131</i>             if drop is not None:
+<i> 132</i>                 aligned = torch.where(drop, current.detach(), aligned)
+<i> 133</i>                 mask = torch.where(drop, torch.ones_like(mask), mask)
+<i> 134</i>             history.append(aligned)
+<i> 135</i>             masks.append(mask)
+<i> 136</i>         fused = current + self.temporal(torch.cat([current, *history, *masks], 1))
+<i> 137</i>         bev = self.img_bev_encoder_neck(self.img_bev_encoder_backbone(fused))
+<i> 138</i>         y, x = torch.meshgrid(
+<i> 139</i>             torch.arange(128, device=bev.device, dtype=bev.dtype),
+<i> 140</i>             torch.arange(128, device=bev.device, dtype=bev.dtype),
+<i> 141</i>             indexing=&#x27;ij&#x27;,
+<i> 142</i>         )
+<i> 143</i>         xy = torch.stack((x, y), 0)[None].expand(bev.size(0), -1, -1, -1) / 64.0 - 127.0 / 128.0
+<i> 144</i>         out_bev = self.position(torch.cat((bev, xy), 1))
+<i> 145</i>         if return_depth:
+<i> 146</i>             return out_bev, current_depth
+<i> 147</i>         return out_bev
+<i> 148</i>
+<i> 149</i>     def forward(self, features, return_details=False):
+<i> 150</i>         if return_details:
+<i> 151</i>             bev, depth = self.encode_bev(features, return_depth=True)
+<i> 152</i>             output = <a class="call" href="navsim_base.html#fn7" title="V2 · Base · 检查 forward 返回的六维 logits 和选轨索引">self.planner_head</a>(bev, features[&#x27;ego_status&#x27;], features[&#x27;command&#x27;])
+<i> 153</i>             output[&#x27;bev&#x27;] = bev
+<i> 154</i>             output[&#x27;depth&#x27;] = depth
+<i> 155</i>             return output
+<i> 156</i>         bev = self.encode_bev(features)
+<i> 157</i>         output = <a class="call" href="navsim_base.html#fn7" title="V2 · Base · 检查 forward 返回的六维 logits 和选轨索引">self.planner_head</a>(bev, features[&#x27;ego_status&#x27;], features[&#x27;command&#x27;])
+<i> 158</i>         return output[&#x27;poses&#x27;]</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 区分深度与三维斜距</a><a href="#fn4">→ 验证六摄块的标签对齐</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>06</em>验证六摄块的标签对齐</h3>
+<div class="signature">NuScenesE2EPlanner.compute_depth_loss(gt_depth, depth_preds)<br>NuScenesE2EPlanner.encode_sweep(images, intrinsic, extrinsic, return_depth=False)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v0_bevplanner/bev_planner.html#fn15" title="V0 · 从共享特征分出语义与深度概率">self.depth_net() ↗ V0</a><a class="call" href="../v0_bevplanner/bev_planner.html#fn20" title="V0 · 逐列复原深度网络的条件向量">self.depth_net.get_mlp_input() ↗ V0</a><a class="call" href="v2a.html#fn2" title="V2-A · 实现 NativeLSS 的索引累加">self.forward_projection() ↗ V2-A</a><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn3" title="V1 · 检查反向投影的两个插值轴">self.backward_projection() ↗ V1</a></div>
+<p>单卡 B=8 有 8×6×16×44=33,792 个候选监督块。深度为 12 m 时含空桶编号 23，删掉空桶后目标列为 22。预测从 [8,6,118,16,44] 换轴后才展平。</p>
+<div class="explain">先用一个点检查标签行与图像像素块，再检查从 1 到 60 m 的上下边界。若标签全空，深度分支仍应返回有限零值。</div>
+<details><summary>对照实现　nuscenes_e2e_planner.py · L85–110</summary>
+<div class="file"><a href="../../mmdet3d/models/nuscenes_e2e_planner.py">mmdet3d/models/nuscenes_e2e_planner.py</a></div>
+<pre><i>  85</i>         )
+<i>  86</i>         context, depth = <a class="call" href="../v0_bevplanner/bev_planner.html#fn15" title="V0 · 从共享特征分出语义与深度概率">self.depth_net</a>(feature, <a class="call" href="../v0_bevplanner/bev_planner.html#fn20" title="V0 · 逐列复原深度网络的条件向量">self.depth_net.get_mlp_input</a>(*params))
+<i>  87</i>         bev = <a class="call" href="v2a.html#fn2" title="V2-A · 实现 NativeLSS 的索引累加">self.forward_projection</a>(context, depth, intrinsic, extrinsic) + <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn3" title="V1 · 检查反向投影的两个插值轴">self.backward_projection</a>(
+<i>  88</i>             context, depth, params
+<i>  89</i>         )
+<i>  90</i>         if return_depth:
+<i>  91</i>             return bev, depth
+<i>  92</i>         return bev
+<i>  93</i>
+<i>  94</i>     def compute_depth_loss(self, gt_depth, depth_preds):
+<i>  95</i>         &quot;&quot;&quot;Exact block-level LiDAR depth BCE matching CM_DepthNet.get_depth_loss on 16x16 min-pooled targets.&quot;&quot;&quot;
+<i>  96</i>         d_min, _, d_step = self.depth_net.grid_config[&#x27;depth&#x27;]
+<i>  97</i>         d_bins = int(self.depth_net.depth_channels)
+<i>  98</i>         idx = (gt_depth.float() - (float(d_min) - float(d_step))) / float(d_step)
+<i>  99</i>         idx = torch.where((gt_depth &gt; 0.0) &amp; (idx &lt; d_bins + 1) &amp; (idx &gt;= 1.0), idx, torch.zeros_like(idx)).long()
+<i> 100</i>         target = F.one_hot(idx, num_classes=d_bins + 1).reshape(-1, d_bins + 1)[:, 1:].float()
+<i> 101</i>         preds = depth_preds.permute(0, 1, 3, 4, 2).contiguous().reshape(-1, d_bins).float()
+<i> 102</i>         fg_mask = target.max(dim=1).values &gt; 0.0
+<i> 103</i>         if not fg_mask.any():
+<i> 104</i>             return depth_preds.sum() * 0.0
+<i> 105</i>         loss = F.binary_cross_entropy(
+<i> 106</i>             preds[fg_mask].clamp(1e-6, 1.0 - 1e-6),
+<i> 107</i>             target[fg_mask],
+<i> 108</i>             reduction=&#x27;none&#x27;,
+<i> 109</i>         ).sum() / fg_mask.sum().clamp_min(1.0)
+<i> 110</i>         return float(self.depth_net.loss_depth_weight) * loss</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 让一次前向同时服务规划和深度</a><a href="#fn5">→ 从一轮样本量推到实际参数更新</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>07</em>从一轮样本量推到实际参数更新</h3>
+<div class="signature">main()</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn7" title="让一次前向同时服务规划和深度">net() ↓</a><a class="call" href="nuscenes_history.html#fn4" title="V2 · nuScenes · 赢家必须只由有效步决定">compute_losses() ↗ V2 · nuScenes</a><a class="call" href="#fn4" title="验证六摄块的标签对齐">model.compute_depth_loss() ↓</a><a class="call" href="nuscenes_history.html#fn6" title="V2 · nuScenes · 把参数时间平均与 BN 统计分开">_update_ema() ↗ V2 · nuScenes</a></div>
+<p>四卡分摊 23,930 帧，训练采样器分配后每卡 5,983 个位置，loader 丢弃不完整微批。每卡更新 747 次，四卡每次合成 32 个样本。损失加上当前深度后反传、裁剪、按 step 设两组 LR，AdamW 后才增加 EMA 计数。</p>
+<div class="explain">两次运行第 747 步都已过 500 步预热，但余弦进度分母不同。把基线的 10,548 硬编码进来会使第 8,964 步的学习率落不到预期低点。</div>
+<details><summary>对照实现　train_nuscenes.py · L318–372</summary>
+<div class="file"><a href="../../env/e2e/train_nuscenes.py">env/e2e/train_nuscenes.py</a></div>
+<pre><i> 318</i>         for batch_idx, item in enumerate(train_loader):
+<i> 319</i>             x, y = _move(item, device)
+<i> 320</i>             is_last_batch = (batch_idx + 1) == len(train_loader)
+<i> 321</i>             sync_step = ((micro + 1) == accum) or is_last_batch
+<i> 322</i>             ctx = contextlib.nullcontext() if (world == 1 or sync_step) else net.no_sync()
+<i> 323</i>             with ctx:
+<i> 324</i>                 out = <a class="call" href="#fn7" title="让一次前向同时服务规划和深度">net</a>(x, return_details=True)
+<i> 325</i>                 parts = <a class="call" href="nuscenes_history.html#fn4" title="V2 · nuScenes · 赢家必须只由有效步决定">compute_losses</a>(out, y, x[&#x27;ego_status&#x27;])
+<i> 326</i>                 if use_depth:
+<i> 327</i>                     d_loss = <a class="call" href="#fn4" title="验证六摄块的标签对齐">model.compute_depth_loss</a>(y[&#x27;gt_depth&#x27;], out[&#x27;depth&#x27;])
+<i> 328</i>                     parts[&#x27;depth&#x27;] = d_loss
+<i> 329</i>                     parts[&#x27;total&#x27;] = parts[&#x27;total&#x27;] + d_loss
+<i> 330</i>                 else:
+<i> 331</i>                     parts[&#x27;depth&#x27;] = parts[&#x27;total&#x27;].new_zeros(())
+<i> 332</i>                 loss = parts[&#x27;total&#x27;] / float(accum if not is_last_batch else (micro + 1))
+<i> 333</i>
+<i> 334</i>                 finite = torch.tensor(1 if torch.isfinite(loss) else 0, device=device, dtype=torch.int32)
+<i> 335</i>                 if world &gt; 1:
+<i> 336</i>                     dist.all_reduce(finite, op=dist.ReduceOp.MIN)
+<i> 337</i>                 if int(finite.item()) == 0:
+<i> 338</i>                     if rank == 0:
+<i> 339</i>                         _log_jsonl(args.out, event=&#x27;stop&#x27;, reason=&#x27;nonfinite_loss&#x27;, epoch=epoch + 1, step=step)
+<i> 340</i>                     raise FloatingPointError(f&#x27;Nonfinite loss at epoch {epoch + 1} step {step}&#x27;)
+<i> 341</i>                 loss.backward()
+<i> 342</i>
+<i> 343</i>             for k_i, k_name in enumerate(loss_keys):
+<i> 344</i>                 acc_losses[k_i] += parts[k_name].detach().double()
+<i> 345</i>             acc_prog[0] += _traj_dist(out[&#x27;poses&#x27;].detach()[..., :2], y[&#x27;fut_valid&#x27;]).double()
+<i> 346</i>             acc_prog[1] += _traj_dist(y[&#x27;target&#x27;][..., :2], y[&#x27;fut_valid&#x27;]).double()
+<i> 347</i>             micro += 1
+<i> 348</i>
+<i> 349</i>             if sync_step:
+<i> 350</i>                 scale = _lr_scale(step, int(cfg[&#x27;warmup_steps&#x27;]), total_updates, float(cfg[&#x27;minimum_lr_ratio&#x27;]))
+<i> 351</i>                 optimizer.param_groups[0][&#x27;lr&#x27;] = float(cfg[&#x27;lr&#x27;]) * scale
+<i> 352</i>                 optimizer.param_groups[1][&#x27;lr&#x27;] = float(cfg[&#x27;backbone_lr&#x27;]) * scale
+<i> 353</i>
+<i> 354</i>                 grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), float(cfg[&#x27;grad_clip&#x27;])))
+<i> 355</i>                 g_ok = torch.tensor(1 if math.isfinite(grad_norm) else 0, device=device, dtype=torch.int32)
+<i> 356</i>                 if world &gt; 1:
+<i> 357</i>                     dist.all_reduce(g_ok, op=dist.ReduceOp.MIN)
+<i> 358</i>                 if int(g_ok.item()) == 0:
+<i> 359</i>                     if rank == 0:
+<i> 360</i>                         _log_jsonl(args.out, event=&#x27;stop&#x27;, reason=&#x27;nonfinite_grad&#x27;, epoch=epoch + 1, step=step)
+<i> 361</i>                     raise FloatingPointError(f&#x27;Nonfinite grad_norm at epoch {epoch + 1} step {step}&#x27;)
+<i> 362</i>
+<i> 363</i>                 optimizer.step()
+<i> 364</i>                 optimizer.zero_grad(set_to_none=True)
+<i> 365</i>                 ema_updates += 1
+<i> 366</i>                 eff_ema_decay = <a class="call" href="nuscenes_history.html#fn6" title="V2 · nuScenes · 把参数时间平均与 BN 统计分开">_update_ema</a>(ema, model, float(cfg[&#x27;ema_decay&#x27;]), ema_updates)
+<i> 367</i>                 step += 1
+<i> 368</i>
+<i> 369</i>                 if world &gt; 1:
+<i> 370</i>                     dist.all_reduce(acc_losses)
+<i> 371</i>                     dist.all_reduce(acc_prog)
+<i> 372</i>                 avg_l = (acc_losses / float(micro * world)).cpu().tolist()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 验证六摄块的标签对齐</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>初始化</td><td>nuImages 318 项，4×8，seed 0，FP32/TF32</td><td>12×747=8,964 步，比原来少 1,584 次更新。</td></tr>
+<tr><td>配置继承</td><td>主干 2e−5，其他 1e−4，预热 500 步</td><td>AdamW、WD、裁剪、EMA 预热和 32 批 BN 重估均继承 nuScenes Base，余弦按新的总步数计算。</td></tr>
+<tr><td>评测</td><td>第 12 轮 EMA</td><td>训练集过滤，验证保持 6,019 帧。配对对照只比较 5,119 个完整未来。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">独立评测 Avg L2 为 0.574575 m。深度、尾帧分布及步数同时变化，无法从终点评分分离深度监督的独立贡献。</p>
+<div class="links"><a href="direct_e2e_baseline.md">实验记录 ↗</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/nuscenes_base.json</summary>
+<pre>{
+  &quot;arch_version&quot;: &quot;e2e_nuscenes_direct&quot;,
+  &quot;dataset&quot;: &quot;nuscenes&quot;,
+  &quot;cameras&quot;: [
+    &quot;CAM_FRONT_LEFT&quot;,
+    &quot;CAM_FRONT&quot;,
+    &quot;CAM_FRONT_RIGHT&quot;,
+    &quot;CAM_BACK_LEFT&quot;,
+    &quot;CAM_BACK&quot;,
+    &quot;CAM_BACK_RIGHT&quot;
+  ],
+  &quot;history_frames&quot;: 4,
+  &quot;num_steps&quot;: 6,
+  &quot;num_commands&quot;: 3,
+  &quot;num_quality&quot;: 6,
+  &quot;scoring_mode&quot;: &quot;expected_pdms&quot;,
+  &quot;epochs&quot;: 12,
+  &quot;global_batch_size&quot;: 32,
+  &quot;per_device_batch_size&quot;: 8,
+  &quot;detach_history&quot;: true,
+  &quot;filter_incomplete_train&quot;: true,
+  &quot;workers&quot;: 6,
+  &quot;prefetch_factor&quot;: 2,
+  &quot;tf32_matmul&quot;: true,
+  &quot;tf32_cudnn&quot;: true,
+  &quot;lr&quot;: 0.0001,
+  &quot;backbone_lr&quot;: 2e-05,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;grad_clip&quot;: 35.0,
+  &quot;warmup_steps&quot;: 500,
+  &quot;minimum_lr_ratio&quot;: 0.001,
+  &quot;ema_decay&quot;: 0.999,
+  &quot;seed&quot;: 0,
+  &quot;align_prev_bev&quot;: true,
+  &quot;normalize_cfg&quot;: {
+    &quot;mean&quot;: [123.675, 116.28, 103.53],
+    &quot;std&quot;: [58.395, 57.12, 57.375]
+  },
+  &quot;grid_config&quot;: {
+    &quot;x&quot;: [-16, 48, 0.5],
+    &quot;y&quot;: [-32, 32, 0.5],
+    &quot;z&quot;: [-5, 3, 8],
+    &quot;depth&quot;: [1, 60, 0.5]
+  },
+  &quot;model&quot;: {
+    &quot;img_backbone&quot;: {
+      &quot;type&quot;: &quot;ResNet&quot;,
+      &quot;depth&quot;: 50,
+      &quot;num_stages&quot;: 4,
+      &quot;out_indices&quot;: [2, 3],
+      &quot;frozen_stages&quot;: -1,
+      &quot;norm_cfg&quot;: {&quot;type&quot;: &quot;BN2d&quot;, &quot;requires_grad&quot;: false},
+      &quot;norm_eval&quot;: true,
+      &quot;with_cp&quot;: false,
+      &quot;style&quot;: &quot;pytorch&quot;
+    },
+    &quot;img_neck&quot;: {
+      &quot;type&quot;: &quot;CustomFPN&quot;,
+      &quot;in_channels&quot;: [1024, 2048],
+      &quot;out_channels&quot;: 256,
+      &quot;num_outs&quot;: 1,
+      &quot;start_level&quot;: 0,
+      &quot;with_cp&quot;: false,
+      &quot;out_ids&quot;: [0]
+    },
+    &quot;depth_net&quot;: {
+      &quot;type&quot;: &quot;CM_DepthNet&quot;,
+      &quot;in_channels&quot;: 256,
+      &quot;context_channels&quot;: 80,
+      &quot;downsample&quot;: 16,
+      &quot;grid_config&quot;: {
+        &quot;x&quot;: [-16, 48, 0.5],
+        &quot;y&quot;: [-32, 32, 0.5],
+        &quot;z&quot;: [-5, 3, 8],
+        &quot;depth&quot;: [1, 60, 0.5]
+      },
+      &quot;depth_channels&quot;: 118,
+      &quot;with_cp&quot;: false,
+      &quot;loss_depth_weight&quot;: 0.5,
+      &quot;aspp_mid_channels&quot;: 96,
+      &quot;use_dcn&quot;: false
+    },
+    &quot;img_bev_encoder_backbone&quot;: {
+      &quot;type&quot;: &quot;CustomResNet&quot;,
+      &quot;numC_input&quot;: 80,
+      &quot;num_channels&quot;: [160, 320, 640]
+    },
+    &quot;img_bev_encoder_neck&quot;: {
+      &quot;type&quot;: &quot;FPN_LSS&quot;,
+      &quot;in_channels&quot;: 800,
+      &quot;out_channels&quot;: 256
+    }
+  }
+}</pre></details>
+<details><summary>全集索引与活动行 <small>nuscenes_data.py · L76–109</small></summary>
+<div class="file"><a href="../../env/e2e/nuscenes_data.py">env/e2e/nuscenes_data.py</a></div>
+<pre><i>  76</i>             raise ValueError(f&#x27;Cache tokens do not match prefix of indexed nuScenes {split} infos&#x27;)
+<i>  77</i>
+<i>  78</i>         starts = np.asarray(self.infos.starts, dtype=bool)
+<i>  79</i>         total = len(self.infos)
+<i>  80</i>         self.history_indices = []
+<i>  81</i>         self.future_indices = []
+<i>  82</i>         scene_start = 0
+<i>  83</i>         for idx in range(self.length):
+<i>  84</i>             if starts[idx]:
+<i>  85</i>                 scene_start = idx
+<i>  86</i>             hist = [max(scene_start, idx - (self.history_frames - 1 - k)) for k in range(self.history_frames)]
+<i>  87</i>             fut = []
+<i>  88</i>             stopped = False
+<i>  89</i>             for t in range(1, 7):
+<i>  90</i>                 j = idx + t
+<i>  91</i>                 if stopped or j &gt;= total or starts[j]:
+<i>  92</i>                     stopped = True
+<i>  93</i>                     fut.append(-1)
+<i>  94</i>                 else:
+<i>  95</i>                     fut.append(j)
+<i>  96</i>             self.history_indices.append(hist)
+<i>  97</i>             self.future_indices.append(fut)
+<i>  98</i>
+<i>  99</i>         if self.filter_incomplete_future:
+<i> 100</i>             self.active_indices = [
+<i> 101</i>                 idx for idx in range(self.length) if self.future_indices[idx][-1] &gt;= 0
+<i> 102</i>             ]
+<i> 103</i>         else:
+<i> 104</i>             self.active_indices = list(range(self.length))
+<i> 105</i>
+<i> 106</i>         self.arrays = {
+<i> 107</i>             name: np.load(self.cache_dir / f&#x27;{name}.npy&#x27;, mmap_mode=&#x27;r&#x27;)
+<i> 108</i>             for name in (
+<i> 109</i>                 &#x27;future_boxes&#x27;,</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V5-A · 让八个注意力头分别读取八个未来位置 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">一张照片变成哪些数据</a><a href="#s2">训练输入与内存布局</a><a href="#s3">全局读取中的相对位置</a><a href="#s4">局部读取的两次加权</a><a href="#s5">哪些参数继承，哪些重新学</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V5-A</span><em>NAVSIM</em><strong>Ego3D RoPE</strong></div>
+
+<h1>让八个注意力头分别读取八个未来位置</h1>
+
+<p class="lead">只给当前八摄画面和车身状态，如何沿同一条四秒轨迹读取局部与全局视觉？先把图像块定位到自车坐标，再让候选按未来时刻读取它们。整页跟踪一条图像块怎样影响控制增量和评分。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>Ego3DRoPEV5Head · 单帧双教师与控制规划器</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 1002" role="group" aria-label="Ego3DRoPEV5Head · 单帧双教师与控制规划器" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M234 81 C234 110 255 94 255 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M276 81 C276 110 664 94 664 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M664 81 C664 110 706 94 706 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 195 C255 224 255 208 255 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M685 195 C685 224 664 208 664 236" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M706 81 V94 H925 V224 H706 V236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M255 309 C255 338 183 322 183 350" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M685 309 C685 338 470 322 470 350" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M141 423 C141 452 162 436 162 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M183 423 C183 452 449 436 449 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M428 423 C428 452 204 436 204 464" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M470 423 C470 452 491 436 491 464" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M756 423 C756 452 756 436 756 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 537 C183 566 428 550 428 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 537 C470 566 470 550 470 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 537 C756 566 512 550 512 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 651 C470 680 255 664 255 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M410.0 729.0 H528.0" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M225 423 V436 H925 V680 H643 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M512 423 V444 H912 V672 H727 V692" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M234 765 C234 794 255 778 255 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 765 C685 794 685 778 685 806" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 879 C255 908 449 892 449 920" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M685 879 C685 908 491 892 491 920" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="校正后的八摄图像 · 分清两个教师的输出语义"><title>校正后的八摄图像 · 分清两个教师的输出语义</title><rect x="100.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="255" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">校正后的八摄图像</text><text x="255" y="63" font-size="14" text-anchor="middle" fill="#1f4763">每摄 1080 × 1920</text></a><a href="#fn2" class="node I" aria-label="实测内外参 · 拆解第 25 百分位与像素反投影"><title>实测内外参 · 拆解第 25 百分位与像素反投影</title><rect x="530.0" y="10" width="310" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="685" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">实测内外参</text><text x="685" y="63" font-size="14" text-anchor="middle" fill="#1f4763">每摄焦距与原图坐标</text></a><a href="#fn1" class="node D" aria-label="冻结 DINOv3 · 分清两个教师的输出语义"><title>冻结 DINOv3 · 分清两个教师的输出语义</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">冻结 DINOv3</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#77460b">448 × 784 → 28 × 49</text></a><a href="#fn1" class="node D" aria-label="冻结 Depth Pro 2-S · 分清两个教师的输出语义"><title>冻结 Depth Pro 2-S · 分清两个教师的输出语义</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">冻结 Depth Pro 2-S</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#77460b">逐摄光轴深度</text></a><a href="#fn1" class="node D" aria-label="语义池化 · 分清两个教师的输出语义"><title>语义池化 · 分清两个教师的输出语义</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">语义池化</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#77460b">3,584 × 384</text></a><a href="#fn2" class="node D" aria-label="分位点反投影 · 拆解第 25 百分位与像素反投影"><title>分位点反投影 · 拆解第 25 百分位与像素反投影</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">分位点反投影</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#77460b">P25 → 自车系 xyz</text></a><a href="#fn12" class="node M" aria-label="vis_proj · 把同一份 token 元组送进四次视觉读取"><title>vis_proj · 把同一份 token 元组送进四次视觉读取</title><rect x="50.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">vis_proj</text><text x="183" y="405" font-size="14" text-anchor="middle" fill="#00594f">Linear + LN → 256</text></a><a href="#fn3" class="node D" aria-label="坐标与有效位 · 无效槽保留索引，单独清位置"><title>坐标与有效位 · 无效槽保留索引，单独清位置</title><rect x="337.0" y="352" width="266" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">坐标与有效位</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#77460b">3,584 × 3 / 3,584</text></a><a href="#fn5" class="node I" aria-label="V4 兼容参数与原语 · 理解加载时的键空间"><title>V4 兼容参数与原语 · 理解加载时的键空间</title><rect x="623.0" y="352" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">V4 兼容参数与原语</text><text x="756" y="405" font-size="14" text-anchor="middle" fill="#1f4763">第 8 轮 EMA · z₀</text></a><a href="#fn8" class="node M" aria-label="sample_tokens · 重算连续权重恢复位置梯度"><title>sample_tokens · 重算连续权重恢复位置梯度</title><rect x="50.0" y="466" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">sample_tokens</text><text x="183" y="519" font-size="14" text-anchor="middle" fill="#00594f">局部 xy 四近邻</text></a><a href="#fn7" class="node M" aria-label="Ego3DCrossAttention · 给八个头分别绑定一个未来坐标"><title>Ego3DCrossAttention · 给八个头分别绑定一个未来坐标</title><rect x="337.0" y="466" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">Ego3DCrossAttention</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">三轴旋转 · 八头八路点</text></a><a href="#fn12" class="node M" aria-label="初始查询与状态 · 把同一份 token 元组送进四次视觉读取"><title>初始查询与状态 · 把同一份 token 元组送进四次视觉读取</title><rect x="623.0" y="466" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">初始查询与状态</text><text x="756" y="519" font-size="14" text-anchor="middle" fill="#00594f">64 条控制锚</text></a><a href="#fn9" class="node M" aria-label="TokenControlLayer × 3 · 从九点网格回到 Δz"><title>TokenControlLayer × 3 · 从九点网格回到 Δz</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">TokenControlLayer × 3</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">九点加权 → Δz → 积分</text></a><a href="#fn12" class="node M" aria-label="三层候选 · 把同一份 token 元组送进四次视觉读取"><title>三层候选 · 把同一份 token 元组送进四次视觉读取</title><rect x="100.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">三层候选</text><text x="255" y="747" font-size="14" text-anchor="middle" fill="#00594f">64 × 8 × 3</text></a><a href="#fn10" class="node M" aria-label="TokenScorer · 评分器为什么不做九点求和"><title>TokenScorer · 评分器为什么不做九点求和</title><rect x="530.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">TokenScorer</text><text x="685" y="747" font-size="14" text-anchor="middle" fill="#00594f">固定九点 · 两次交互</text></a><a href="#fn4" class="node L" aria-label="generation_losses · 把离线缓存接到规划损失"><title>generation_losses · 把离线缓存接到规划损失</title><rect x="100.0" y="808" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="255" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">generation_losses</text><text x="255" y="861" font-size="14" text-anchor="middle" fill="#603887">重建、道路、车辆、平滑</text></a><a href="#fn4" class="node L" aria-label="scorer_loss · 把离线缓存接到规划损失"><title>scorer_loss · 把离线缓存接到规划损失</title><rect x="530.0" y="808" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="685" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">scorer_loss</text><text x="685" y="861" font-size="14" text-anchor="middle" fill="#603887">安全、配对与模仿</text></a><a href="#fn11" class="node O" aria-label="单组 AdamW 与 EMA · 看一次真实更新的先后顺序"><title>单组 AdamW 与 EMA · 看一次真实更新的先后顺序</title><rect x="315.0" y="922" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="950" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">单组 AdamW 与 EMA</text><text x="470" y="975" font-size="14" text-anchor="middle" fill="#cee9f4">不计算图像深度损失</text></a></svg>
+</div>
+<figcaption>局部读取与交叉注意力在每个控制层内部执行。图中向评分器的长边表示复用视觉内容和三维位置。只有末层候选先分离再传给评分器。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;校正后的八摄图像&lt;br/&gt;每摄 1080 × 1920&quot;]
+    b[&quot;实测内外参&lt;br/&gt;每摄焦距与原图坐标&quot;]
+    c[&quot;冻结 DINOv3&lt;br/&gt;448 × 784 → 28 × 49&quot;]
+    d[&quot;冻结 Depth Pro 2-S&lt;br/&gt;逐摄光轴深度&quot;]
+    e[&quot;语义池化&lt;br/&gt;3,584 × 384&quot;]
+    f[&quot;分位点反投影&lt;br/&gt;P25 → 自车系 xyz&quot;]
+    g[&quot;vis_proj&lt;br/&gt;Linear + LN → 256&quot;]
+    h[&quot;坐标与有效位&lt;br/&gt;3,584 × 3 / 3,584&quot;]
+    i[&quot;V4 兼容参数与原语&lt;br/&gt;第 8 轮 EMA · z₀&quot;]
+    j[&quot;sample_tokens&lt;br/&gt;局部 xy 四近邻&quot;]
+    k[&quot;Ego3DCrossAttention&lt;br/&gt;三轴旋转 · 八头八路点&quot;]
+    l[&quot;初始查询与状态&lt;br/&gt;64 条控制锚&quot;]
+    m[&quot;TokenControlLayer × 3&lt;br/&gt;九点加权 → Δz → 积分&quot;]
+    n[&quot;三层候选&lt;br/&gt;64 × 8 × 3&quot;]
+    o[&quot;TokenScorer&lt;br/&gt;固定九点 · 两次交互&quot;]
+    p[&quot;generation_losses&lt;br/&gt;重建、道路、车辆、平滑&quot;]
+    q[&quot;scorer_loss&lt;br/&gt;安全、配对与模仿&quot;]
+    r[&quot;单组 AdamW 与 EMA&lt;br/&gt;不计算图像深度损失&quot;]
+    a --&gt; c
+    a --&gt; d
+    b --&gt; d
+    c -.-&gt; e
+    d -.-&gt; f
+    b --&gt; f
+    e -.-&gt; g
+    f -.-&gt; h
+    g --&gt; j
+    g --&gt; k
+    h -.-&gt; j
+    h -.-&gt; k
+    i --&gt; l
+    j --&gt; m
+    k --&gt; m
+    l --&gt; m
+    m --&gt; n
+    n -.-&gt; o
+    g --&gt; o
+    h -.-&gt; o
+    n --&gt; p
+    o --&gt; q
+    p --&gt; r
+    q --&gt; r</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>语义投影、注意力、生成与评分参数联合更新。教师和缓存固定。全局分支切断查询位置梯度，生成器局部插值保留点坐标梯度。评分分支对整条轨迹断梯度。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="../v4_kinematic/kinematic.html">V4 · 运动学控制规划</a></div>
+<p>复用 V4 的 64 个控制锚、积分器、三层控制更新、独立评分及其五项规划损失。加载第 8 轮 EMA 中兼容的规划头权重。用冻结教师的单帧缓存替换四帧视觉和显式 BEV。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/navsim_v5a_ego3d.json">configs/e2e/navsim_v5a_ego3d.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>分清两个教师的输出语义</b><code>FrozenDualTeacherExtractor.forward</code></div>
+</a><a href="#fn2"><span>02</span><div><b>拆解第 25 百分位与像素反投影</b><code>pool_depth_quantile_and_backproject</code></div>
+</a><a href="#fn3"><span>03</span><div><b>无效槽保留索引，单独清位置</b><code>filter_and_pack_frame_tokens</code></div>
+</a><a href="#fn4"><span>04</span><div><b>把离线缓存接到规划损失</b><code>PackedDataset.__getitem__</code></div>
+</a><a href="#fn13"><span>05</span><div><b>沿构造入口确认第八轮 EMA 到底加载了什么</b><code>build</code></div>
+</a><a href="#fn5"><span>06</span><div><b>理解加载时的键空间</b><code>Ego3DRoPEV5Head.__init__</code></div>
+</a><a href="#fn12"><span>07</span><div><b>把同一份 token 元组送进四次视觉读取</b><code>Ego3DRoPEV5Head.forward</code></div>
+</a><a href="../v4_kinematic/kinematic.html#fn3"><span>08</span><div><b>V4 · 把串行递推缩到一条速度链</b><code>KinematicBicycle.forward</code></div>
+</a><a href="#fn9"><span>09</span><div><b>从九点网格回到 Δz</b><code>TokenControlLayer.forward</code></div>
+</a><a href="#fn8"><span>10</span><div><b>重算连续权重恢复位置梯度</b><code>sample_tokens</code></div>
+</a><a href="#fn7"><span>11</span><div><b>给八个头分别绑定一个未来坐标</b><code>Ego3DCrossAttention.forward</code></div>
+</a><a href="#fn6"><span>12</span><div><b>按半段配对构造旋转</b><code>Ego3DRoPE.__init__</code></div>
+</a><a href="#fn10"><span>13</span><div><b>评分器为什么不做九点求和</b><code>TokenScorer.forward</code></div>
+</a><a href="../v4_kinematic/kinematic.html#fn10"><span>14</span><div><b>V4 · 跟踪一次反向更新的相对权重</b><code>scorer_loss</code></div>
+</a><a href="#fn11"><span>15</span><div><b>看一次真实更新的先后顺序</b><code>train</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">feat, xyz, mask = read_verified_cache(token)
+tokens = (vis_proj(feat.float()), xyz, mask)
+q, z, poses = init_from_z0_and_vx(ego_status)
+for layer in layers:
+    grid = rotate_learned_offsets(q, poses)
+    points = sample_tokens(tokens, grid)
+    local = reduce_with_9_weights(points, q)
+    scene = layer.cross(norm(q), norm(tokens[0]), poses, xyz, mask)
+    q, dz = fuse_and_predict(q, local, scene, ego_embedding)
+    z = z + dz
+    poses = bike(z, vx).traj_8
+    save_layer()
+safe, im = scorer(tokens, poses.detach(), ego_status, command)
+step_and_ema(v4_planning_losses(saved, safe, im, labels))</pre><p class="note">用同一张图的两个可见点做局部有限差分检查。固定近邻编号时，扰动局部坐标会改变连续权重。改成只对全局位置分支求导，poses.detach 会截断该项。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>一张照片变成哪些数据</h2>
+<p>输入按 F0、L0、L1、L2、R0、R1、R2、B0 排列。对每路 1080×1920 图像用畸变参数重映射，再做 BGR→RGB。两位教师看到同一几何校正结果，随后分开处理。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>DINOv3 ViT-S/16</td><td>448×784 → 28×49 → 16×28</td><td>双三次缩放，去掉前缀 token。每个 patch 有 384 通道，重排 NCHW 后自适应平均池化。448/16 与 784/16 确定原网格。</td></tr>
+<tr><td>Depth Pro 2-S</td><td>每摄 1080×1920 光轴深度</td><td>关掉焦距估计，逐图提供 fx。四维输入会被该接口当作共享焦距的视频，不能把八个焦距合并成一个。</td></tr>
+<tr><td>对应关系</td><td>每摄 448 对，共 3,584 对</td><td>以相同粗网格索引配对语义和几何。语义是自适应池化，深度按互不重叠的原图整数块取第 25 百分位。两种池化的像素支持区不完全一致。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="eq"><div>块 [r,c] 的水平范围 [⌊1920c/28⌋, ⌊1920(c+1)/28⌋)，垂直方向同理</div>
+ <div>p_cam = d₂₅ K⁻¹ [u,v,1]ᵀ，p_ego = R_cam→ego p_cam + t_cam→ego</div>
+ <div>flat(n,r,c) = (n × 16 + r) × 28 + c</div>
+</div>
+<p class="note">取低分位让近处回波对块坐标更有影响，单个极近值又不一定主导整块。25% 由缓存实现指定，报告没有单独搜索这个分位数。</p>
+</section>
+<section id="s2"><h2><em>02</em>训练输入与内存布局</h2>
+<p>每帧保持定长数组。有效性由独立布尔掩码表达，在局部搜索和全局 softmax 中各使用一次。这样批处理不必依有效点数重排。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>dino_feat</td><td>[B,3584,384] FP16</td><td>入网转 FP32，Linear(384,256)+LayerNorm。投影后每个图像块都与 V4 查询同宽，线性层和归一化共 99,072 个可学习标量。</td></tr>
+<tr><td>ego_xyz</td><td>[B,3584,3] FP16，单位 m</td><td>缓存前用双精度标定做反投影检查。无效坐标置零。旋转角与近邻距离计算时显式转 FP32。</td></tr>
+<tr><td>valid_mask</td><td>[B,3584] bool</td><td>0.5≤d≤150，z≤4.5，坐标有限。无额外 x、y 范围或 z 下限。语义特征保持原值。</td></tr>
+<tr><td>ego_status / command</td><td>各 [B,4] FP32</td><td>只取 history 的最后一帧，使用同 token 的标签和 V4 道路分片。命令只进入评分器模仿头。</td></tr>
+</tbody>
+</table>
+</div>
+<figure><strong>每帧有效的图像块数量</strong><div class="bars"><div><span>训练均值</span><i><b style="width:67.711%"></b></i><s>2426.76</s></div>
+<div><span>验证均值</span><i><b style="width:70.713%"></b></i><s>2534.34</s></div>
+<div><span>固定槽数</span><i><b style="width:100.000%"></b></i><s>3584</s></div>
+</div>
+<figcaption>v5a_ego3d.md。平均有效比例约 67.7% 与 70.7%，注意力仍按固定 3,584 列分配。</figcaption>
+</figure>
+</section>
+<section id="s3"><h2><em>03</em>全局读取中的相对位置</h2>
+<p>沿 256 个特征分成 8 头，每头 32 维，恰好给 8 个未来位置各一个查询坐标。轴向按 7∶6∶3 分配旋转对。x、y 获取更多频率，z 为地面和视觉高度差保留三对。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>Ego3DCrossAttention.forward · 路点时间与头编号的绑定</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 774" role="group" aria-label="Ego3DCrossAttention.forward · 路点时间与头编号的绑定" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M183 81 C183 110 147 94 147 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 81 C470 110 362 94 362 122" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitstop)"/><path d="M735 81 C735 110 577 94 577 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M777 81 C777 110 792 94 792 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M147 195 C147 224 234 208 234 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M362 195 C362 224 276 208 276 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M577 195 C577 224 685 208 685 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M255 309 C255 338 449 322 449 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 309 C685 338 491 322 491 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 423 C470 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 537 C470 566 449 550 449 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M792 195 V208 H925 V566 H491 V578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M470 651 C470 680 470 664 470 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn7" class="node M" aria-label="提案查询 · 给八个头分别绑定一个未来坐标"><title>提案查询 · 给八个头分别绑定一个未来坐标</title><rect x="50.0" y="10" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">提案查询</text><text x="183" y="63" font-size="14" text-anchor="middle" fill="#00594f">B × 64 × 256</text></a><a href="#fn7" class="node I" aria-label="当前路点坐标 · 给八个头分别绑定一个未来坐标"><title>当前路点坐标 · 给八个头分别绑定一个未来坐标</title><rect x="337.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">当前路点坐标</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#1f4763">B × 64 × 8 × 3</text></a><a href="#fn7" class="node M" aria-label="图像块内容 · 给八个头分别绑定一个未来坐标"><title>图像块内容 · 给八个头分别绑定一个未来坐标</title><rect x="623.0" y="10" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">图像块内容</text><text x="756" y="63" font-size="14" text-anchor="middle" fill="#00594f">B × 3,584 × 256</text></a><a href="#fn7" class="node M" aria-label="Q 投影 · 给八个头分别绑定一个未来坐标"><title>Q 投影 · 给八个头分别绑定一个未来坐标</title><rect x="49.5" y="124" width="195" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="147" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">Q 投影</text><text x="147" y="177" font-size="14" text-anchor="middle" fill="#00594f">8 × 64 × 32</text></a><a href="#fn7" class="node D" aria-label="xy 补零并转置 · 给八个头分别绑定一个未来坐标"><title>xy 补零并转置 · 给八个头分别绑定一个未来坐标</title><rect x="264.5" y="124" width="195" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="362" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">xy 补零并转置</text><text x="362" y="177" font-size="14" text-anchor="middle" fill="#77460b">头 h 取第 h 个点</text></a><a href="#fn7" class="node M" aria-label="K 投影与 xyz · 给八个头分别绑定一个未来坐标"><title>K 投影与 xyz · 给八个头分别绑定一个未来坐标</title><rect x="479.5" y="124" width="195" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="577" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">K 投影与 xyz</text><text x="577" y="177" font-size="14" text-anchor="middle" fill="#00594f">8 × 3,584 × 32</text></a><a href="#fn7" class="node M" aria-label="V 投影 · 给八个头分别绑定一个未来坐标"><title>V 投影 · 给八个头分别绑定一个未来坐标</title><rect x="694.5" y="124" width="195" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="792" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">V 投影</text><text x="792" y="177" font-size="14" text-anchor="middle" fill="#00594f">保留原值</text></a><a href="#fn6" class="node M" aria-label="RoPE(Q) · 按半段配对构造旋转"><title>RoPE(Q) · 按半段配对构造旋转</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">RoPE(Q)</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#00594f">14 / 12 / 6</text></a><a href="#fn6" class="node M" aria-label="RoPE(K) · 按半段配对构造旋转"><title>RoPE(K) · 按半段配对构造旋转</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">RoPE(K)</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#00594f">每块同一套 xyz</text></a><a href="#fn7" class="node M" aria-label="旋转内积与缩放 · 给八个头分别绑定一个未来坐标"><title>旋转内积与缩放 · 给八个头分别绑定一个未来坐标</title><rect x="315.0" y="352" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">旋转内积与缩放</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">QKᵀ / √32</text></a><a href="#fn7" class="node M" aria-label="masked softmax · 给八个头分别绑定一个未来坐标"><title>masked softmax · 给八个头分别绑定一个未来坐标</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">masked softmax</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#00594f">末轴 3,584 个键</text></a><a href="#fn7" class="node M" aria-label="加权 V 并合并八头 · 给八个头分别绑定一个未来坐标"><title>加权 V 并合并八头 · 给八个头分别绑定一个未来坐标</title><rect x="315.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">加权 V 并合并八头</text><text x="470" y="633" font-size="14" text-anchor="middle" fill="#00594f">输出投影 · 256 维</text></a><a href="#fn7" class="node M" aria-label="屏蔽全无效帧 · 给八个头分别绑定一个未来坐标"><title>屏蔽全无效帧 · 给八个头分别绑定一个未来坐标</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">屏蔽全无效帧</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#00594f">输出 [B,64,256]</text></a></svg>
+</div>
+<figcaption>位置相关的分数来自 Q 与 K。V 不乘旋转矩阵，输出投影后还需要消去全无效帧的偏置。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;提案查询&lt;br/&gt;B × 64 × 256&quot;]
+    b[&quot;当前路点坐标&lt;br/&gt;B × 64 × 8 × 3&quot;]
+    c[&quot;图像块内容&lt;br/&gt;B × 3,584 × 256&quot;]
+    d[&quot;Q 投影&lt;br/&gt;8 × 64 × 32&quot;]
+    e[&quot;xy 补零并转置&lt;br/&gt;头 h 取第 h 个点&quot;]
+    f[&quot;K 投影与 xyz&lt;br/&gt;8 × 3,584 × 32&quot;]
+    g[&quot;V 投影&lt;br/&gt;保留原值&quot;]
+    h[&quot;RoPE(Q)&lt;br/&gt;14 / 12 / 6&quot;]
+    i[&quot;RoPE(K)&lt;br/&gt;每块同一套 xyz&quot;]
+    j[&quot;旋转内积与缩放&lt;br/&gt;QKᵀ / √32&quot;]
+    k[&quot;masked softmax&lt;br/&gt;末轴 3,584 个键&quot;]
+    l[&quot;加权 V 并合并八头&lt;br/&gt;输出投影 · 256 维&quot;]
+    m[&quot;屏蔽全无效帧&lt;br/&gt;输出 [B,64,256]&quot;]
+    a --&gt; d
+    b -.-&gt; e
+    c --&gt; f
+    c --&gt; g
+    d --&gt; h
+    e --&gt; h
+    f --&gt; i
+    h --&gt; j
+    i --&gt; j
+    j --&gt; k
+    k --&gt; l
+    g --&gt; l
+    l --&gt; m</pre></details>
+</figure>
+<figure><strong>一个候选的 8 个头和每头 32 个通道</strong><svg viewBox="0 0 680 200" role="img" aria-label="一个候选的 8 个头和每头 32 个通道" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots14" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="200" fill="url(#dots14)"/><rect x="38" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="69" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 0</text><path d="M69 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="69" cy="75" r="4" fill="#00796c"/><text x="69" y="100" text-anchor="middle" fill="#19364b" font-size="15">0.5 s</text><rect x="115" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="146" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 1</text><path d="M146 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="146" cy="75" r="4" fill="#00796c"/><text x="146" y="100" text-anchor="middle" fill="#19364b" font-size="15">1 s</text><rect x="192" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="223" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 2</text><path d="M223 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="223" cy="75" r="4" fill="#00796c"/><text x="223" y="100" text-anchor="middle" fill="#19364b" font-size="15">1.5 s</text><rect x="269" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="300" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 3</text><path d="M300 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="300" cy="75" r="4" fill="#00796c"/><text x="300" y="100" text-anchor="middle" fill="#19364b" font-size="15">2 s</text><rect x="346" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="377" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 4</text><path d="M377 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="377" cy="75" r="4" fill="#00796c"/><text x="377" y="100" text-anchor="middle" fill="#19364b" font-size="15">2.5 s</text><rect x="423" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="454" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 5</text><path d="M454 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="454" cy="75" r="4" fill="#00796c"/><text x="454" y="100" text-anchor="middle" fill="#19364b" font-size="15">3 s</text><rect x="500" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="531" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 6</text><path d="M531 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="531" cy="75" r="4" fill="#00796c"/><text x="531" y="100" text-anchor="middle" fill="#19364b" font-size="15">3.5 s</text><rect x="577" y="14" width="62" height="33" rx="5" fill="#dce9f2"/><text x="608" y="36" text-anchor="middle" fill="#19364b" font-size="15">头 7</text><path d="M608 47V75" stroke="#5390ac" stroke-width="2"/><circle cx="608" cy="75" r="4" fill="#00796c"/><text x="608" y="100" text-anchor="middle" fill="#19364b" font-size="15">4 s</text><rect x="38" y="140" width="264" height="43" rx="4" fill="#d9eeeb"/><text x="171.0" y="167" text-anchor="middle" fill="#19364b" font-size="15">x · 14 维 · 7 对</text><rect x="304" y="140" width="226" height="43" rx="4" fill="#e2edf5"/><text x="418.0" y="167" text-anchor="middle" fill="#19364b" font-size="15">y · 12 维 · 6 对</text><rect x="532" y="140" width="112" height="43" rx="4" fill="#f9e7c6"/><text x="589.0" y="167" text-anchor="middle" fill="#19364b" font-size="15">z · 6 维</text></svg>
+<figcaption>上排给出头编号与查询坐标的时间关系。下排是任一头内部的三轴分段。每个头拿到的都是整条候选查询投影出的内容向量。</figcaption>
+</figure>
+<div class="eq"><div>ωⱼ = 1000^(−2j/D轴)，φⱼ = 坐标米数 × ωⱼ / 10</div>
+ <div>R(φ)(a,b) = (a cosφ − b sinφ, b cosφ + a sinφ)</div>
+ <div>⟨R(φq)q, R(φk)k⟩ = qᵀ R(φk−φq) k</div>
+ <div>A = softmax_valid(Q_rot K_rotᵀ / √32)，out = Wₒ concat_heads(A V) + bₒ</div>
+</div>
+<p class="note">10 m 产生最高频通道的 1 rad 相位。底数 1000 控制低频跨度。这两个数和轴向配比来自 Ego3DRoPE 的实现。平移不变性只适用于固定内容向量的旋转内积，整网还会读取绝对位置。</p>
+</section>
+<section id="s4"><h2><em>04</em>局部读取的两次加权</h2>
+<p>每条候选每步沿车体九点产生 9 个查询。先对每个查询从全部图像块里找 xy 最近的四个，再在九点间按提案预测的权重汇聚。局部搜索不对高度做额外距离惩罚。</p>
+<div class="eq"><div>i ∈ top4_min ‖p−xᵢ‖²，sᵢ=validᵢ/(0.01+‖p−xᵢ‖²)</div>
+ <div>f(p)=Σᵢ sᵢFᵢ / max(Σᵢ sᵢ,10⁻⁸)</div>
+ <div>localₜ=Σⱼ softmax₉(Wq)ₜⱼ f(pₜⱼ)</div>
+</div>
+<figure><strong>反向传播的实际路径</strong><div class="matrix" style="--n:4"><div></div>
+<div>可学投影</div>
+<div>点位置</div>
+<div>邻居编号</div>
+<div>教师</div>
+<div>生成 · 四近邻</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>生成 · RoPE 坐标</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div>评分 · 两路读取</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>全局查询内容 q 仍可求导。表内“点位置”只指采样坐标或旋转的坐标输入。</figcaption>
+</figure>
+<p class="note">0.01 m² 相当于加入 0.1 m 的距离尺度，避免零距离奇点。例如两个有效点距离为 0 和 0.1 m，其余无效时，权重是 2/3 与 1/3。只有一个有效近邻时归一化后权重恒为 1，点位对该插值没有连续影响。</p>
+</section>
+<section id="s5"><h2><em>05</em>哪些参数继承，哪些重新学</h2>
+<p>只抽取源权重中 planner_head 前缀的键。去掉 BEV 下采样和绝对坐标编码，用新投影的初始状态补齐，再严格加载。旋转频率为非持久缓冲。结构复用、加载权重和训练冻结是三个独立判断。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>继承并更新</td><td>提案、状态、三层、两个评分交互块</td><td>保留 MultiheadAttention 原本打包的 QKV 与输出投影参数。旋转在投影之后执行，不新增投影矩阵。</td></tr>
+<tr><td>新建并更新</td><td>vis_proj 的线性层和 LayerNorm</td><td>将冻结教师的通道映射到旧查询的特征空间。被评分和生成两路共同训练。</td></tr>
+<tr><td>固定数据</td><td>z0、W_interp、模板、坐标和教师</td><td>V4 的控制锚在严格加载时覆盖占位的全零 z0。训练进程只读缓存，深度不再是待预测目标。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="eq"><div>L = rec + 15 road + 25 veh + 0.5 smooth + scorer</div>
+</div>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>平移两个位置，检查旋转内积</strong><label><span>路点 x / m</span><input aria-label="路点 x / m" type="range" min="-20" max="100" step="0.5" value="15"><b>15</b></label>
+<label><span>视觉 x / m</span><input aria-label="视觉 x / m" type="range" min="-20" max="150" step="0.5" value="25"><b>25</b></label>
+<label><span>共同平移 / m</span><input aria-label="共同平移 / m" type="range" min="-60" max="60" step="1" value="10"><b>10</b></label>
+<label><span>频率对 j</span><input aria-label="频率对 j" type="range" min="0" max="6" step="1" value="0"><b>0</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。取 x 轴一对通道，原始 Q、K 都为 (1,0)。只有一个视觉块时 softmax 为 1，位置效应要在多个键竞争时才能体现。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+
+const w=1000**(-2*d/14)/10,q=(a+c)*w,k=(b+c)*w;
+show('Q 相位',fmt(q),'rad   K 相位',fmt(k),'rad');show('旋转后 Q = (',fmt(Math.cos(q)),',',fmt(Math.sin(q)),')');show('内积',fmt(Math.cos(q)*Math.cos(k)+Math.sin(q)*Math.sin(k),7),'    未平移',fmt(Math.cos((b-a)*w),7));show('本对对 logit 的贡献',fmt(Math.cos(k-q)/Math.sqrt(32),7));
+
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>分清两个教师的输出语义</h3>
+<div class="signature">FrozenDualTeacherExtractor.forward(rgb, k, poses)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="拆解第 25 百分位与像素反投影">pool_depth_quantile_and_backproject() ↓</a><a class="call" href="#fn3" title="无效槽保留索引，单独清位置">filter_and_pack_frame_tokens() ↓</a></div>
+<p>先按每路原焦距得到八张光轴深度。DINO 输入按配置缩放，取 forward_features 且丢弃 num_prefix_tokens，剩 1,372 个空间 patch。转置后 reshape 成 [8,384,28,49] 再池化。</p>
+<div class="explain">相机 1、行 2、列 3 的平铺索引为 507。该位置的语义、坐标和掩码必须都来自相同相机和网格。</div>
+<details><summary>对照实现　build_ego3d_cache.py · L138–155</summary>
+<div class="file"><a href="../../env/e2e/build_ego3d_cache.py">env/e2e/build_ego3d_cache.py</a></div>
+<pre><i> 138</i>     @torch.no_grad()
+<i> 139</i>     def forward(self, rgb, k, poses):
+<i> 140</i>         from depth_pro_2.model import to_normalized_tensor
+<i> 141</i>         if self.training or self.dino.training or self.depth.training:
+<i> 142</i>             raise RuntimeError(&#x27;Frozen teachers must be in eval mode&#x27;)
+<i> 143</i>         batch = torch.stack([to_normalized_tensor(im, self.device) for im in rgb])
+<i> 144</i>         # Depth Pro interprets a 4-D input as a video with a single focal length.
+<i> 145</i>         dense = torch.stack([self.depth.infer(im, f_px=float(ki[0, 0]))[&#x27;depth&#x27;]
+<i> 146</i>                              for im, ki in zip(batch, k, strict=True)])
+<i> 147</i>         if dense.shape != (N, *rgb[0].shape[:2]):
+<i> 148</i>             raise ValueError(dense.shape)
+<i> 149</i>         inp = F.interpolate(batch, self.hw, mode=&#x27;bicubic&#x27;, align_corners=False)
+<i> 150</i>         patches = self.dino.forward_features(inp)[:, self.dino.num_prefix_tokens:]
+<i> 151</i>         fmap = patches.transpose(1, 2).reshape(N, DIM, self.hw[0]//16, self.hw[1]//16)
+<i> 152</i>         features = F.adaptive_avg_pool2d(fmap, GRID).permute(0, 2, 3, 1).cpu().numpy()
+<i> 153</i>         xyz, depth, error = <a class="call" href="#fn2" title="拆解第 25 百分位与像素反投影">pool_depth_quantile_and_backproject</a>(dense.float().cpu().numpy(), k, poses)
+<i> 154</i>         packed, stats = <a class="call" href="#fn3" title="无效槽保留索引，单独清位置">filter_and_pack_frame_tokens</a>(features, xyz, depth)
+<i> 155</i>         stats.update(reproject_px=error, f_px=k[:, 0, 0].tolist())</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">→ 拆解第 25 百分位与像素反投影</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>02</em>拆解第 25 百分位与像素反投影</h3>
+<div class="signature">pool_depth_quantile_and_backproject(depth, k, cam2ego)</div>
+<p>对含 n 个像素的块，divmod(n−1,4) 给出有序样本下标 lo 和余数 r。只找 lo、hi 两项，按 r/4 做插值。块像素中心是 (左界+右界−1)/2。深度沿光轴定义，所以射线末坐标为 1，不再除以射线模长。最后逆向投影检查误差 ≤0.01 px。</p>
+<div class="explain">深度 [2,4,7,9] 给出 3.5 m。若 fx=1000，u−cx=100，d=20 m，得到 x_cam=2 m。把 d 当成欧氏距离会得到更短的横向和纵向分量。</div>
+<details><summary>对照实现　build_ego3d_cache.py · L43–75</summary>
+<div class="file"><a href="../../env/e2e/build_ego3d_cache.py">env/e2e/build_ego3d_cache.py</a></div>
+<pre><i>  43</i> def pool_depth_quantile_and_backproject(depth, k, cam2ego):
+<i>  44</i>     &quot;&quot;&quot;Disjoint integer bins cover every native pixel, even at 1080 x 1920.&quot;&quot;&quot;
+<i>  45</i>     n, h, w = depth.shape
+<i>  46</i>     if np.isnan(depth).any() or (depth &lt; 0).any():
+<i>  47</i>         raise FloatingPointError(&#x27;Invalid teacher depth&#x27;)
+<i>  48</i>     y, x = boundaries(h, GRID[0]), boundaries(w, GRID[1])
+<i>  49</i>     pooled = np.empty((n, *GRID), np.float32)
+<i>  50</i>     # Apple emits +inf at infinity. Avoid inf - inf in linear quantile interpolation.
+<i>  51</i>     for i, (top, bottom) in enumerate(zip(y, y[1:])):
+<i>  52</i>         for width in np.unique(np.diff(x)):
+<i>  53</i>             cols = np.flatnonzero(np.diff(x) == width)
+<i>  54</i>             indices = x[cols, None] + np.arange(width)
+<i>  55</i>             patches = depth[:, top:bottom, indices].transpose(0, 2, 1, 3).reshape(n, len(cols), -1)
+<i>  56</i>             lo, r = divmod(patches.shape[-1] - 1, 4)
+<i>  57</i>             hi = lo + int(r &gt; 0)
+<i>  58</i>             values = np.partition(patches, (lo, hi), axis=-1)
+<i>  59</i>             a, b = values[..., lo], values[..., hi]
+<i>  60</i>             pooled[:, i, cols] = a if not r else (1-r/4)*a + (r/4)*b
+<i>  61</i>     u, v = np.meshgrid((x[1:]+x[:-1]-1)/2, (y[1:]+y[:-1]-1)/2)
+<i>  62</i>     pixels = np.stack((u, v, np.ones_like(u)), -1).reshape(-1, 3)
+<i>  63</i>     rays = pixels @ np.linalg.inv(k).transpose(0, 2, 1)
+<i>  64</i>     finite = np.isfinite(pooled)
+<i>  65</i>     cam = rays * np.where(finite, pooled, 0).reshape(n, -1, 1)
+<i>  66</i>     rot = cam2ego[:, :3, :3]
+<i>  67</i>     origin = cam2ego[:, None, :3, 3]
+<i>  68</i>     xyz = cam @ rot.transpose(0, 2, 1) + origin
+<i>  69</i>     uvw = ((xyz - origin) @ rot) @ k.transpose(0, 2, 1)
+<i>  70</i>     usable = (pooled.reshape(n, -1) &gt;= .5) &amp; finite.reshape(n, -1)
+<i>  71</i>     uv = uvw[usable]
+<i>  72</i>     err = np.abs(uv[:, :2]/uv[:, 2:] - np.broadcast_to(pixels, uvw.shape)[usable, :2]).max(initial=0)
+<i>  73</i>     if not np.isfinite(err) or err &gt; .01:
+<i>  74</i>         raise ValueError(f&#x27;Reprojection error {err} px&#x27;)
+<i>  75</i>     return xyz.reshape(n, *GRID, 3), pooled, float(err)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 分清两个教师的输出语义</a><a href="#fn3">→ 无效槽保留索引，单独清位置</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>03</em>无效槽保留索引，单独清位置</h3>
+<div class="signature">filter_and_pack_frame_tokens(features, xyz, depth)</div>
+<p>先对高精度几何计算 mask，再把无效位置清零并量化到 FP16。检查特征与坐标是否溢出，同时记录前摄远点数、分摄像头计数和有效位置量化误差。</p>
+<div class="explain">0 坐标并不能唯一标记无效槽。若近邻检索漏用 mask，无效块会集中出现在自车原点，影响近处所有查询。</div>
+<details><summary>对照实现　build_ego3d_cache.py · L78–93</summary>
+<div class="file"><a href="../../env/e2e/build_ego3d_cache.py">env/e2e/build_ego3d_cache.py</a></div>
+<pre><i>  78</i> def filter_and_pack_frame_tokens(features, xyz, depth):
+<i>  79</i>     if features.shape != (N, *GRID, DIM) or not np.isfinite(features).all():
+<i>  80</i>         raise ValueError(&#x27;Invalid DINO grid&#x27;)
+<i>  81</i>     mask = ((depth &gt;= .5) &amp; (depth &lt;= 150.) &amp; (xyz[..., 2] &lt;= 4.5)
+<i>  82</i>             &amp; np.isfinite(xyz).all(-1)).reshape(-1)
+<i>  83</i>     pos = xyz.reshape(LIMIT, 3).copy()
+<i>  84</i>     pos[~mask] = 0.
+<i>  85</i>     feat = features.reshape(LIMIT, DIM).astype(np.float16)
+<i>  86</i>     pos = pos.astype(np.float16)
+<i>  87</i>     if not np.isfinite(feat).all() or not np.isfinite(pos).all():
+<i>  88</i>         raise FloatingPointError(&#x27;FP16 cache overflow&#x27;)
+<i>  89</i>     far = mask &amp; (depth.ravel() &gt;= 80.)
+<i>  90</i>     stats = dict(kept=int(mask.sum()), far=int(far.sum()), front_far=int(far.reshape(N, -1)[FRONT].sum()),
+<i>  91</i>                  per_camera=mask.reshape(N, -1).sum(1).tolist(),
+<i>  92</i>                  quantization_m=float(np.abs(pos[mask] - xyz.reshape(-1, 3)[mask]).max(initial=0)))
+<i>  93</i>     return dict(dino_feat=feat, ego_xyz=pos, valid_mask=mask), stats</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 拆解第 25 百分位与像素反投影</a><a href="#fn4">→ 把离线缓存接到规划损失</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>04</em>把离线缓存接到规划损失</h3>
+<div class="signature">PackedDataset.__getitem__(idx)<br>objectives(pred, labels, ego, weights)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v3_potential/potential.html#fn15" title="V3-A · 找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling() ↗ V3-A</a><a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">generation_losses() ↗ V4</a><a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">scorer_loss() ↗ V4</a></div>
+<p>记录索引回查原始历史与标签，校验 token，按摘要读入当前图像的固定三数组。拼上状态和命令后调用规划头。训练用 dataset.labels 取得此前的框、路面、伪轨、权重和目标，验证返回索引用来恢复原顺序。</p>
+<div class="explain">objectives 只遍历生成和评分函数已经返回的损失键。即使继承的配置字典还有 depth，也没有构造或累加这个损失。</div>
+<details><summary>对照实现　v5a_train.py · L43–63</summary>
+<div class="file"><a href="../../env/e2e/v5a_train.py">env/e2e/v5a_train.py</a></div>
+<pre><i>  43</i>     def __getitem__(self, idx):
+<i>  44</i>         r = self.records[idx]
+<i>  45</i>         token, history, target = self.dataset.record(r[&#x27;index&#x27;])
+<i>  46</i>         if token != r[&#x27;token&#x27;]:
+<i>  47</i>             raise ValueError(&#x27;Index join failed&#x27;)
+<i>  48</i>         frame = history[-1]
+<i>  49</i>         x = load_frame(frame_path(self.root, self.split, token), r[&#x27;sha256&#x27;])
+<i>  50</i>         x.update(ego_status=np.array(frame[&#x27;ego_dynamic_state&#x27;], np.float32),
+<i>  51</i>                  command=np.array(frame[&#x27;driving_command&#x27;], np.float32))
+<i>  52</i>         if self.split == &#x27;val&#x27;:
+<i>  53</i>             return x, idx
+<i>  54</i>         return x, self.dataset.labels(r[&#x27;index&#x27;], torch.from_numpy(target))
+<i>  55</i>
+<i>  56</i>
+<i>  57</i> def objectives(pred, labels, ego, weights):
+<i>  58</i>     from directe2e_heads.navsim_v4_planner_head import generation_losses, scorer_loss
+<i>  59</i>     from directe2e_heads.v3_sampling import DeterministicSampling
+<i>  60</i>     with <a class="call" href="../v3_potential/potential.html#fn15" title="V3-A · 找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling</a>():
+<i>  61</i>         losses = <a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">generation_losses</a>(pred, labels)
+<i>  62</i>         losses[&#x27;scorer&#x27;] = <a class="call" href="../v4_kinematic/kinematic.html#fn10" title="V4 · 跟踪一次反向更新的相对权重">scorer_loss</a>(pred, labels, ego)
+<i>  63</i>     return {k: val*weights[k] for k, val in losses.items()}</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 无效槽保留索引，单独清位置</a><a href="#fn13">→ 沿构造入口确认第八轮 EMA 到底加载了什么</a></div>
+</div>
+<div class="unit" id="fn13"><h3><em>05</em>沿构造入口确认第八轮 EMA 到底加载了什么</h3>
+<div class="signature">build(cfg, ckpt)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn5" title="理解加载时的键空间">model.load_planner() ↓</a></div>
+<p>build 先校验文件摘要，再用 mmap 读取检查点并检查轮次和配置。以原配置中的 energy 构造新头。model.load_planner 收到的是 state 中的 ema 子字典，按名称筛选保留的规划器权重，再严格加载。</p>
+<div class="explain">这里不会恢复 V4 训练时的优化器、学习率调度或历史视觉编码器。新投影的初始状态由当前模块提供。若源文件只有在线权重而没有 ema，不能静默换用另一路。</div>
+<details><summary>对照实现　v5a_train.py · L103–112</summary>
+<div class="file"><a href="../../env/e2e/v5a_train.py">env/e2e/v5a_train.py</a></div>
+<pre><i> 103</i> def build(cfg, ckpt):
+<i> 104</i>     if sha(ckpt) != cfg[&#x27;v4_ema_sha256&#x27;]:
+<i> 105</i>         raise ValueError(&#x27;V4 EMA checkpoint mismatch&#x27;)
+<i> 106</i>     # Only materialize surviving planner keys from the memory-mapped archive.
+<i> 107</i>     state = torch.load(ckpt, map_location=&#x27;cpu&#x27;, weights_only=False, mmap=True)
+<i> 108</i>     if state[&#x27;epoch&#x27;] != 8 or state[&#x27;config&#x27;] != read(cfg[&#x27;v4_config&#x27;]):
+<i> 109</i>         raise ValueError(&#x27;Unexpected source configuration or epoch&#x27;)
+<i> 110</i>     model = planner_type()(state[&#x27;config&#x27;][&#x27;energy&#x27;])
+<i> 111</i>     <a class="call" href="#fn5" title="理解加载时的键空间">model.load_planner</a>(state[&#x27;ema&#x27;])
+<i> 112</i>     return model</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 把离线缓存接到规划损失</a><a href="#fn5">→ 理解加载时的键空间</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>06</em>理解加载时的键空间</h3>
+<div class="signature">Ego3DRoPEV5Head.__init__(energy_cfg)<br>Ego3DRoPEV5Head.load_planner(state)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v4_kinematic/kinematic.html#fn2" title="V4 · 先解码有界控制，再应用 40×8 插值矩阵">KinematicBicycle() ↗ V4</a><a class="call" href="#fn10" title="评分器为什么不做九点求和">TokenScorer() ↓</a><a class="call" href="#fn9" title="从九点网格回到 Δz">TokenControlLayer() ↓</a></div>
+<p>先实例化三个 TokenControlLayer 和 TokenScorer。过滤源键并去掉 planner_head 前缀。排除 global_downsample、global_position、scorer.global_position、scorer.coords。将本次新建的 vis_proj 四个参数张量放入待加载字典。</p>
+<div class="explain">strict=True 同时检查遗漏与多余的键。若把 z0 的占位零张量漏掉，所有原语就会从相同的 a=−0.5、u=0 起步，提案的物理覆盖随之丢失。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L141–161</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i> 141</i> class Ego3DRoPEV5Head(nn.Module):
+<i> 142</i>     def __init__(self, energy_cfg):
+<i> 143</i>         super().__init__()
+<i> 144</i>         self.energy_cfg = energy_cfg
+<i> 145</i>         self.vis_proj = nn.Sequential(nn.Linear(384, 256), nn.LayerNorm(256))
+<i> 146</i>         self.register_buffer(&#x27;z0&#x27;, torch.zeros(64, 8, 2))
+<i> 147</i>         self.bike = <a class="call" href="../v4_kinematic/kinematic.html#fn2" title="V4 · 先解码有界控制，再应用 40×8 插值矩阵">KinematicBicycle</a>()
+<i> 148</i>         self.anchor_embed = mlp(16, 256, 256)
+<i> 149</i>         self.proposals = nn.Embedding(64, 256)
+<i> 150</i>         self.ego_embed = mlp(5, 128, 256)
+<i> 151</i>         self.scorer = <a class="call" href="#fn10" title="评分器为什么不做九点求和">TokenScorer</a>()
+<i> 152</i>         self.layers = nn.ModuleList(<a class="call" href="#fn9" title="从九点网格回到 Δz">TokenControlLayer</a>(self.scorer.offsets) for _ in range(3))
+<i> 153</i>
+<i> 154</i>     def load_planner(self, state):
+<i> 155</i>         # Check both directions. Only spatial downsampling and absolute position are gone.
+<i> 156</i>         excluded = (&#x27;global_downsample.&#x27;, &#x27;global_position.&#x27;, &#x27;scorer.global_position.&#x27;, &#x27;scorer.coords&#x27;)
+<i> 157</i>         source = {name.removeprefix(&#x27;planner_head.&#x27;): tensor for name, tensor in state.items()
+<i> 158</i>                   if name.startswith(&#x27;planner_head.&#x27;)}
+<i> 159</i>         saved = {k: v for k, v in source.items() if not k.startswith(excluded)}
+<i> 160</i>         saved.update({&#x27;vis_proj.&#x27;+k: v for k, v in self.vis_proj.state_dict().items()})
+<i> 161</i>         self.load_state_dict(saved, strict=True)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn13">← 沿构造入口确认第八轮 EMA 到底加载了什么</a><a href="#fn12">→ 把同一份 token 元组送进四次视觉读取</a></div>
+</div>
+<div class="unit" id="fn12"><h3><em>07</em>把同一份 token 元组送进四次视觉读取</h3>
+<div class="signature">Ego3DRoPEV5Head.forward(ego_status, command, dino_feat, ego_xyz, valid_mask)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v4_kinematic/kinematic.html#fn3" title="V4 · 把串行递推缩到一条速度链">self.bike() ↗ V4</a><a class="call" href="#fn9" title="从九点网格回到 Δz">layer() ↓</a><a class="call" href="#fn10" title="评分器为什么不做九点求和">self.scorer() ↓</a><a class="call" href="../v4_kinematic/kinematic.html#fn13" title="V4 · 把一次推理选择与训练平滑项对账">energy() ↗ V4</a></div>
+<p>模型入口先执行 vis_proj，得到特征张量，与原始 ego_xyz 和 valid_mask 三项一起命名为 tokens。初次积分只依赖锚与纵速，初始查询由轨迹位置和身份嵌入产生。三次调用 TokenControlLayer 时，每次都传入同一份 tokens 和新积分的 poses。最后 TokenScorer 再读一次。</p>
+<div class="explain">不需要按时间复制 8 份图像 token。头轴对应路点时间，键和值仍由同一帧图像给出。若先把特征按候选复制，再做线性投影，会多做 64 次相同计算。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L163–201</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i> 163</i>     def forward(self, ego_status, command, dino_feat, ego_xyz, valid_mask):
+<i> 164</i>         tokens = (self.vis_proj(dino_feat.float()), ego_xyz, valid_mask)
+<i> 165</i>         vx = ego_status[:, 0]
+<i> 166</i>         ego = ego_status
+<i> 167</i>         dropped = torch.zeros_like(ego[:, :1])
+<i> 168</i>         if self.training:
+<i> 169</i>             dropped = (torch.rand_like(dropped)&lt;.4).to(ego)
+<i> 170</i>             ego = (ego+torch.randn_like(ego)*ego.new_tensor([.2, .2, .15, .15]))*(1.-dropped)
+<i> 171</i>         embedded = self.ego_embed(torch.cat((ego, dropped), -1))
+<i> 172</i>         z = self.z0[None].expand(ego.shape[0], -1, -1, -1)
+<i> 173</i>         init = <a class="call" href="../v4_kinematic/kinematic.html#fn3" title="V4 · 把串行递推缩到一条速度链">self.bike</a>(z, vx)[&#x27;traj_8&#x27;]
+<i> 174</i>         q = self.anchor_embed(init[..., :2].flatten(2))+self.proposals.weight[None]
+<i> 175</i>         poses = init
+<i> 176</i>         layers = []
+<i> 177</i>         for layer in self.layers:
+<i> 178</i>             q, dz = <a class="call" href="#fn9" title="从九点网格回到 Δz">layer</a>(q, poses, tokens, embedded)
+<i> 179</i>             z = z+dz
+<i> 180</i>             result = <a class="call" href="../v4_kinematic/kinematic.html#fn3" title="V4 · 把串行递推缩到一条速度链">self.bike</a>(z, vx)
+<i> 181</i>             poses = result[&#x27;traj_8&#x27;]
+<i> 182</i>             layers.append(result)
+<i> 183</i>         safe, im = <a class="call" href="#fn10" title="评分器为什么不做九点求和">self.scorer</a>(tokens, poses.detach(), ego_status, command)
+<i>   …</i>     <span class="omit"># 省略其他分支</span>
+<i> 198</i>             choice = <a class="call" href="../v4_kinematic/kinematic.html#fn13" title="V4 · 把一次推理选择与训练平滑项对账">energy</a>(layers[-1], safe, im, **self.energy_cfg)
+<i> 199</i>         selected = poses.gather(1, choice[&#x27;selected&#x27;][:, None, None, None].expand(-1, 1, 8, 3)).squeeze(1)
+<i> 200</i>         return dict(layers=layers, traj_8_init=init, poses=selected, candidates=poses,
+<i> 201</i>                     z_safe=safe, z_im=im, **choice)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 理解加载时的键空间</a><a href="#fn9">→ 从九点网格回到 Δz</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>08</em>从九点网格回到 Δz</h3>
+<div class="signature">TokenControlLayer.forward(q, poses, tokens, ego)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn8" title="重算连续权重恢复位置梯度">sample_tokens() ↓</a><a class="call" href="#fn7" title="给八个头分别绑定一个未来坐标">self.cross() ↓</a></div>
+<p>生成器将 4,608 个局部向量复原到 [B,64,8,9,256]，在九点维做加权和。全局分支按时刻取位置、按整条轨迹取内容。两路结果和状态一起经过门控、自注意力及前馈网络，输出 [B,64,8,2]。</p>
+<div class="explain">九点 softmax 与四邻居归一化分别作用在两个维度。前者由网络预测，后者由几何解析得到。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L85–104</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i>  85</i>     def forward(self, q, poses, tokens, ego):
+<i>  86</i>         b, k = q.shape[:2]
+<i>  87</i>         offsets = self.offset(q).reshape(b, k, 8, 9, 2).tanh()*q.new_tensor([3., 2.])
+<i>  88</i>         dx, dy = (offsets+self.base_offsets).unbind(-1)
+<i>  89</i>         yaw = poses[..., 2, None]
+<i>  90</i>         c, s = yaw.cos(), yaw.sin()
+<i>  91</i>         grid = poses[..., None, :2]+torch.stack([dx*c-dy*s, dx*s+dy*c], -1)
+<i>  92</i>         weights = self.weights(q).reshape(b, k, 8, 9).softmax(-1)
+<i>  93</i>         local = (<a class="call" href="#fn8" title="重算连续权重恢复位置梯度">sample_tokens</a>(tokens, grid)*weights[..., None]).sum(-2)
+<i>  94</i>         local = self.local_embed(self.local_reduce(local).flatten(2))
+<i>  95</i>         features, xyz, valid = tokens
+<i>  96</i>         scene = <a class="call" href="#fn7" title="给八个头分别绑定一个未来坐标">self.cross</a>(self.cross_q_norm(q), self.cross_kv_norm(features), poses, xyz, valid)
+<i>  97</i>         q = self.norms[0](q)
+<i>  98</i>         for norm, gate, value in zip(self.norms[1:], self.gates, (local, scene, ego[:, None])):
+<i>  99</i>             value = norm(value)
+<i> 100</i>             q = q + gate(value).sigmoid()*value
+<i> 101</i>         h = self.self_norm(q)
+<i> 102</i>         q = q+self.self_attn(h, h, h, need_weights=False)[0]
+<i> 103</i>         q = q+self.ffn(self.ffn_norm(q))
+<i> 104</i>         return q, self.control(q).reshape(b, k, 8, 2)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn12">← 把同一份 token 元组送进四次视觉读取</a><a href="#fn8">→ 重算连续权重恢复位置梯度</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>09</em>重算连续权重恢复位置梯度</h3>
+<div class="signature">sample_tokens(tokens, points)</div>
+<p>把 64×8×9 展成 4,608 个点。用 ‖p‖²+‖x‖²−2p·x 的批量矩阵乘计算每帧 16,515,072 个平方距离，仅在 no_grad 中掩码并 topk。退出后用批索引和四个编号重新取坐标和特征，重算连续距离。</p>
+<div class="explain">邻居集合固定且分母正常时，∂f/∂p 是 Σᵢ(Fᵢ−f)∂sᵢ/∂p 除以 Σᵢsᵢ。若连第二次距离也放进 no_grad，偏移层拿不到这条梯度。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L59–77</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i>  59</i> def sample_tokens(tokens, points):
+<i>  60</i>     &quot;&quot;&quot;Four-neighbor interpolation directly at V4&#x27;s existing local query locations.
+<i>  61</i>
+<i>  62</i>     The integer neighbor choice is discrete. Recompute continuous weights so
+<i>  63</i>     offsets and trajectory coordinates keep their original local-sampling gradients.
+<i>  64</i>     &quot;&quot;&quot;
+<i>  65</i>     features, xyz, valid = tokens
+<i>  66</i>     xy = xyz[..., :2].float()
+<i>  67</i>     grid = points.flatten(1, -2)
+<i>  68</i>     with torch.no_grad():
+<i>  69</i>         distance = (grid.square().sum(-1, keepdim=True) + xy.square().sum(-1)[:, None]
+<i>  70</i>                     - 2. * torch.bmm(grid, xy.transpose(1, 2)))
+<i>  71</i>         indices = distance.masked_fill(~valid[:, None], 1.e8).topk(4, largest=False).indices
+<i>  72</i>     batch = torch.arange(grid.shape[0], device=grid.device)[:, None, None]
+<i>  73</i>     delta = grid.unsqueeze(2) - xy[batch, indices]
+<i>  74</i>     inv = valid[batch, indices].float() / (.01 + delta.square().sum(-1))
+<i>  75</i>     w = inv / inv.sum(-1, keepdim=True).clamp_min(1.e-8)
+<i>  76</i>     output = (features[batch, indices] * w[..., None]).sum(-2)
+<i>  77</i>     return output.reshape(*points.shape[:-1], 256)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn9">← 从九点网格回到 Δz</a><a href="#fn7">→ 给八个头分别绑定一个未来坐标</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>10</em>给八个头分别绑定一个未来坐标</h3>
+<div class="signature">Ego3DCrossAttention.forward(query, context, poses, xyz, valid)<br>Ego3DCrossAttention.__init__(self)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn6" title="按半段配对构造旋转">self.rope() ↓</a></div>
+<p>沿第 0 维把 [768,256] 权重分成三块。Q 投影到 [B,8,64,32]，K、V 为 [B,8,3584,32]。把轨迹 xy 分离，补 z=0，转置为 [B,8,64,3]。K 用 [B,1,3584,3] 在头间广播。V 不旋转。</p>
+<div class="explain">每帧注意力矩阵有 1,835,008 项。无效 logit 先填有限极小值，softmax 后再清零，最后按帧屏蔽输出投影偏置。全无效输入也应得到有限零向量。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L32–56</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i>  32</i> class Ego3DCrossAttention(nn.MultiheadAttention):
+<i>  33</i>     &quot;&quot;&quot;Reuse packed V4 QKV/out parameters. Each of eight heads reads one waypoint.&quot;&quot;&quot;
+<i>  34</i>     def __init__(self):
+<i>  35</i>         super().__init__(256, 8, batch_first=True)
+<i>  36</i>         self.rope = Ego3DRoPE(self.head_dim)
+<i>  37</i>
+<i>  38</i>     def forward(self, query, context, poses, xyz, valid):
+<i>  39</i>         weights = self.in_proj_weight.chunk(3)
+<i>  40</i>         biases = self.in_proj_bias.chunk(3)
+<i>  41</i>
+<i>  42</i>         def project(x, i):
+<i>  43</i>             value = F.linear(x, weights[i], biases[i])
+<i>  44</i>             return value.reshape(x.shape[0], x.shape[1], 8, 32).transpose(1, 2)
+<i>  45</i>
+<i>  46</i>         xy = poses.detach()[..., :2]
+<i>  47</i>         qxyz = torch.cat([xy, torch.zeros_like(xy[..., :1])], -1).transpose(1, 2)
+<i>  48</i>         q = <a class="call" href="#fn6" title="按半段配对构造旋转">self.rope</a>(project(query, 0), qxyz)
+<i>  49</i>         k = <a class="call" href="#fn6" title="按半段配对构造旋转">self.rope</a>(project(context, 1), xyz[:, None])
+<i>  50</i>         v = project(context, 2)
+<i>  51</i>         logits = (q @ k.transpose(-1, -2)) * (32. ** -.5)
+<i>  52</i>         mask = valid[:, None, None, :]
+<i>  53</i>         weights_attn = logits.masked_fill(~mask, torch.finfo(logits.dtype).min / 2).softmax(-1)
+<i>  54</i>         out = (weights_attn.masked_fill(~mask, 0.) @ v).transpose(1, 2).reshape_as(query)
+<i>  55</i>         out = self.out_proj(out)
+<i>  56</i>         return torch.where(valid.any(-1)[:, None, None], out, torch.zeros_like(out))</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 重算连续权重恢复位置梯度</a><a href="#fn6">→ 按半段配对构造旋转</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>11</em>按半段配对构造旋转</h3>
+<div class="signature">Ego3DRoPE.__init__(head_dim=32)<br>Ego3DRoPE.forward(heads, xyz)</div>
+<p>以 x 的 14 个通道为例，先切出 0…6 与 7…13，按 (0,7)、(1,8) 到 (6,13) 配对。第 j 对计算 cos、sin 后再按前半、后半拼回。y、z 在自己的分段重置频率编号。</p>
+<div class="explain">将 x 的第 0 维设为 1，第 7 维设为 0，其余为 0。坐标 10 m 时输出对应为 cos(1)、sin(1)，平方和仍为 1。把相邻维两两配对会改变继承的投影语义。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L12–29</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i>  12</i> class Ego3DRoPE(nn.Module):
+<i>  13</i>     def __init__(self, head_dim=32):
+<i>  14</i>         super().__init__()
+<i>  15</i>         if head_dim % 32 or head_dim &lt; 32:
+<i>  16</i>             raise ValueError(&#x27;Expected even 7:6:3 split&#x27;)
+<i>  17</i>         self.dims = tuple(head_dim * weight // 16 for weight in (7, 6, 3))
+<i>  18</i>         for axis, dim in enumerate(self.dims):
+<i>  19</i>             inv = 1000. ** (-torch.arange(0, dim, 2, dtype=torch.float32) / dim)
+<i>  20</i>             self.register_buffer(f&#x27;freq{axis}&#x27;, inv, persistent=False)
+<i>  21</i>
+<i>  22</i>     def forward(self, heads, xyz):
+<i>  23</i>         parts = []
+<i>  24</i>         for axis, feat in enumerate(heads.split(self.dims, -1)):
+<i>  25</i>             angle = (xyz[..., axis:axis+1].float()/10.) * getattr(self, f&#x27;freq{axis}&#x27;)
+<i>  26</i>             c, s = angle.cos().to(heads.dtype), angle.sin().to(heads.dtype)
+<i>  27</i>             a, b = feat.chunk(2, -1)
+<i>  28</i>             parts.extend([a*c - b*s, b*c + a*s])
+<i>  29</i>         return torch.cat(parts, -1)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 给八个头分别绑定一个未来坐标</a><a href="#fn10">→ 评分器为什么不做九点求和</a></div>
+</div>
+<div class="unit" id="fn10"><h3><em>12</em>评分器为什么不做九点求和</h3>
+<div class="signature">TokenScorer.forward(tokens, poses, ego, command)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn8" title="重算连续权重恢复位置梯度">sample_tokens() ↓</a><a class="call" href="#fn7" title="给八个头分别绑定一个未来坐标">block.cross() ↓</a></div>
+<p>评分器用固定九点，对每点先降维，再把 8×9 个位置全部展平，保留不同车身部位。两轮交叉注意力读取相同的视觉 token，每轮另有候选间注意力。末端拼回 local 供三个安全头读取。</p>
+<div class="explain">评分器外部和内部都分离轨迹。若单独对评分项反向，vis_proj 应有梯度，生成器的 control 矩阵不会经候选坐标收到评分梯度。</div>
+<details><summary>对照实现　ego3d_rope_v5_head.py · L114–138</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py">mmdet3d/models/fbbev/planner_head/ego3d_rope_v5_head.py</a></div>
+<pre><i> 114</i>     def forward(self, tokens, poses, ego, command):
+<i> 115</i>         poses = poses.detach().float()
+<i> 116</i>         yaw = poses[..., 2:3]
+<i> 117</i>         cs, sn = yaw.cos(), yaw.sin()
+<i> 118</i>         query = self.trajectory(torch.cat((poses[..., :2] / 50., sn, cs), -1).flatten(2))
+<i> 119</i>         x, y = self.offsets.unbind(-1)
+<i> 120</i>         grid = poses[..., None, :2] + torch.stack((x * cs - y * sn, x * sn + y * cs), -1)
+<i> 121</i>         local = self.local_embed(self.local_reduce(<a class="call" href="#fn8" title="重算连续权重恢复位置梯度">sample_tokens</a>(tokens, grid)).flatten(2))
+<i> 122</i>         q = query + local + self.ego_embed(ego)[:, None]
+<i> 123</i>         features, xyz, valid = tokens
+<i> 124</i>         context = self.global_embed(features)
+<i> 125</i>         for block in self.blocks:
+<i> 126</i>             q = q + <a class="call" href="#fn7" title="给八个头分别绑定一个未来坐标">block.cross</a>(block.cross_norm(q), block.kv_norm(context), poses, xyz, valid)
+<i> 127</i>             h = block.self_norm(q)
+<i> 128</i>             q = q + block.self_attn(h, h, h, need_weights=False)[0]
+<i> 129</i>             q = q + block.ffn(block.ffn_norm(q))
+<i> 130</i>         q = self.out_ln(q)
+<i> 131</i>         features = torch.cat((q, local), -1)
+<i> 132</i>         safe = torch.cat([head(features) for head in self.safety], -1)
+<i> 133</i>         null = torch.zeros_like(command[:, :1])
+<i> 134</i>         if self.training:
+<i> 135</i>             null = (torch.rand_like(null) &lt; .4).to(command)
+<i> 136</i>         cond = self.command_embed(torch.cat((command * (1. - null), null), -1))[:, None]
+<i> 137</i>         im = self.im(q + self.command_gate(cond).sigmoid() * cond).squeeze(-1)
+<i> 138</i>         return safe, im</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 按半段配对构造旋转</a><a href="#fn11">→ 看一次真实更新的先后顺序</a></div>
+</div>
+<div class="unit" id="fn11"><h3><em>13</em>看一次真实更新的先后顺序</h3>
+<div class="signature">train(config, ckpt, stage)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn12" title="把同一份 token 元组送进四次视觉读取">ddp() ↓</a><a class="call" href="#fn4" title="把离线缓存接到规划损失">objectives() ↓</a></div>
+<p>步号先加一再算学习率，前 1,000 步系数 n/1000，之后为 0.001+0.999·(1+cos(π(n−1000)/30920))/2。清梯度、前向、汇总日志、反向，再监测投影和交叉注意力梯度，最后统一裁剪、AdamW、EMA。</p>
+<div class="explain">EMA 的 lerp 权重为 0.001，表示新在线参数占千分之一。步骤 31,920 的余弦自变量刚好为 π。</div>
+<details><summary>对照实现　v5a_train.py · L213–235</summary>
+<div class="file"><a href="../../env/e2e/v5a_train.py">env/e2e/v5a_train.py</a></div>
+<pre><i> 213</i>         for x, y in loader:
+<i> 214</i>             x, y = move(x, device), move(y, device)
+<i> 215</i>             step += 1
+<i> 216</i>             factor = step/warm if step &lt;= warm else .001+.999*.5*(1.+math.cos(math.pi*(step-warm)/(total-warm)))
+<i> 217</i>             opt.param_groups[0][&#x27;lr&#x27;] = lr = cfg[&#x27;lr&#x27;]*factor
+<i> 218</i>             opt.zero_grad(set_to_none=True)
+<i> 219</i>             pred = <a class="call" href="#fn12" title="把同一份 token 元组送进四次视觉读取">ddp</a>(**x)
+<i> 220</i>             losses = <a class="call" href="#fn4" title="把离线缓存接到规划损失">objectives</a>(pred, y, x[&#x27;ego_status&#x27;], v4[&#x27;loss_weights&#x27;])
+<i> 221</i>             loss = sum(losses.values())
+<i> 222</i>             numbers = torch.stack([loss.detach(), *[v.detach() for v in losses.values()]])
+<i> 223</i>             dist.all_reduce(numbers)
+<i> 224</i>             numbers /= 4
+<i> 225</i>             monitor.check_finite(numbers, step, epoch)
+<i> 226</i>             loss.backward()
+<i> 227</i>             vis, plan = norm(visual), norm(planner)
+<i> 228</i>             projection = norm(net.vis_proj.parameters())
+<i> 229</i>             attention = norm([p for n, p in net.named_parameters() if &#x27;.cross.&#x27; in n])
+<i> 230</i>             ratio = vis / plan
+<i> 231</i>             grad = torch.nn.utils.clip_grad_norm_(net.parameters(), cfg[&#x27;grad_clip&#x27;])
+<i> 232</i>             monitor.check_finite(torch.stack([grad, vis, plan, ratio]), step, epoch, &#x27;gradients&#x27;)
+<i> 233</i>             opt.step()
+<i> 234</i>             with torch.no_grad():
+<i> 235</i>                 torch._foreach_lerp_(list(ema.parameters()), list(net.parameters()), 1.-v4[&#x27;ema_decay&#x27;])</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn10">← 评分器为什么不做九点求和</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>样本与初始化</td><td>85,109 帧，4×8，seed 0，3 workers/卡</td><td>按轮号用 NumPy 生成随机排列，再从下一次排列补 11 帧。按 rank::4 分配。共 12×2,660=31,920 步。</td></tr>
+<tr><td>更新</td><td>AdamW 单组 1e−4，WD 0.01，clip 35</td><td>所有规划参数可训练，无图像主干参数组。预热 1,000 步，余弦衰减到 1e−7。EMA 衰减沿用 V4 的 0.999。</td></tr>
+<tr><td>验证</td><td>18,179 帧，214 日志，每轮默认 PDMS</td><td>用未舍入的 EMA 分数选最高轮，并列取早。第 7 轮 18,620 步，验证 PDMS 0.87203。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">navtest 默认 PDMS 0.8795，单阶段 EPDMS 0.8691。视觉主干、输入帧数、深度监督和读取方式同时变化，无法从总分分离 RoPE 的单项贡献。训练入口版本 930a615。</p>
+<div class="links"><a href="v5a_ego3d.md">实验记录 ↗</a><a href="../../env/e2e/v5a_val.py">v5a_val.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/navsim_v5a_ego3d.json</summary>
+<pre>{
+  &quot;planner&quot;: &quot;V5-A&quot;,
+  &quot;v4_config&quot;: &quot;configs/e2e/navsim_v4_kinematic.json&quot;,
+  &quot;v4_ema_sha256&quot;: &quot;bf3a9bdd51140004358631190a221444f2e175cb467eeb8a3398ab182aec5ba3&quot;,
+  &quot;index&quot;: &quot;work_dirs/navsim/navtrain.sqlite&quot;,
+  &quot;manifests&quot;: &quot;work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3&quot;,
+  &quot;work_dir&quot;: &quot;work_dirs/e2e/navsim_v5a_ego3d/eight_cam&quot;,
+  &quot;teachers&quot;: {
+    &quot;dinov3&quot;: &quot;ckpts/v5a/dinov3-timm.safetensors&quot;,
+    &quot;depthpro2&quot;: &quot;ckpts/v5a/depthpro2-s.safetensors&quot;,
+    &quot;dinov3_sha256&quot;: &quot;2a1ec16ae28ffa07bc0ead0241ee7df9fc26451fe6f9f839b7b3afa0a906b040&quot;,
+    &quot;depthpro2_sha256&quot;: &quot;583c4d630779fd231f969c738733624963ad34bd3c29f9c64088257e3436f97c&quot;,
+    &quot;dino_hw&quot;: [448, 784]
+  },
+  &quot;epochs&quot;: 12,
+  &quot;seed&quot;: 0,
+  &quot;per_device_batch_size&quot;: 8,
+  &quot;lr&quot;: 0.0001,
+  &quot;weight_decay&quot;: 0.01,
+  &quot;warmup_steps&quot;: 1000,
+  &quot;grad_clip&quot;: 35.0,
+  &quot;workers&quot;: 3
+}</pre></details>
+<details><summary>图像读取与外参 <small>build_ego3d_cache.py · L102–117</small></summary>
+<div class="file"><a href="../../env/e2e/build_ego3d_cache.py">env/e2e/build_ego3d_cache.py</a></div>
+<pre><i> 102</i> def images(blobs, frame):
+<i> 103</i>     rgb, ks, poses = [], [], []
+<i> 104</i>     for name in CAMERAS:
+<i> 105</i>         cam = frame[&#x27;cams&#x27;][name]
+<i> 106</i>         image = cv2.imread(str(blobs / cam[&#x27;data_path&#x27;]))
+<i> 107</i>         if image is None or image.shape[:2] != (1080, 1920):
+<i> 108</i>             raise ValueError(cam[&#x27;data_path&#x27;])
+<i> 109</i>         k = np.array(cam[&#x27;cam_intrinsic&#x27;], dtype=np.float64)
+<i> 110</i>         maps = rectify(image.shape[:2], tuple(k.ravel()), tuple(np.ravel(cam[&#x27;distortion&#x27;])))
+<i> 111</i>         rgb.append(cv2.cvtColor(cv2.remap(image, *maps, cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB))
+<i> 112</i>         ks.append(scale_intrinsics(k, image.shape[:2], rgb[-1].shape[:2]))
+<i> 113</i>         pose = np.eye(4)
+<i> 114</i>         pose[:3, :3] = cam[&#x27;sensor2lidar_rotation&#x27;]
+<i> 115</i>         pose[:3, 3] = cam[&#x27;sensor2lidar_translation&#x27;]
+<i> 116</i>         poses.append(pose)
+<i> 117</i>     return rgb, np.stack(ks), np.stack(poses)</pre></details>
+<details><summary>双教师初始化 <small>build_ego3d_cache.py · L120–136</small></summary>
+<div class="file"><a href="../../env/e2e/build_ego3d_cache.py">env/e2e/build_ego3d_cache.py</a></div>
+<pre><i> 120</i> class FrozenDualTeacherExtractor(nn.Module):
+<i> 121</i>     def __init__(self, spec, device):
+<i> 122</i>         super().__init__()
+<i> 123</i>         import timm
+<i> 124</i>         import depth_pro_2
+<i> 125</i>         from safetensors.torch import load_file
+<i> 126</i>         self.hw = tuple(spec[&#x27;dino_hw&#x27;])
+<i> 127</i>         self.dino = timm.create_model(&#x27;vit_small_patch16_dinov3.lvd1689m&#x27;,
+<i> 128</i>                                       pretrained=False, num_classes=0, dynamic_img_size=True)
+<i> 129</i>         self.dino.load_state_dict(load_file(spec[&#x27;dinov3&#x27;]), strict=True)
+<i> 130</i>         preset = asdict(depth_pro_2.PRESETS[&#x27;depthpro2-s&#x27;])
+<i> 131</i>         self.depth = depth_pro_2.DepthPro2(**{key: preset[key] for key in (
+<i> 132</i>             &#x27;backbone_preset&#x27;, &#x27;reassembled_blocks&#x27;, &#x27;cross_frame_blocks&#x27;, &#x27;dims_reassemble&#x27;,
+<i> 133</i>             &#x27;dim_decoder&#x27;)}, fov=False, precision=torch.bfloat16)
+<i> 134</i>         self.depth.load_state_dict(load_file(spec[&#x27;depthpro2&#x27;]), strict=True)
+<i> 135</i>         self.to(device).eval().requires_grad_(False)
+<i> 136</i>         self.device = device</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>

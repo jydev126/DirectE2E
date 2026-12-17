@@ -6,6 +6,58 @@
 启动前核对设备选择；`CUDA_VISIBLE_DEVICES` 遮罩后的逻辑编号从 0 开始，
 而 `--gpus`、回放服务 `--devices` 会为子进程重新设置物理设备，不能仅依赖外层遮罩。
 
+## RTX 5090 环境
+
+在 `ssh 5090` 的新会话中执行以下命令。每次启动 Python 前都要先加载环境，
+已加载旧驱动库的 Python 进程需重新启动。
+
+```bash
+cd /ada/yjy/DirectE2E
+source env/cuda5090-env.sh && uv pip check --python .venv-5090/bin/python
+```
+
+[cuda5090-env.sh](cuda5090-env.sh) 按 `/sys/module/nvidia/version` 选择宿主机
+的 CUDA 驱动、PTX JIT 和 NVVM 库，通过用户目录中的版本化软链优先加载。
+若脚本报缺库，先核对 Pod 的驱动挂载。仅激活虚拟环境仍会用到容器的 580 兼容库。
+
+本次补装的直接依赖清单位于服务器 `work_dirs/cuda5090/requirements.in`，
+`before.txt` 固定原有 Torch、CUDA 等包，`after.txt` 记录安装后版本。
+在相同的 cu128 基础环境上需要重装这些依赖时，先检查解析计划，确认不替换原有包：
+
+```bash
+uv pip install --dry-run --python .venv-5090/bin/python \
+  --index-url https://mirrors.aliyun.com/pypi/simple \
+  -c work_dirs/cuda5090/before.txt -r work_dirs/cuda5090/requirements.in
+```
+
+去掉 `--dry-run` 执行安装。复查 NCCL 时，先确认目标卡空闲，
+再依次用 `1`、`2`、`8` 作为进程数运行以下命令。脚本会在通信前核验设备节点及 UUID。
+
+```bash
+OMP_NUM_THREADS=1 python -m torch.distributed.run --standalone --nproc-per-node=1 work_dirs/cuda5090/verify.py
+```
+
+### 5090 八卡 V4 复核
+
+在 `ssh 5090` 的项目根目录执行。第一条只查输入哈希，第二条使用全部 8 张空闲卡，
+在 `work_dirs/cuda5090/v4/verify-*/` 新建输出。原验证证据在同级 `eight/`。
+
+```bash
+bash work_dirs/cuda5090/v4/recheck.sh --check
+bash work_dirs/cuda5090/v4/recheck.sh
+```
+
+该入口在服务器 `work_dirs/cuda5090/v4/` 下维护专用运行环境。它加载
+`env/cuda5090-env.sh`、`packages/` 的 MMCV 1.6.1 / MMDetection 2.26.0 / MMSegmentation 0.29.1、
+`devkit/` 的 NAVSIM 兼容依赖及共享只读 NAVSIM、nuPlan 源码。
+`prepare.py` 生成 `native/`，仅导入 V4 所需模块、提取原 EMA 函数并延迟导入旧 BEVPool 扩展。
+V4 走原生 NativeLSS。索引使用哈希核验过的只读副本 `navtrain.sqlite`。
+
+`eight/probe.py` 核验设备和 UUID，严格加载第 8 轮 EMA 做固定 256 帧回归，
+随后从 nuImages 初始化做 8×4 的 3 个训练更新。`eight/score.py` 在 CPU 上对两端所选轨迹重新评分。
+原 `v4_train.py` 锁定 PPU 四卡和既有输出目录。正式 5090 作业需使用独立八卡启动入口、设备核验及新输出目录，
+按项目规范先做 100 步门禁。不要用原 PPU 启动器在 5090 上开训。
+
 ## 当前 PPU 服务器环境
 
 ```bash

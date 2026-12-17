@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V4 · nuScenes · 用三秒标注微调四秒控制器 | DirectE2E</title>
+<style>
+:root{--ink:#152f44;--t:#006f63;--muted:#516779;--line:#d9e3e6;--sea:#e5f4ee;--pale:#f4f7f8;--mono:ui-monospace,"DejaVu Sans Mono",monospace;scroll-padding-top:70px}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#fff;font:16px/1.85 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:var(--t);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible{outline:3px solid #eb9c44}header{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);background:#fff}header>div,.layout{display:flex;max-width:1310px;margin:auto;padding:0 4vw;gap:5vw}header>div{align-items:center;height:58px;gap:18px}header a:first-child{font-weight:800;letter-spacing:-.5px;font-size:20px;color:var(--ink)}header small{letter-spacing:.1em}header a:last-child{margin-left:auto;font-size:14px}#meter{position:absolute;padding:0;max-width:none;bottom:-1px;left:0;height:3px;background:#038674}
+aside{flex:0 0 196px;align-self:flex-start;padding:25px 0 28px;position:sticky;top:58px;max-height:calc(100vh - 58px);overflow:auto;scrollbar-width:thin}
+nav b{display:block;font:600 12px/2 var(--mono);letter-spacing:.1em;color:#627888;margin-top:9px}nav a{display:block;font-size:14px;line-height:1.55;padding:5px 10px;color:#3e5567;border-left:2px solid var(--line)}nav a[aria-current],nav a:hover{background:var(--sea);border-color:var(--t);color:var(--t);font-weight:650;text-decoration:none}main{flex:1;max-width:910px;min-width:0;margin:auto;padding:46px 0}small,figcaption{color:var(--muted);font-size:13px}strong{font-weight:680}em{font:600 13px/1.4 var(--mono);color:var(--t);letter-spacing:.04em}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.35;letter-spacing:-.035em;margin:14px 0}h2{font-size:23px;line-height:1.5;margin:0 0 14px}h2 em{margin-right:14px;vertical-align:middle}p{margin:10px 0 16px}.lead{font-size:18px;color:#284457}.meta,.lineage,.links,footer,.toc{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 20px}.meta{align-items:center}.meta span{background:var(--ink);color:#fff;font:600 14px var(--mono);padding:6px 11px;border-radius:4px}.meta small{font:13px var(--mono);margin-left:auto}
+.cfg{font:13px/1.6 var(--mono);margin-bottom:25px}.lineage{font-size:14px;font-weight:650}.base{padding:16px 20px;background:var(--pale);border-left:3px solid #9bb5c1;font-size:15px}.base p{margin:5px 0 0}.toc{margin:20px 0;font-size:14px}.toc a{border-bottom:1px dotted #90b5ad}
+section{padding:30px 0 20px;border-top:1px solid var(--line)}section:first-of-type{padding-bottom:30px}figure{border:1px solid var(--line);border-radius:10px;margin:20px 0;padding:20px}figure>strong{display:block;font-size:15px;margin-bottom:18px}figcaption{margin-top:15px;line-height:1.7}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.flow>div{position:relative;min-width:0;padding:14px 13px;background:#eef3f7;border-radius:7px}.flow strong,.flow small{display:block;line-height:1.5;margin-top:6px}.flow>div:nth-child(3){background:var(--sea)}.flow>div:last-child{background:var(--ink);color:white}.flow>div:last-child small,.flow>div:last-child em{color:#bdece2}.flow>div:not(:last-child)::after{position:absolute;content:"→";top:43%;right:-18px;color:#56798a;font:17px var(--mono)}
+.grad{border:1px dashed #7eb2aa;color:#11594f;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}.grad b{margin-right:10px}.table{overflow-x:auto;margin:18px 0}table{width:100%;font-size:14px;line-height:1.7;border-collapse:collapse;table-layout:fixed}th,td{border-bottom:1px solid var(--line);text-align:left;vertical-align:top;padding:11px 13px}th{background:#eaf0f3;color:#254357;font-size:13px}th:first-child{width:21%}th:nth-child(2){width:30%}td:first-child{font-weight:650}td:nth-child(2){color:#005e58}tr:hover td{background:#f6faf9}
+code,.eq,pre,s{font: .9em/1.75 var(--mono)}code{color:#035e56;background:#eaf5f1;padding:1px 4px;border-radius:4px}.eq{background:#142f40;color:#f1fbfa;padding:15px 20px;border-radius:8px;margin:17px 0;white-space:pre-wrap}.eq>div+div{margin-top:5px}.note{padding:14px 18px;background:#fff7e8;border-left:3px solid #cb892d;font-size:15px}
+svg{display:block;width:100%;max-height:325px}svg text{font-family:system-ui,sans-serif}.bars>div{display:grid;grid-template-columns:minmax(84px,25%) 1fr 78px;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars i,.bars b{height:12px;display:block;border-radius:3px;background:#eaf0f3}.bars b{background:#5390ac}.bars>div:last-child b{background:#008572}s{text-decoration:none;text-align:right}.strip{display:flex;gap:3px}.strip div{padding:13px 6px;text-align:center;font-size:14px;line-height:1.6;background:#e2edf4;color:#25495d}.strip span{display:block;font-size:13px}.strip div:nth-child(even){background:var(--sea);color:#006458}.strip div:last-child{background:#214456;color:white}
+.matrix{display:grid;grid-template-columns:1.4fr repeat(var(--n),1fr);text-align:center;gap:4px;font-size:13px}.matrix div{align-content:center}.cell{background:#f0f3f5;color:#627582;padding:7px 0;border-radius:3px}.c1{background:#c9ebdf;color:#005044;font-weight:bold}.c2{background:#faedcc;color:#7b5000}.c3{background:#e1ebf5;color:#29587b}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-size:14px;font-weight:600}summary small{font-weight:400;margin-left:7px}.file{font:13px/1.6 var(--mono);margin:10px 0}pre{font-size:13px;padding:15px;background:var(--pale);overflow:auto;max-height:440px;white-space:pre}pre i{font-style:normal;color:#637e91;margin-right:8px;user-select:none}footer{justify-content:space-between;border-top:1px solid var(--line);padding-top:25px}.links,footer{font-size:14px}.toggle{display:none}
+@media(max-width:1050px){aside{flex-basis:168px}header>div,.layout{padding:0 3vw;gap:3vw}.flow>div{padding:12px 9px}.flow strong{font-size:15px}}
+@media(max-width:900px){.toggle{display:inline;font-size:14px}.layout{display:block}aside{position:static;display:none;max-height:none}aside:target{display:block}nav{columns:2;column-gap:14px}nav b{break-after:avoid}main{padding-top:27px}header small{display:none}}
+@media(max-width:630px){body{font-size:15px}.layout,header>div{padding:0 5vw}.lead{font-size:16px}h2{font-size:20px}section{padding:24px 0 14px}.flow{grid-template-columns:1fr;gap:15px}.flow>div{display:grid;align-items:center;grid-template-columns:28px 35% 1fr;gap:6px}.flow>div:not(:last-child)::after{content:"↓";top:auto;right:auto;bottom:-15px;left:15px}.flow strong,.flow small{margin:0}.table table,.table tbody,.table td,.table tr{display:block}.table thead{display:none}td{padding:5px 10px;border:0}td:first-child{background:var(--pale);padding:8px 10px}td:nth-child(2){font-weight:600;padding-top:9px}td:last-child{padding-bottom:14px}figure{padding:14px 10px}.matrix,.strip div,.strip span{font-size:12px}.strip div{padding:9px 3px}.bars>div{gap:7px;font-size:12px;grid-template-columns:28% 1fr 60px}.eq{font-size:12px;padding:12px}.base{padding:13px}.meta{gap:10px}header a:first-child{font-size:17px}.toc{gap:6px 14px}svg{min-width:510px}figure:has(svg){overflow-x:auto}figure:has(svg)>strong:after{content:"　横滑查看";color:#53707a;font-size:12px;font-weight:400}}
+@media print{header,aside,.toc,footer,#source{display:none}.layout{display:block;padding:0}main{padding:0;max-width:none}body{font-size:10pt}section{padding:15px 0}figure,tr,.flow,.eq,.base,.grad{break-inside:avoid}h2{break-after:avoid}td,th{font-size:9pt}*{print-color-adjust:exact}}
+
+h3{font-size:19px;line-height:1.5;margin:28px 0 8px}h3 em{color:#6a8292;margin-right:10px}.explain{color:#005f55;font-size:15px;padding-left:16px;border-left:3px solid #8acbbd;margin:13px 0}.explain p{margin:7px 0}.unit{padding:5px 0 15px;border-bottom:1px solid var(--line)}.unit details{border:0}.unit summary{color:#006f63}.unit details[open] summary{color:#536b7b}.unit pre{margin-bottom:0}.lab{padding:20px;border:1px solid #b7d7cf;border-radius:8px}.lab label{display:grid;grid-template-columns:35% 1fr 57px;gap:12px;align-items:center;font-size:14px;margin:10px 0}.lab input{min-width:0;width:100%;accent-color:#007768}.lab b{font:14px var(--mono);text-align:right}.lab output{display:block;background:#12384a;padding:16px 20px;white-space:pre;overflow-x:auto;color:#e4fcf4;margin-top:16px;font:14px/1.9 var(--mono);border-radius:6px}.lab button{background:#fff;border:1px solid #7fb6af;padding:5px 12px;cursor:pointer;color:#006359;border-radius:5px}.lab small{display:block;margin:12px 0}nav a{padding:7px 10px}.unit h3{margin-top:17px}.file{color:#607080}
+@media(max-width:630px){.lab{padding:12px}.lab output{font-size:12px;padding:12px}.lab label{gap:7px}.lab b{font-size:12px}}
+@media print{aside, .lab button, .lab input{display:none}.unit details{display:none}.lab{break-inside:avoid}.lab output{color:black;background:white}}
+main{padding-top:26px}.meta strong{color:#506777;font-size:14px}.cfg{margin:14px 0 25px}#flow{padding:2px 0 24px;border-top:0}.arch{padding:16px 18px;background:linear-gradient(0deg,#fff,#f9fcfd);margin:15px 0}#flow .arch{margin-top:4px}.arch svg{max-height:none;width:100%;min-width:720px}.gwrap{overflow-x:auto}.ghead,.gkey{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.ghead{justify-content:space-between}.ghead strong{font-size:17px}.direction{cursor:pointer;background:#fff;border:1px solid #82b5a9;border-radius:6px;padding:6px 11px;color:#006258;font-size:13px}.direction[aria-pressed=true]{color:#8d1a57;border-color:#bd8fab}.gkey{font-size:13px;margin:7px 0}.gkey span:before{content:"";display:inline-block;width:11px;height:11px;background:#839bae;border-radius:3px;margin-right:5px}.gkey span:nth-child(2):before{background:#319887}.gkey span:nth-child(3):before{background:#c78e3a}.gkey span:nth-child(4):before{background:#9970bf}.dirnote{font-size:13px;color:#4b6274;margin-bottom:6px}.arch .stop{stroke-dasharray:6 4}.arch.reverse .stop,.arch.reverse .fixed{opacity:.09}.arch.reverse .node.I,.arch.reverse .node.D{opacity:.4}.arch.reverse .diff{stroke:#ad397a;stroke-width:2.6;marker-end:none}.arch.reverse .dirnote{color:#962861}.node:hover rect,.node:focus rect{stroke:#206cb1;stroke-width:3}.node:hover,.node:focus{opacity:1!important}.arch details{border:0;padding:8px 0 0}.arch summary{font-size:13px;color:#577183}.unit:target{box-shadow:inset 3px 0 var(--t);padding-left:16px}.unit .signature{font:13px/1.7 var(--mono);background:#eaf3f7;color:#234d66;padding:10px 14px;border-radius:5px}.fnlinks{font-size:13px;display:flex;gap:6px 16px;margin-top:7px;flex-wrap:wrap}.route{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.route a{min-width:0;display:flex;gap:12px;padding:10px;background:#f4f8fa;line-height:1.55;border-radius:6px}.route a div{min-width:0}.route b{font-size:14px;color:var(--ink)}.route span{font:13px var(--mono);color:#637e91;margin-top:4px}.route code{display:block;font-size:12px;background:none;padding:0}.route a:hover{background:var(--sea)}pre.pseudo{background:var(--ink);color:#e0f7ef;border-radius:8px;max-height:none;font-size:14px;line-height:1.85}.arch svg text{font-family:"Noto Sans CJK SC",sans-serif}
+@media(max-width:760px){.route{grid-template-columns:1fr}.arch{padding:10px}.ghead{gap:6px}.arch svg{min-width:765px}.ghead strong{font-size:15px}.dirnote:after{content:" 左右滑动看全图。"}.lab output{white-space:pre-wrap}.meta strong{font-size:13px}.gkey{gap:7px;font-size:12px}}
+@media print{.arch{break-inside:avoid}.arch svg{width:100%;min-width:0;max-height:220mm}.ghead button,.arch details,.fnlinks{display:none}.route{grid-template-columns:1fr 1fr}}
+
+.callees{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;margin:10px 0 15px;font-size:13px}
+.callees b{color:#5d7382;font-weight:500}.call{font-family:var(--mono);overflow-wrap:anywhere}
+.callees .call{border:1px solid #bdded8;border-radius:4px;background:#f0f9f6;color:#006258;padding:2px 7px;font-size:12px}
+pre a.call{color:#006258;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+pre a.call:hover,.callees a.call:hover,pre a.call:focus,.callees a.call:focus{background:#006258;color:white}
+pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{background:#006258;color:white;padding:3px 6px;border-radius:4px}
+@media print{.callees{display:none}}
+</style>
+</head>
+<body id="top">
+<header><div><a href="#top">DirectE2E</a><small>训练设计手册</small><a class="toggle" href="#models">本页目录</a><a href="../README.md">报告索引 ↗</a></div>
+<div id="meter"></div>
+</header>
+
+<div class="layout">
+<aside id="models"><nav aria-label="本页章节"><a href="#flow">SVG 架构总图</a><a href="#trace">函数调用导航</a><a href="#s1">数据适配层</a><a href="#s2">平移为什么要扣掉起点</a><a href="#s3">三种时间窗口</a><a href="#lab">数值推演</a><a href="#walk">函数逐段精读</a><a href="#train">训练设置</a><a href="#source">配置与源码</a></nav>
+</aside>
+
+<main>
+<div class="meta"><span>V4 · nuScenes</span><em>nuScenes</em><strong>nuScenes 全网微调</strong></div>
+
+<h1>用三秒标注微调四秒控制器</h1>
+
+<p class="lead">保持原控制器的时间轴和评分规则，把另一个数据集的六摄输入、CAN 状态与传感器位移标签接入同一个可微系统。关键是选对监督参考点。</p>
+
+<section id="flow">
+<figure class="arch" id="maingraph"><div class="ghead"><strong>train_nuscenes_v4 · 六摄适配与双参考点监督</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 888" role="group" aria-label="train_nuscenes_v4 · 六摄适配与双参考点监督" xmlns="http://www.w3.org/2000/svg"><defs><marker id="maindiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="mainfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="mainstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="mainback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M470 81 C470 110 234 94 234 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M735 81 C735 110 276 94 276 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M777 81 C777 110 727 94 727 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M183 81 C183 110 643 94 643 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><path d="M410.0 159.0 H528.0" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 195 C685 224 470 208 470 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M407 309 C407 338 183 322 183 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M491 309 C491 338 470 322 470 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M533 309 C533 338 756 322 756 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M183 423 C183 452 183 436 183 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 423 C470 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 423 C756 452 756 436 756 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M183 537 C183 566 643 550 643 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 537 C470 566 685 550 685 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M756 537 C756 566 727 550 727 578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M449 309 V322 H15 V566 H276 V578" class="stop" stroke="#b6791f" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainstop)"/><path d="M213 195 V216 H28 V558 H234 V578" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 651 C255 680 428 664 428 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M685 651 C685 680 512 664 512 692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M255 195 V208 H925 V680 H470 V692" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#maindiff)"/><path d="M470 765 C470 794 470 778 470 806" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#mainfixed)"/><a href="#fn1" class="node I" aria-label="CAN、场景与原始行 · 先锁定状态时间戳，再生成训练行"><title>CAN、场景与原始行 · 先锁定状态时间戳，再生成训练行</title><rect x="50.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="183" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">CAN、场景与原始行</text><text x="183" y="63" font-size="14" text-anchor="middle" fill="#1f4763">vx / vy / ax / ay</text></a><a href="#fn2" class="node I" aria-label="六摄、标定和命令 · 让相机样本和传感器样本共用同一索引"><title>六摄、标定和命令 · 让相机样本和传感器样本共用同一索引</title><rect x="337.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">六摄、标定和命令</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#1f4763">4 × 6 · 3 类重排</text></a><a href="#fn3" class="node I" aria-label="V4 第 8 轮 EMA · 严格加载原视觉与控制参数"><title>V4 第 8 轮 EMA · 严格加载原视觉与控制参数</title><rect x="623.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">V4 第 8 轮 EMA</text><text x="756" y="63" font-size="14" text-anchor="middle" fill="#1f4763">严格校验权重与 z₀</text></a><a href="#fn3" class="node M" aria-label="NuScenesE2EPlanner · 严格加载原视觉与控制参数"><title>NuScenesE2EPlanner · 严格加载原视觉与控制参数</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">NuScenesE2EPlanner</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">六摄 BEV 与当前深度</text></a><a href="#fn3" class="node M" aria-label="原控制规划器 · 严格加载原视觉与控制参数"><title>原控制规划器 · 严格加载原视觉与控制参数</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">原控制规划器</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#00594f">沿用全部规划参数</text></a><a href="#fn6" class="node M" aria-label="四次积分 · 同一层组装车体和传感器两套视图"><title>四次积分 · 同一层组装车体和传感器两套视图</title><rect x="315.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">四次积分</text><text x="470" y="291" font-size="14" text-anchor="middle" fill="#00594f">初始轨 + 三层控制更新</text></a><a href="#fn4" class="node M" aria-label="sensor_displacement · 把一个 [B,2] 偏移广播到 64×6 个姿态"><title>sensor_displacement · 把一个 [B,2] 偏移广播到 64×6 个姿态</title><rect x="50.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">sensor_displacement</text><text x="183" y="405" font-size="14" text-anchor="middle" fill="#00594f">前 6 点换到 LiDAR</text></a><a href="#fn5" class="node M" aria-label="后轴轨迹 · 反变换专家，再插到道路时间轴"><title>后轴轨迹 · 反变换专家，再插到道路时间轴</title><rect x="337.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="470" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">后轴轨迹</text><text x="470" y="405" font-size="14" text-anchor="middle" fill="#00594f">车辆 6 点 · 道路 15 点</text></a><a href="#fn6" class="node M" aria-label="完整四秒控制 · 同一层组装车体和传感器两套视图"><title>完整四秒控制 · 同一层组装车体和传感器两套视图</title><rect x="623.0" y="352" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="756" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">完整四秒控制</text><text x="756" y="405" font-size="14" text-anchor="middle" fill="#00594f">8 个节点</text></a><a href="#fn6" class="node L" aria-label="重建与伪轨 · 同一层组装车体和传感器两套视图"><title>重建与伪轨 · 同一层组装车体和传感器两套视图</title><rect x="50.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="183" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">重建与伪轨</text><text x="183" y="519" font-size="14" text-anchor="middle" fill="#603887">以传感器位移匹配</text></a><a href="#fn6" class="node L" aria-label="道路与车辆 · 同一层组装车体和传感器两套视图"><title>道路与车辆 · 同一层组装车体和传感器两套视图</title><rect x="337.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">道路与车辆</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">参考 GT 逆变换</text></a><a href="#fn6" class="node L" aria-label="平滑 · 同一层组装车体和传感器两套视图"><title>平滑 · 同一层组装车体和传感器两套视图</title><rect x="623.0" y="466" width="266" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="756" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">平滑</text><text x="756" y="519" font-size="14" text-anchor="middle" fill="#603887">保留末两节点</text></a><a href="#fn6" class="node M" aria-label="独立评分器 · 同一层组装车体和传感器两套视图"><title>独立评分器 · 同一层组装车体和传感器两套视图</title><rect x="100.0" y="580" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">独立评分器</text><text x="255" y="633" font-size="14" text-anchor="middle" fill="#00594f">安全用后轴，模仿用 LiDAR</text></a><a href="#fn8" class="node L" aria-label="objective · 区分日志同步、梯度同步和移动平均"><title>objective · 区分日志同步、梯度同步和移动平均</title><rect x="530.0" y="580" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="685" y="608" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">objective</text><text x="685" y="633" font-size="14" text-anchor="middle" fill="#603887">三种时间窗汇合</text></a><a href="#fn8" class="node L" aria-label="六项总损失 · 区分日志同步、梯度同步和移动平均"><title>六项总损失 · 区分日志同步、梯度同步和移动平均</title><rect x="315.0" y="694" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="722" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">六项总损失</text><text x="470" y="747" font-size="14" text-anchor="middle" fill="#603887">加入当前深度与评分</text></a><a href="#fn9" class="node O" aria-label="末轮 EMA 与 BN 重估 · 恢复 EMA 的归一化统计"><title>末轮 EMA 与 BN 重估 · 恢复 EMA 的归一化统计</title><rect x="315.0" y="808" width="310" height="70" rx="9" fill="#1a4059" stroke="#1a4059" stroke-width="1.4"/><text x="470" y="836" font-size="17" font-weight="650" text-anchor="middle" fill="#ffffff">末轮 EMA 与 BN 重估</text><text x="470" y="861" font-size="14" text-anchor="middle" fill="#cee9f4">2,244 次参数更新</text></a></svg>
+</div>
+<figcaption>初始权重来自 NAVSIM，所有可训练参数参与微调。评分器看完整候选，只有计算标签时按可用未来长度切分。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;CAN、场景与原始行&lt;br/&gt;vx / vy / ax / ay&quot;]
+    b[&quot;六摄、标定和命令&lt;br/&gt;4 × 6 · 3 类重排&quot;]
+    c[&quot;V4 第 8 轮 EMA&lt;br/&gt;严格校验权重与 z₀&quot;]
+    d[&quot;NuScenesE2EPlanner&lt;br/&gt;六摄 BEV 与当前深度&quot;]
+    e[&quot;原控制规划器&lt;br/&gt;沿用全部规划参数&quot;]
+    f[&quot;四次积分&lt;br/&gt;初始轨 + 三层控制更新&quot;]
+    g[&quot;sensor_displacement&lt;br/&gt;前 6 点换到 LiDAR&quot;]
+    h[&quot;后轴轨迹&lt;br/&gt;车辆 6 点 · 道路 15 点&quot;]
+    i[&quot;完整四秒控制&lt;br/&gt;8 个节点&quot;]
+    j[&quot;重建与伪轨&lt;br/&gt;以传感器位移匹配&quot;]
+    k[&quot;道路与车辆&lt;br/&gt;参考 GT 逆变换&quot;]
+    l[&quot;平滑&lt;br/&gt;保留末两节点&quot;]
+    m[&quot;独立评分器&lt;br/&gt;安全用后轴，模仿用 LiDAR&quot;]
+    n[&quot;objective&lt;br/&gt;三种时间窗汇合&quot;]
+    o[&quot;六项总损失&lt;br/&gt;加入当前深度与评分&quot;]
+    p[&quot;末轮 EMA 与 BN 重估&lt;br/&gt;2,244 次参数更新&quot;]
+    b --&gt; d
+    c --&gt; d
+    c --&gt; e
+    a --&gt; e
+    d --&gt; e
+    e --&gt; f
+    f --&gt; g
+    f --&gt; h
+    f --&gt; i
+    g --&gt; j
+    h --&gt; k
+    i --&gt; l
+    j --&gt; n
+    k --&gt; n
+    l --&gt; n
+    f -.-&gt; m
+    d --&gt; m
+    m --&gt; o
+    n --&gt; o
+    d --&gt; o
+    o --&gt; p</pre></details>
+</figure>
+
+<div class="grad"><b>梯度路径</b>位移变换保留航向梯度。道路和碰撞在车身参考点计算，位移监督在 LiDAR 参考点计算，评分头断开候选坐标。完整四秒控制平滑仍回传。</div>
+</section>
+
+<div class="base"><div class="lineage"><small>设计来源</small><a href="kinematic.html">V4 · 运动学控制规划</a><a href="../v2_direct_e2e/nuscenes_depth.html">V2 · nuScenes · nuScenes Depth</a></div>
+<p>完整加载 NAVSIM V4 第 8 轮 EMA，包括控制锚与评分器。数据读取和标定基于 nuScenes Depth。适配配置见 nuscenes_v4_kinematic.json，训练日程由本页三轮微调配置定义。</p>
+</div>
+
+<div class="cfg"><a href="../../configs/e2e/nuscenes_v4_finetune.json">configs/e2e/nuscenes_v4_finetune.json</a></div>
+
+<section id="trace"><h2>从模块跳到函数</h2>
+
+<p>按数据准备、模型调用与返回值的使用顺序阅读。点击函数进入逐段精读，带版本名的条目跳到该模块首次展开的位置。张量中的 B 代表本卡样本数。展开实现可沿带下划线的调用进入下一级，浏览器后退可回到调用点。</p>
+
+<div class="route"><a href="#fn1"><span>01</span><div><b>先锁定状态时间戳，再生成训练行</b><code>prepare</code></div>
+</a><a href="#fn2"><span>02</span><div><b>让相机样本和传感器样本共用同一索引</b><code>Scenes.__getitem__</code></div>
+</a><a href="#fn3"><span>03</span><div><b>严格加载原视觉与控制参数</b><code>model_and_identity</code></div>
+</a><a href="#fn7"><span>04</span><div><b>重新建立优化器和 EMA 副本</b><code>train</code></div>
+</a><a href="#fn10"><span>05</span><div><b>从训练循环跳进 objective 的三个返回值</b><code>objective</code></div>
+</a><a href="../v2_direct_e2e/nuscenes_depth.html#fn7"><span>06</span><div><b>V2 · nuScenes · 让一次前向同时服务规划和深度</b><code>NuScenesE2EPlanner.encode_bev</code></div>
+</a><a href="kinematic.html#fn4"><span>07</span><div><b>V4 · 把扰动条件和真实初值分开</b><code>V4PlannerHead.generate</code></div>
+</a><a href="#fn4"><span>08</span><div><b>把一个 [B,2] 偏移广播到 64×6 个姿态</b><code>sensor_displacement</code></div>
+</a><a href="#fn5"><span>09</span><div><b>反变换专家，再插到道路时间轴</b><code>references</code></div>
+</a><a href="#fn11"><span>10</span><div><b>分别展开新地图地址与车辆有效位</b><code>vehicles</code></div>
+</a><a href="#fn6"><span>11</span><div><b>同一层组装车体和传感器两套视图</b><code>losses</code></div>
+</a><a href="#fn12"><span>12</span><div><b>为何安全标签只裁两套位置序列</b><code>targets</code></div>
+</a><a href="#fn8"><span>13</span><div><b>区分日志同步、梯度同步和移动平均</b><code>train</code></div>
+</a><a href="#fn9"><span>14</span><div><b>恢复 EMA 的归一化统计</b><code>_recalibrate_ema_bn</code></div>
+</a></div>
+<h3>一次更新的伪代码</h3>
+<pre class="pseudo">model = strict_load_v4_ema_with_six_camera_encoder()
+x, y = scenes[active_row]
+pred = model(x, return_details=True)
+ref = references(y)                           # LiDAR → 后轴
+for layer in pred.layers:
+    xy = sensor_displacement(layer.traj_8[:, :, :6], y.offset)
+    save_converted(xy, diff_from_zero(xy), layer.heading[:, :, :6])
+    physical_terms(layer.traj_20[:, :, :15], layer.traj_8[:, :, :6], ref)
+    control_costs(layer)                       # 不截掉末两节点
+raw = combine_with_rec_and_scorer(pred, converted, y)
+total = weighted_sum(raw) + compute_depth_loss(y.gt_depth, pred.depth)
+update_online_then_ema(total)
+if last_epoch_finished: recalibrate_nonbackbone_BN(ema, train_loader, 32)</pre><p class="note">用偏移 r=0 的合成数据先验证两个参考点退化为同一位置。再用非零 r 和恒定转角检查正、逆变换互相抵消。匹配初轨也必须经过相同的正向转换。</p>
+</section>
+
+<section id="s1"><h2><em>01</em>数据适配层</h2>
+<p>共享主干按相机并入批维，不需要将首层从八摄改成六摄。保留原四维命令 MLP，将 nuScenes 三分类重排再补零。按时间戳重建当前状态，以便积分器的初速有明确来源。</p>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>图像与状态</td><td>[B,4,6,3,256,704]，ego [B,4]</td><td>优先取不晚于当前且相差 ≤100 ms 的 CAN pose。场景首帧允许已附到该帧且晚 ≤50 ms 的首条 CAN，核对其字段一致。</td></tr>
+<tr><td>缺失回退</td><td>训练 597 帧缺 CAN</td><td>用历史位置差转回当前车体系，纵向分量除以真实时间差，只填 vx。没有上一帧的 15 个场景首帧取零。</td></tr>
+<tr><td>导航</td><td>cmd₄=(cmd₀,cmd₂,cmd₁,0)</td><td>重排为左、直、右、其他，沿用由未来末点产生的命令。属于带条件的开环任务。</td></tr>
+<tr><td>几何</td><td>offset [B,2]</td><td>取 lidar2ego_translation 的 xy，逐样本保留安装位置。</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="s2"><h2><em>02</em>平移为什么要扣掉起点</h2>
+<p>若后轴位置为 p，航向 θ，传感器在车体系的位置 r，则其终点在初始车体系内是 p+R(θ)r。标签是相对初始传感器的位移，因此还需减去初始 r。</p>
+<figure class="arch" id="unitgraph"><div class="ghead"><strong>sensor_displacement 与 references · 两条相反的变换</strong><button type="button" class="direction" aria-pressed="false">查看反向传播</button></div>
+
+ <div class="gkey"><span>输入与标签</span><span>可微计算</span><span>冻结或截断</span><span>损失</span></div>
+
+ <div class="dirnote">点击节点跳转到模块或函数。实线传递数据，金色虚线表示梯度在这里截断。</div>
+
+ <div class="gwrap"><svg viewBox="0 0 940 546" role="group" aria-label="sensor_displacement 与 references · 两条相反的变换" xmlns="http://www.w3.org/2000/svg"><defs><marker id="unitdiff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#167d71"/></marker><marker id="unitfixed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#879bb0"/></marker><marker id="unitstop" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#b6791f"/></marker><marker id="unitback" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0 L5.5 3 L0 6z" fill="#ad397a"/></marker></defs><path d="M141 81 C141 110 234 94 234 122" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M449 81 C449 110 276 94 276 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M491 81 C491 110 664 94 664 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M735 81 C735 110 706 94 706 122" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M255 195 C255 224 276 208 276 236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M183 81 V94 H15 V224 H234 V236" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M777 81 V94 H925 V224 H706 V236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M685 195 C685 224 664 208 664 236" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M255 309 C255 338 255 322 255 350" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 309 C685 338 685 322 685 350" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M255 423 C255 452 470 436 470 464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><path d="M685 423 C685 452 512 436 512 464" class="fixed" stroke="#879bb0" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitfixed)"/><path d="M225 81 V102 H28 V444 H428 V464" class="diff" stroke="#167d71" stroke-width="2.1" stroke-linejoin="round" fill="none" marker-end="url(#unitdiff)"/><a href="#fn4" class="node M" aria-label="后轴预测 p、θ · 把一个 [B,2] 偏移广播到 64×6 个姿态"><title>后轴预测 p、θ · 把一个 [B,2] 偏移广播到 64×6 个姿态</title><rect x="50.0" y="10" width="266" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="183" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">后轴预测 p、θ</text><text x="183" y="63" font-size="14" text-anchor="middle" fill="#00594f">[B,64,6,3]</text></a><a href="#fn2" class="node I" aria-label="安装偏移 r · 让相机样本和传感器样本共用同一索引"><title>安装偏移 r · 让相机样本和传感器样本共用同一索引</title><rect x="337.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="470" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">安装偏移 r</text><text x="470" y="63" font-size="14" text-anchor="middle" fill="#1f4763">[B,2]</text></a><a href="#fn5" class="node I" aria-label="专家 d、θ · 反变换专家，再插到道路时间轴"><title>专家 d、θ · 反变换专家，再插到道路时间轴</title><rect x="623.0" y="10" width="266" height="70" rx="9" fill="#edf2f7" stroke="#839bae" stroke-width="1.4"/><text x="756" y="38" font-size="17" font-weight="650" text-anchor="middle" fill="#1f4763">专家 d、θ</text><text x="756" y="63" font-size="14" text-anchor="middle" fill="#1f4763">[B,6,3]</text></a><a href="#fn4" class="node M" aria-label="(R_pred − I)r · 把一个 [B,2] 偏移广播到 64×6 个姿态"><title>(R_pred − I)r · 把一个 [B,2] 偏移广播到 64×6 个姿态</title><rect x="100.0" y="124" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">(R_pred − I)r</text><text x="255" y="177" font-size="14" text-anchor="middle" fill="#00594f">预测航向可导</text></a><a href="#fn5" class="node D" aria-label="(R_GT − I)r · 反变换专家，再插到道路时间轴"><title>(R_GT − I)r · 反变换专家，再插到道路时间轴</title><rect x="530.0" y="124" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="152" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">(R_GT − I)r</text><text x="685" y="177" font-size="14" text-anchor="middle" fill="#77460b">标注无梯度</text></a><a href="#fn4" class="node M" aria-label="加回偏移 · 把一个 [B,2] 偏移广播到 64×6 个姿态"><title>加回偏移 · 把一个 [B,2] 偏移广播到 64×6 个姿态</title><rect x="100.0" y="238" width="310" height="70" rx="9" fill="#e1f4ef" stroke="#319887" stroke-width="1.4"/><text x="255" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#00594f">加回偏移</text><text x="255" y="291" font-size="14" text-anchor="middle" fill="#00594f">p + Δ_pred</text></a><a href="#fn5" class="node D" aria-label="扣掉偏移 · 反变换专家，再插到道路时间轴"><title>扣掉偏移 · 反变换专家，再插到道路时间轴</title><rect x="530.0" y="238" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="266" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">扣掉偏移</text><text x="685" y="291" font-size="14" text-anchor="middle" fill="#77460b">d − Δ_GT</text></a><a href="#fn6" class="node L" aria-label="重建监督 · 同一层组装车体和传感器两套视图"><title>重建监督 · 同一层组装车体和传感器两套视图</title><rect x="100.0" y="352" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="255" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">重建监督</text><text x="255" y="405" font-size="14" text-anchor="middle" fill="#603887">变换后对位置做差分</text></a><a href="#fn5" class="node D" aria-label="构造净空参考 · 反变换专家，再插到道路时间轴"><title>构造净空参考 · 反变换专家，再插到道路时间轴</title><rect x="530.0" y="352" width="310" height="70" rx="9" fill="#fff3db" stroke="#c78e3a" stroke-width="1.4"/><text x="685" y="380" font-size="17" font-weight="650" text-anchor="middle" fill="#77460b">构造净空参考</text><text x="685" y="405" font-size="14" text-anchor="middle" fill="#77460b">15 步道路和 6 步车辆</text></a><a href="#fn6" class="node L" aria-label="相对几何与回归 · 同一层组装车体和传感器两套视图"><title>相对几何与回归 · 同一层组装车体和传感器两套视图</title><rect x="315.0" y="466" width="310" height="70" rx="9" fill="#f3eafb" stroke="#9970bf" stroke-width="1.4"/><text x="470" y="494" font-size="17" font-weight="650" text-anchor="middle" fill="#603887">相对几何与回归</text><text x="470" y="519" font-size="14" text-anchor="middle" fill="#603887">车体和传感器分别对齐</text></a></svg>
+</div>
+<figcaption>左列是从模型到监督，右列是从标签到几何参考。几何损失还直接读取后轴预测，绕过传感器位移转换。</figcaption>
+
+ <details><summary>Mermaid 源码 · 前向数据流</summary>
+<pre>flowchart TD
+    a[&quot;后轴预测 p、θ&lt;br/&gt;[B,64,6,3]&quot;]
+    b[&quot;安装偏移 r&lt;br/&gt;[B,2]&quot;]
+    c[&quot;专家 d、θ&lt;br/&gt;[B,6,3]&quot;]
+    d[&quot;(R_pred − I)r&lt;br/&gt;预测航向可导&quot;]
+    e[&quot;(R_GT − I)r&lt;br/&gt;标注无梯度&quot;]
+    f[&quot;加回偏移&lt;br/&gt;p + Δ_pred&quot;]
+    g[&quot;扣掉偏移&lt;br/&gt;d − Δ_GT&quot;]
+    h[&quot;重建监督&lt;br/&gt;变换后对位置做差分&quot;]
+    i[&quot;构造净空参考&lt;br/&gt;15 步道路和 6 步车辆&quot;]
+    j[&quot;相对几何与回归&lt;br/&gt;车体和传感器分别对齐&quot;]
+    a --&gt; d
+    b --&gt; d
+    b --&gt; e
+    c --&gt; e
+    d --&gt; f
+    a --&gt; f
+    c --&gt; g
+    e --&gt; g
+    f --&gt; h
+    g --&gt; i
+    h --&gt; j
+    i --&gt; j
+    a --&gt; j</pre></details>
+</figure>
+<div class="eq"><div>d_sensor = p + (R(θ)−I)r</div>
+ <div>Δx = (cosθ−1)rₓ − sinθ rᵧ，Δy = sinθ rₓ + (cosθ−1)rᵧ</div>
+</div>
+<figure><strong>同一辆车的两个参考点 · 示例</strong><svg viewBox="0 0 680 230" role="img" aria-label="同一辆车的两个参考点 · 示例" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots13" height="20" width="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#c9d6db"/></pattern></defs><rect width="680" height="230" fill="url(#dots13)"/><path d="M110 175L465 68" stroke="#007769" stroke-width="3"/><path d="M185 175L465 15" stroke="#3d7497" stroke-width="3"/><path d="M110 175H185 M465 68V15" stroke="#b77920" stroke-width="5"/><circle cx="110" cy="175" r="5" fill="#19364b"/><circle cx="185" cy="175" r="5" fill="#19364b"/><circle cx="465" cy="68" r="5" fill="#19364b"/><circle cx="465" cy="15" r="5" fill="#19364b"/><text x="110" y="205" text-anchor="middle" fill="#19364b" font-size="15">后轴</text><text x="196" y="205" text-anchor="middle" fill="#19364b" font-size="15">LiDAR</text><text x="490" y="72" text-anchor="start" fill="#19364b" font-size="15">转向后轴</text><text x="490" y="23" text-anchor="start" fill="#19364b" font-size="15">转向后 LiDAR</text><text x="240" y="75" text-anchor="middle" fill="#19364b" font-size="15">传感器位移</text><text x="372" y="139" text-anchor="middle" fill="#19364b" font-size="15">后轴位移</text></svg>
+<figcaption>两条线表示不同起点到终点的位移，橙色为随车旋转的安装偏移。仅画方向关系。</figcaption>
+</figure>
+</section>
+<section id="s3"><h2><em>03</em>三种时间窗口</h2>
+<p>先在四秒控制轨迹上执行原选轨，再取被选轨迹的前三秒计算原生指标。训练时各项按可获得的标注长度分别切片。</p>
+<figure><strong>时间窗与监督坐标</strong><div class="matrix" style="--n:3"><div></div>
+<div>后轴</div>
+<div>LiDAR</div>
+<div>需未来标注</div>
+<div>道路 15 点</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div>车辆 6 点</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div>重建及模仿 6 点</div>
+<div class="cell c0">—</div>
+<div class="cell c1">✓</div>
+<div class="cell c1">✓</div>
+<div>平滑 8 节点</div>
+<div class="cell c1">✓</div>
+<div class="cell c0">—</div>
+<div class="cell c0">—</div>
+</div>
+<figcaption>道路参考需要专家轨迹校正净空。平滑直接由四秒控制量计算。</figcaption>
+</figure>
+<div class="table"><table><thead><tr><th>对象</th><th>结构与数值</th><th>设计依据与实现</th></tr>
+</thead>
+<tbody><tr><td>重建与匹配</td><td>初始轨、三层轨迹转到 LiDAR 位移</td><td>前六步坐标用于选赢家和伪轨指派，转完坐标后再差分，避免漏掉安装偏移的旋转项。</td></tr>
+<tr><td>道路与碰撞</td><td>GT 先作逆变换回后轴</td><td>采用 nuScenes 车体和半径 1.0565 m。道路场 288²，0.25 m，三秒取 15 点，车辆对齐六步。</td></tr>
+<tr><td>评分</td><td>安全标签用后轴，ADE 软目标用 LiDAR</td><td>保留 V4 三列 pair 与 0.25 冲突抑制。控制平滑全部八节点参与。</td></tr>
+</tbody>
+</table>
+</div>
+<figure><strong>完整 3 秒样本 · Avg L2（m）</strong><div class="bars"><div><span>迁移前</span><i><b style="width:100.000%"></b></i><s>0.603702</s></div>
+<div><span>微调后</span><i><b style="width:62.862%"></b></i><s>0.3795</s></div>
+</div>
+<figcaption>v4_nuscenes_transfer.md。原始评测对前 2、4、6 个路点分别取均值，再等权平均。</figcaption>
+</figure>
+</section>
+
+<section id="lab"><h2><em>LAB</em>数值推演</h2>
+<div class="lab"><strong>转弯时，两套标签相差多少？</strong><label><span>航向 θ · 度</span><input aria-label="航向 θ · 度" type="range" min="-180" max="180" step="1" value="30"><b>30</b></label>
+<label><span>纵向偏移 rₓ · m</span><input aria-label="纵向偏移 rₓ · m" type="range" min="0" max="3" step="0.05" value="1.5"><b>1.5</b></label>
+<label><span>横向偏移 rᵧ · m</span><input aria-label="横向偏移 rᵧ · m" type="range" min="-1" max="1" step="0.05" value="0"><b>0</b></label>
+<output aria-live="polite"></output><small>可拖动参数。此处使用合成样例，按训练公式计算。横纵坐标均在起始车体系中表达。将航向置零可检查原点是否正确扣除。</small><button type="button">恢复示例值</button></div>
+<script>
+(()=>{
+ const root=document.querySelector('.lab'),els=[...root.querySelectorAll('input')];
+ const fmt=(n,d=5)=>Number(n).toFixed(d),exp=Math.exp,log=Math.log,pi=Math.PI,sm=x=>x.map(t=>exp(t-Math.max(...x))).map((v,i,w)=>v/w.reduce((a,b)=>a+b,0)),sig=x=>1/(1+exp(-x)),pos=x=>Math.max(0,x),sq=x=>x*x;
+ function run(){
+ const [a,b,c,d]=els.map(el=>{el.nextElementSibling.textContent=el.value;return +el.value});
+ const rows=[];const show=(...args)=>rows.push(args.join(' '));
+
+ const t=a*pi/180,co=Math.cos(t),s=Math.sin(t),x=(co-1)*b-s*c,y=s*b+(co-1)*c;
+ show('后轴 p = (10, 2) m');show('旋转修正 Δ = (',fmt(x),',',fmt(y),') m');show('LiDAR 位移 = (',fmt(10+x),',',fmt(2+y),') m');show('∂Δ/∂θ = (',fmt(-s*b-co*c),',',fmt(co*b-s*c),') m/rad');
+
+ root.querySelector('output').textContent=rows.join('\n');
+ }
+ els.forEach(el=>el.addEventListener('input',run));root.querySelector('button').onclick=()=>{els.forEach(el=>el.value=el.defaultValue);run()};run();
+})();
+</script></section>
+
+<section id="walk"><h2><em>CODE</em>函数逐段精读</h2>
+<p>按训练中的数据依赖排列。点击「跟进调用」可进入函数实现或模块构造处，带版本名的链接指向复用的逻辑。行号对应下方标注的源文件或历史版本，省略号标明跳过的分支。</p>
+<div class="unit" id="fn1"><h3><em>01</em>先锁定状态时间戳，再生成训练行</h3>
+<div class="signature">prepare(data, cache, split, out)</div>
+<p>按场景缓存微秒时间戳，searchsorted 的 right−1 在相等时保留最后一条。首帧特例逐字段核对 can_bus 的 13、14、7、8。常规回退只写 vx=(RᵀΔp)ₓ/Δt，其他三个分量保持零。原始每步位移需要 cumsum 后存进 target。</p>
+<div class="explain">场景切换清空 prev。当前 1.000 s、两条消息 0.94 和 1.01 s 时选 0.94。取绝对时间差最小会让一般帧读到未来。</div>
+<details><summary>对照实现　nuscenes_v4_inputs.py · L38–71</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_v4_inputs.py">env/e2e/nuscenes_v4_inputs.py</a></div>
+<pre><i>  38</i>             hashes[scene] = hashlib.sha256(payload).hexdigest() if payload else None
+<i>  39</i>             messages = json.loads(payload) if payload else []
+<i>  40</i>             times = np.asarray([m[&#x27;utime&#x27;] for m in messages], np.int64)
+<i>  41</i>             assert (np.diff(times) &gt;= 0).all()
+<i>  42</i>         else:
+<i>  43</i>             assert scene == a[&#x27;scene&#x27;][i-1] and r[&#x27;prev&#x27;] == tokens[i-1]
+<i>  44</i>         j = int(np.searchsorted(times, stamp, side=&#x27;right&#x27;)) - 1
+<i>  45</i>         # Missing CAN uses only previous/current odometry. No next-frame velocity at scene start.
+<i>  46</i>         pos = np.asarray(r[&#x27;ego2global_translation&#x27;])
+<i>  47</i>         rot = Quaternion(r[&#x27;ego2global_rotation&#x27;]).rotation_matrix
+<i>  48</i>         if j &gt;= 0 and 0 &lt;= stamp - times[j] &lt;= 100000:
+<i>  49</i>             msg = messages[j]
+<i>  50</i>             a[&#x27;ego&#x27;][i] = [*msg[&#x27;vel&#x27;][:2], *msg[&#x27;accel&#x27;][:2]]
+<i>  51</i>             a[&#x27;age_us&#x27;][i] = stamp - times[j]
+<i>  52</i>         elif prev is None and len(times) and 0 &lt; times[0] - stamp &lt;= 50000:
+<i>  53</i>             # At scene start the recording often starts a few ms after the LiDAR timestamp.
+<i>  54</i>             # Use only the CAN measurement already attached to this same nuScenes keyframe.
+<i>  55</i>             msg = messages[0]
+<i>  56</i>             a[&#x27;ego&#x27;][i] = [*msg[&#x27;vel&#x27;][:2], *msg[&#x27;accel&#x27;][:2]]
+<i>  57</i>             np.testing.assert_allclose(a[&#x27;ego&#x27;][i], np.asarray(r[&#x27;can_bus&#x27;])[[13,14,7,8]], atol=1e-5)
+<i>  58</i>             a[&#x27;age_us&#x27;][i] = stamp - times[0]
+<i>  59</i>         elif prev is not None:
+<i>  60</i>             dt = (stamp - prev[0]) * 1.e-6
+<i>  61</i>             assert dt &gt; 0
+<i>  62</i>             a[&#x27;ego&#x27;][i, 0] = (rot.T @ (pos - prev[1]))[0] / dt
+<i>  63</i>         prev = stamp, pos
+<i>  64</i>         a[&#x27;scene&#x27;][i] = scene
+<i>  65</i>         a[&#x27;offset&#x27;][i] = r[&#x27;lidar2ego_translation&#x27;][:2]
+<i>  66</i>         # nuScenes [positive y, negative y, straight] -&gt; NAVSIM [left, straight, right, other].
+<i>  67</i>         cmd = r[&#x27;gt_ego_fut_cmd&#x27;]
+<i>  68</i>         assert cmd.sum() == 1 and cmd.max() == 1
+<i>  69</i>         a[&#x27;command&#x27;][i, :3] = cmd[[0, 2, 1]]
+<i>  70</i>         a[&#x27;target&#x27;][i] = np.cumsum(r[&#x27;gt_ego_fut_trajs&#x27;][:6], 0)
+<i>  71</i>         a[&#x27;valid&#x27;][i] = r[&#x27;gt_ego_fut_masks&#x27;][:6]</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">→ 让相机样本和传感器样本共用同一索引</a></div>
+</div>
+<div class="unit" id="fn2"><h3><em>02</em>让相机样本和传感器样本共用同一索引</h3>
+<div class="signature">Scenes.__getitem__(item)</div>
+<p>父类先返回图像、标定、原目标和掩码。再用 active_indices[item] 从全量元数据取行。目标 xy、有效前缀和重排后的命令逐一相等才覆盖状态、命令并写入 offset。验证只保留目标、掩码、偏移、索引。</p>
+<div class="explain">训练只保留六步完整样本，元数据仍按原始清单排列。直接按 item 读取会在第一个被过滤的位置后整体错行。</div>
+<details><summary>对照实现　nuscenes_v4.py · L46–59</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_v4.py">env/e2e/nuscenes_v4.py</a></div>
+<pre><i>  46</i>     def __getitem__(self, item):
+<i>  47</i>         x, y = super().__getitem__(item)
+<i>  48</i>         idx = self.active_indices[item]
+<i>  49</i>         m = self.meta
+<i>  50</i>         assert np.array_equal(y[&#x27;target&#x27;][:, :2].numpy(), m[&#x27;target&#x27;][idx])
+<i>  51</i>         assert np.array_equal(y[&#x27;fut_valid&#x27;].numpy(), m[&#x27;valid&#x27;][idx])
+<i>  52</i>         assert np.array_equal(x[&#x27;command&#x27;][[0, 2, 1]].numpy(), m[&#x27;command&#x27;][idx, :3])
+<i>  53</i>         x[&#x27;ego_status&#x27;] = torch.from_numpy(m[&#x27;ego&#x27;][idx])
+<i>  54</i>         x[&#x27;command&#x27;] = torch.from_numpy(m[&#x27;command&#x27;][idx])
+<i>  55</i>         y[&#x27;offset&#x27;] = torch.from_numpy(m[&#x27;offset&#x27;][idx])
+<i>  56</i>         y[&#x27;index&#x27;] = torch.tensor(idx)
+<i>  57</i>         if self.split == &#x27;val&#x27;:
+<i>  58</i>             y = {k:y[k] for k in (&#x27;target&#x27;,&#x27;fut_valid&#x27;,&#x27;offset&#x27;,&#x27;index&#x27;)}
+<i>  59</i>         return x, y</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn1">← 先锁定状态时间戳，再生成训练行</a><a href="#fn3">→ 严格加载原视觉与控制参数</a></div>
+</div>
+<div class="unit" id="fn3"><h3><em>03</em>严格加载原视觉与控制参数</h3>
+<div class="signature">model_and_identity(a, cfg)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v2_direct_e2e/nuscenes_depth.html#fn7" title="V2 · nuScenes · 让一次前向同时服务规划和深度">NuScenesE2EPlanner() ↗ V2 · nuScenes</a><a class="call" href="kinematic.html#fn4" title="V4 · 把扰动条件和真实初值分开">V4PlannerHead() ↗ V4</a></div>
+<p>用共享的六摄视觉实现构造模型，比较网格、归一化、历史对齐及投影常量，再将占位规划头换成使用真实控制锚的 V4PlannerHead。核对 EMA 更新数和步数，strict=True 加载后逐元素核对 z0。</p>
+<div class="explain">相机数量沿批轴组织，单张图的输入通道始终为 3。若加载时跳过不匹配键，即使前向可执行，也不能据此认定实现了同权重迁移。</div>
+<details><summary>对照实现　nuscenes_v4.py · L71–103</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_v4.py">env/e2e/nuscenes_v4.py</a></div>
+<pre><i>  71</i> def model_and_identity(a, cfg):
+<i>  72</i>     src, spec = read(cfg[&#x27;source_config&#x27;]), read(cfg[&#x27;dataset_config&#x27;])
+<i>  73</i>     assert cfg[&#x27;state&#x27;] == &#x27;past_can_or_frame_start_can&#x27; and cfg[&#x27;output&#x27;] == &#x27;lidar_displacement&#x27;
+<i>  74</i>     assert cfg[&#x27;horizon&#x27;] == 6 and cfg[&#x27;seed&#x27;] == 0 and cfg[&#x27;batch&#x27;] == 8 and cfg[&#x27;world&#x27;] == 4
+<i>  75</i>     assert src[&#x27;planner&#x27;] == &#x27;V4&#x27; and src[&#x27;energy&#x27;] == DEFAULT and not src[&#x27;use_aux_heads&#x27;]
+<i>  76</i>     # Both encoders instantiate NativeLSS() directly. Only NAVSIM serializes its constants.
+<i>  77</i>     projection = dict(type=&#x27;NativeLSS&#x27;, downsample=16, input_size=[256, 704], grid_config=spec[&#x27;grid_config&#x27;])
+<i>  78</i>     assert src[&#x27;model&#x27;] == dict(spec[&#x27;model&#x27;], forward_projection=projection)
+<i>  79</i>     for key in (&#x27;normalize_cfg&#x27;,&#x27;grid_config&#x27;,&#x27;align_prev_bev&#x27;,&#x27;detach_history&#x27;):
+<i>  80</i>         assert src[key] == spec[key]
+<i>  81</i>     release = read(Path(src[&#x27;work_dir&#x27;])/&#x27;gate_b/release.json&#x27;)
+<i>  82</i>     assert digest(cfg[&#x27;source_config&#x27;]) == release[&#x27;config_sha256&#x27;]
+<i>  83</i>     assert digest(src[&#x27;control_anchors&#x27;]) == release[&#x27;anchor_sha256&#x27;]
+<i>  84</i>     for k, sha in release[&#x27;source_sha256&#x27;].items():
+<i>  85</i>         assert digest(k) == sha, k
+<i>  86</i>     with np.load(src[&#x27;control_anchors&#x27;]) as f:
+<i>  87</i>         anchors = torch.from_numpy(f[&#x27;anchors&#x27;])
+<i>  88</i>     model = <a class="call" href="../v2_direct_e2e/nuscenes_depth.html#fn7" title="V2 · nuScenes · 让一次前向同时服务规划和深度">NuScenesE2EPlanner</a>(cfg[&#x27;dataset_config&#x27;], torch.zeros_like(anchors))
+<i>  89</i>     model.planner_head = <a class="call" href="kinematic.html#fn4" title="V4 · 把扰动条件和真实初值分开">V4PlannerHead</a>(model.planner_head, anchors, src[&#x27;energy&#x27;])
+<i>  90</i>     meta = read(a.checkpoint.with_suffix(&#x27;.json&#x27;))
+<i>  91</i>     assert digest(a.checkpoint) == meta[&#x27;sha256&#x27;]
+<i>  92</i>     ck = torch.load(a.checkpoint, map_location=&#x27;cpu&#x27;, weights_only=False)
+<i>  93</i>     if ck[&#x27;config&#x27;] == src:
+<i>  94</i>         validate_visual_checkpoint(ck)
+<i>  95</i>         assert ck[&#x27;identity&#x27;] == release and ck[&#x27;epoch&#x27;] == meta[&#x27;epoch&#x27;]
+<i>  96</i>         assert ck[&#x27;step&#x27;] == 2660 * ck[&#x27;epoch&#x27;]
+<i>  97</i>     else:
+<i>  98</i>         assert ck[&#x27;config&#x27;] == cfg and ck[&#x27;source_release&#x27;] == release
+<i>  99</i>         assert ck[&#x27;adapter_sha256&#x27;] == digest(__file__)
+<i> 100</i>     assert ck[&#x27;step&#x27;] == ck[&#x27;ema_updates&#x27;] == meta[&#x27;step&#x27;]
+<i> 101</i>     expected = model.planner_head.z0.clone()
+<i> 102</i>     model.load_state_dict(ck[&#x27;ema&#x27;], strict=True)
+<i> 103</i>     torch.testing.assert_close(model.planner_head.z0, expected, rtol=0, atol=0)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn2">← 让相机样本和传感器样本共用同一索引</a><a href="#fn7">→ 重新建立优化器和 EMA 副本</a></div>
+</div>
+<div class="unit" id="fn7"><h3><em>04</em>重新建立优化器和 EMA 副本</h3>
+<div class="signature">train(a)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn2" title="让相机样本和传感器样本共用同一索引">Scenes() ↓</a><a class="call" href="#fn3" title="严格加载原视觉与控制参数">model_and_identity() ↓</a></div>
+<p>从源模型 EMA 初始化在线模型，再深复制出禁止求导的 EMA。按参数名筛出主干外和主干两组，顺序对应 lr 与 backbone_lr。AdamW 的动量在本次任务重新建立，学习率日程以 2,244 步计算。</p>
+<div class="explain">第 1 步其他参数为 5×10⁻⁷，主干为 10⁻⁷。第 100 步达到峰值，余弦末步回到峰值的 1%。</div>
+<details><summary>对照实现　train_nuscenes_v4.py · L56–70</summary>
+<div class="file"><a href="../../env/e2e/train_nuscenes_v4.py">env/e2e/train_nuscenes_v4.py</a></div>
+<pre><i>  56</i>     dataset = <a class="call" href="#fn2" title="让相机样本和传感器样本共用同一索引">Scenes</a>(cfg, a.inputs, &#x27;train&#x27;, depth=True)
+<i>  57</i>     indices = epoch_indices(len(dataset), 0, rank)
+<i>  58</i>     loader = DataLoader(dataset, sampler=indices, batch_size=cfg[&#x27;batch&#x27;], num_workers=cfg[&#x27;workers&#x27;],
+<i>  59</i>                         pin_memory=True, persistent_workers=True, prefetch_factor=2)
+<i>  60</i>     assert len(loader) == 748
+<i>  61</i>     model, identity = <a class="call" href="#fn3" title="严格加载原视觉与控制参数">model_and_identity</a>(a,cfg)
+<i>  62</i>     assert identity == {k:v for k,v in lock.items() if k != &#x27;val_sha256&#x27;}
+<i>  63</i>     model.to(device)
+<i>  64</i>     ddp = DistributedDataParallel(model,device_ids=[rank])
+<i>  65</i>     ema = copy.deepcopy(model).eval().requires_grad_(False)
+<i>  66</i>     groups = [dict(params=[p for n,p in model.named_parameters() if p.requires_grad and not n.startswith(&#x27;img_backbone.&#x27;)]),
+<i>  67</i>               dict(params=[p for p in model.img_backbone.parameters() if p.requires_grad])]
+<i>  68</i>     opt = torch.optim.AdamW(groups, weight_decay=src[&#x27;weight_decay&#x27;])
+<i>  69</i>     monitor = TrainingMonitor(a.out,device,rank,4)
+<i>  70</i>     total_steps = len(loader)*params[&#x27;epochs&#x27;]</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn3">← 严格加载原视觉与控制参数</a><a href="#fn10">→ 从训练循环跳进 objective 的三个返回值</a></div>
+</div>
+<div class="unit" id="fn10"><h3><em>05</em>从训练循环跳进 objective 的三个返回值</h3>
+<div class="signature">objective(net, model, x, y, weights)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v3_potential/potential.html#fn15" title="V3-A · 找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling() ↗ V3-A</a><a class="call" href="../v2_direct_e2e/nuscenes_depth.html#fn7" title="V2 · nuScenes · 让一次前向同时服务规划和深度">net() ↗ V2 · nuScenes</a><a class="call" href="#fn6" title="同一层组装车体和传感器两套视图">losses() ↓</a><a class="call" href="../v2_direct_e2e/nuscenes_depth.html#fn4" title="V2 · nuScenes · 验证六摄块的标签对齐">model.compute_depth_loss() ↗ V2 · nuScenes</a></div>
+<p>DDP 接受特征字典和 return_details=True，取回控制器各层、评分 logits 与相机深度。调用 losses 时把 sensor_displacement 函数本身传入，后者用形参名 to_sensor 执行。depth 先除去网络已乘的系数，再与其余五项统一按 weights 加权。</p>
+<div class="explain">pred 用于轨迹统计，raw 用来检查各项原尺度，total 负责反向。若把 raw 中的 depth 直接当成已加权值再乘一次，就会把目标系数从 0.5 改成 0.25。</div>
+<details><summary>对照实现　train_nuscenes_v4.py · L21–28</summary>
+<div class="file"><a href="../../env/e2e/train_nuscenes_v4.py">env/e2e/train_nuscenes_v4.py</a></div>
+<pre><i>  21</i> def objective(net, model, x, y, weights):
+<i>  22</i>     with <a class="call" href="../v3_potential/potential.html#fn15" title="V3-A · 找到普通 grid_sample 进入自定义反向的入口">DeterministicSampling</a>():
+<i>  23</i>         pred = <a class="call" href="../v2_direct_e2e/nuscenes_depth.html#fn7" title="V2 · nuScenes · 让一次前向同时服务规划和深度">net</a>(x, return_details=True)
+<i>  24</i>         raw = <a class="call" href="#fn6" title="同一层组装车体和传感器两套视图">losses</a>(pred, y, x[&#x27;ego_status&#x27;], sensor_displacement)
+<i>  25</i>         raw[&#x27;depth&#x27;] = <a class="call" href="../v2_direct_e2e/nuscenes_depth.html#fn4" title="V2 · nuScenes · 验证六摄块的标签对齐">model.compute_depth_loss</a>(y[&#x27;gt_depth&#x27;],pred[&#x27;depth&#x27;]) / model.depth_net.loss_depth_weight
+<i>  26</i>         assert raw.keys() == weights.keys()
+<i>  27</i>         total = sum(raw[k]*weights[k] for k in weights)
+<i>  28</i>     return pred, raw, total</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn7">← 重新建立优化器和 EMA 副本</a><a href="#fn4">→ 把一个 [B,2] 偏移广播到 64×6 个姿态</a></div>
+</div>
+<div class="unit" id="fn4"><h3><em>06</em>把一个 [B,2] 偏移广播到 64×6 个姿态</h3>
+<div class="signature">sensor_displacement(poses, offset)</div>
+<p>offset[:,None,None] 形状为 [B,1,1,2]，拆出的 dx、dy 与 yaw[B,64,6] 对齐。先算 c=cosθ−1、s=sinθ，再把 (c·dx−s·dy,s·dx+c·dy) 加到预测位置。</p>
+<div class="explain">θ=0 时位移修正为零，但对 θ 的导数仍为 (−rᵧ,rₓ)。若 rₓ=1.5 m，近零角的 0.01 rad 误差对应约 1.5 cm 横向误差。</div>
+<details><summary>对照实现　nuscenes_v4.py · L62–68</summary>
+<div class="file"><a href="../../env/e2e/nuscenes_v4.py">env/e2e/nuscenes_v4.py</a></div>
+<pre><i>  62</i> def sensor_displacement(poses, offset):
+<i>  63</i>     &quot;&quot;&quot;Convert rear-axle SE2 to converter&#x27;s LiDAR displacement, preserving the common origin.&quot;&quot;&quot;
+<i>  64</i>     yaw = poses[..., 2]
+<i>  65</i>     dx, dy = offset[:, None, None].unbind(-1)
+<i>  66</i>     c, s = yaw.cos() - 1., yaw.sin()
+<i>  67</i>     shift = torch.stack((c*dx - s*dy, s*dx + c*dy), -1)
+<i>  68</i>     return poses[..., :2] + shift</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn10">← 从训练循环跳进 objective 的三个返回值</a><a href="#fn5">→ 反变换专家，再插到道路时间轴</a></div>
+</div>
+<div class="unit" id="fn5"><h3><em>07</em>反变换专家，再插到道路时间轴</h3>
+<div class="signature">references(y)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">road() ↓</a><a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">vehicles() ↓</a></div>
+<p>GT 的前两项是传感器位移。按每个专家航向求相同旋转偏移，再减去它，得到后轴坐标。补原点后七个节点插到 15 步，最后一项 j=5，右端取原第六步。此处直接对缓存航向做线性插值，未额外执行 NAVSIM 的重新解包角差步骤。</p>
+<div class="explain">将专家后轴位置再执行一次 sensor_displacement 应恢复原来六步 xy。逆变换发生在构造参考前，防止道路四圆整体向前错一个安装距离。</div>
+<details><summary>对照实现　nuscenes_v4_losses.py · L35–52</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py</a></div>
+<pre><i>  35</i> @torch.no_grad()
+<i>  36</i> def references(y):
+<i>  37</i>     # Converter GT is a displacement of the LiDAR centre. Undo the rotating lever
+<i>  38</i>     # arm for the road/vehicle footprint, which is anchored at the ego origin.
+<i>  39</i>     target = y[&#x27;target&#x27;].float()
+<i>  40</i>     h = target[..., 2]
+<i>  41</i>     c, s = h.cos()-1., h.sin()
+<i>  42</i>     x, z = y[&#x27;offset&#x27;].unbind(-1)
+<i>  43</i>     delta = torch.stack((c*x[:,None]-s*z[:,None], s*x[:,None]+c*z[:,None]), -1)
+<i>  44</i>     p = torch.cat((target[...,:2]-delta, h[...,None]), -1)
+<i>  45</i>     # Match V4&#x27;s 5 Hz road samples, only up to 3 seconds.
+<i>  46</i>     path = torch.cat((torch.zeros_like(p[:,:1]), p), 1)
+<i>  47</i>     t = torch.arange(1,16, device=p.device)*2
+<i>  48</i>     j = (t//5).clamp_max(5)
+<i>  49</i>     fine = torch.lerp(path[:,j], path[:,j+1], ((t-j*5).float()/5.)[None,:,None])
+<i>  50</i>     d, valid = <a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">road</a>(fine[:,None], y)
+<i>  51</i>     col, hw, _ = <a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">vehicles</a>(p[:,None], y)
+<i>  52</i>     return d.masked_fill(~valid, torch.inf).amin(-1, keepdim=True), col.amin(-2, keepdim=True), hw</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn4">← 把一个 [B,2] 偏移广播到 64×6 个姿态</a><a href="#fn11">→ 分别展开新地图地址与车辆有效位</a></div>
+</div>
+<div class="unit" id="fn11"><h3><em>08</em>分别展开新地图地址与车辆有效位</h3>
+<div class="signature">vehicles(poses, y, evaluation=False)<br>road(poses, y)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">body_circles() ↗ V1</a><a class="call" href="../v3_potential/potential.html#fn3" title="V3-A · 将圆心与旋转框化成一个带符号标量">box_distance() ↗ V3-A</a></div>
+<p>道路分支把四圆中心减去 [−20,−36]，再除 36 减 1，给 72 m 见方的 SDF 生成归一化地址。边界按 0.25 m 分辨率内缩半格。车辆分支先把目标轴移至时间轴后方，联合 future_valid、有限值和正尺寸判定有效，空框清零再广播计算。</p>
+<div class="explain">x=−19.875 m 对应第一列格心，x=−20 m 已在有效格心外。即使 border 填充能返回数值，也要用 mask 去掉。对车辆采用另一套有效位，地图缺失并不取消车辆监督。</div>
+<details><summary>对照实现　nuscenes_v4_losses.py · L10–33</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py</a></div>
+<pre><i>  10</i> def road(poses, y):
+<i>  11</i>     centers, _ = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">body_circles</a>(poses[..., :2], path_heading=poses[..., 2])
+<i>  12</i>     x, z = centers.unbind(-1)
+<i>  13</i>     mask = ((x &gt;= -19.875) &amp; (x &lt;= 51.875) &amp; (z &gt;= -35.875) &amp; (z &lt;= 35.875)
+<i>  14</i>             &amp; y[&#x27;has_valid_map&#x27;][:, None, None, None].bool())
+<i>  15</i>     grid = (centers - centers.new_tensor([-20., -36.])) / 36. - 1.
+<i>  16</i>     d = F.grid_sample(y[&#x27;sdf&#x27;][:,None].float(), grid.reshape(len(grid), -1, 1, 2),
+<i>  17</i>                       align_corners=False, mode=&#x27;bilinear&#x27;, padding_mode=&#x27;border&#x27;)
+<i>  18</i>     return d.reshape_as(x) - RADIUS, mask
+<i>  19</i>
+<i>  20</i>
+<i>  21</i> def vehicles(poses, y, evaluation=False):
+<i>  22</i>     centers, _ = <a class="call" href="../v1_fb_mmp/fb_mmp.html#fn4" title="V1 · 从路点坐标生成可微的采样网格">body_circles</a>(poses[..., :2], path_heading=poses[..., 2])
+<i>  23</i>     boxes = y[&#x27;future_boxes&#x27;].float().transpose(1, 2)[:, None]
+<i>  24</i>     valid = (y[&#x27;future_valid&#x27;].bool().transpose(1, 2)[:, None] &amp; torch.isfinite(boxes).all(-1)
+<i>  25</i>              &amp; (boxes[..., 2:4] &gt; 0).all(-1))
+<i>  26</i>     boxes = torch.where(valid[..., None], boxes, 0.)
+<i>  27</i>     v = velocity(poses)
+<i>  28</i>     speed = v.norm(dim=-1, keepdim=True)
+<i>  29</i>     shift = torch.where(speed &lt; .5, 0., v*.8) if evaluation else v*(6./speed.clamp_min(12.))
+<i>  30</i>     col = <a class="call" href="../v3_potential/potential.html#fn3" title="V3-A · 将圆心与旋转框化成一个带符号标量">box_distance</a>(centers.unsqueeze(-2), boxes.unsqueeze(-3), radius=RADIUS)
+<i>  31</i>     hw = <a class="call" href="../v3_potential/potential.html#fn3" title="V3-A · 将圆心与旋转框化成一个带符号标量">box_distance</a>((centers[..., -1, :] + shift).unsqueeze(-2), boxes, radius=RADIUS)
+<i>  32</i>     return col, hw, valid
+<i>  33</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn5">← 反变换专家，再插到道路时间轴</a><a href="#fn6">→ 同一层组装车体和传感器两套视图</a></div>
+</div>
+<div class="unit" id="fn6"><h3><em>09</em>同一层组装车体和传感器两套视图</h3>
+<div class="signature">losses(pred, y, ego, to_sensor)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn5" title="反变换专家，再插到道路时间轴">references() ↓</a><a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">road() ↓</a><a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">vehicles() ↓</a><a class="call" href="../v3_potential/potential.html#fn5" title="V3-A · 先平移，再决定缓冲带宽度">relative_cost() ↗ V3-A</a><a class="call" href="../v3_potential/potential.html#fn6" title="V3-A · 弄清每个 mean 的分母">global_mean() ↗ V3-A</a><a class="call" href="kinematic.html#fn13" title="V4 · 把一次推理选择与训练平滑项对账">control_costs() ↗ V4</a><a class="call" href="#fn4" title="把一个 [B,2] 偏移广播到 64×6 个姿态">to_sensor() ↓</a><a class="call" href="kinematic.html#fn9" title="V4 · 固定一次指派，三层读取同一条原语">reconstruction() ↗ V4</a><a class="call" href="#fn12" title="为何安全标签只裁两套位置序列">targets() ↓</a><a class="call" href="../v3_potential/potential.html#fn10" title="V3-A · 对 64×64 个有序对只取正对负">pair_loss() ↗ V3-A</a></div>
+<p>先断言 fut_valid 全真。每层车体轨迹截 6 步，密轨截 15 步，控制代价接收整层。另建 converted 字典存变换后的位置、重新差分的位移、原六步方向。初轨同样变换后进入 V4 固定匹配。末层 xy 用于模仿目标，几何标签从原层提取。</p>
+<div class="explain">末两控制节点没有对应的未来 GT 行。它们仍参与控制差分和平滑，也会影响读取全长候选的评分器输入。模仿损失只用六步计算目标。</div>
+<details><summary>对照实现　nuscenes_v4_losses.py · L65–92</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py</a></div>
+<pre><i>  65</i> def losses(pred, y, ego, to_sensor):
+<i>  66</i>     assert y[&#x27;fut_valid&#x27;].all()
+<i>  67</i>     ref = <a class="call" href="#fn5" title="反变换专家，再插到道路时间轴">references</a>(y)
+<i>  68</i>     terms, converted = [], []
+<i>  69</i>     for w, layer in zip((.2,.4,1.),pred[&#x27;layers&#x27;]):
+<i>  70</i>         pose = layer[&#x27;traj_8&#x27;][:,:,:6]
+<i>  71</i>         d, valid = <a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">road</a>(layer[&#x27;traj_20&#x27;][:,:,:15], y)
+<i>  72</i>         col, hw, good = <a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">vehicles</a>(pose, y)
+<i>  73</i>         cr = <a class="call" href="../v3_potential/potential.html#fn5" title="V3-A · 先平移，再决定缓冲带宽度">relative_cost</a>(d,ref[0],.5)
+<i>  74</i>         cc = <a class="call" href="../v3_potential/potential.html#fn5" title="V3-A · 先平移，再决定缓冲带宽度">relative_cost</a>(col,ref[1],.4).amax(-2)
+<i>  75</i>         ch = <a class="call" href="../v3_potential/potential.html#fn5" title="V3-A · 先平移，再决定缓冲带宽度">relative_cost</a>(hw,ref[2],.5)
+<i>  76</i>         lr = <a class="call" href="../v3_potential/potential.html#fn6" title="V3-A · 弄清每个 mean 的分母">global_mean</a>((cr*valid).sum(),valid.sum(),1e-6)
+<i>  77</i>         lv = (cc*good).sum(-1).mean()+.5*(ch*good).sum(-1).mean()
+<i>  78</i>         terms.append(w*torch.stack([lr,lv,<a class="call" href="kinematic.html#fn13" title="V4 · 把一次推理选择与训练平滑项对账">control_costs</a>(layer)[0]]))
+<i>  79</i>         xy = <a class="call" href="#fn4" title="把一个 [B,2] 偏移广播到 64×6 个姿态">to_sensor</a>(pose,y[&#x27;offset&#x27;])
+<i>  80</i>         converted.append(dict(traj=xy, heading=layer[&#x27;heading&#x27;][:,:,:6],
+<i>  81</i>                               disp=torch.diff(xy,dim=2,prepend=torch.zeros_like(xy[:,:,:1]))))
+<i>  82</i>     lr, lv, smooth = (sum(terms)/1.6).unbind()
+<i>  83</i>     init = <a class="call" href="#fn4" title="把一个 [B,2] 偏移广播到 64×6 个姿态">to_sensor</a>(pred[&#x27;traj_8_init&#x27;][:,:,:6], y[&#x27;offset&#x27;])
+<i>  84</i>     rec = <a class="call" href="kinematic.html#fn9" title="V4 · 固定一次指派，三层读取同一条原语">reconstruction</a>(dict(traj_8_init=init, layers=converted), y)
+<i>  85</i>     labels = <a class="call" href="#fn12" title="为何安全标签只裁两套位置序列">targets</a>(pred[&#x27;layers&#x27;][-1], y, ego)
+<i>  86</i>     z, im = pred[&#x27;z_safe&#x27;].float(), pred[&#x27;z_im&#x27;].float()
+<i>  87</i>     bce = F.binary_cross_entropy_with_logits(z,labels,reduction=&#x27;none&#x27;).sum(-1).mean()
+<i>  88</i>     pair = sum(<a class="call" href="../v3_potential/potential.html#fn10" title="V3-A · 对 64×64 个有序对只取正对负">pair_loss</a>(z[...,i],labels[...,i]) for i in range(3))/3.
+<i>  89</i>     ade = (xy.detach()-y[&#x27;target&#x27;][:,None,:,:2]).norm(dim=-1).mean(-1)
+<i>  90</i>     imit = -((-ade.square()/(2.*.5**2)).softmax(-1)*im.log_softmax(-1)).sum(-1).mean()
+<i>  91</i>     suppress = (-torch.log(1.-im.softmax(-1)+1e-6)*(labels[...,:2]==0).any(-1)).mean()
+<i>  92</i>     return dict(rec=rec, road=lr, veh=lv, smooth=smooth, scorer=bce+.5*pair+imit+.25*suppress)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn11">← 分别展开新地图地址与车辆有效位</a><a href="#fn12">→ 为何安全标签只裁两套位置序列</a></div>
+</div>
+<div class="unit" id="fn12"><h3><em>10</em>为何安全标签只裁两套位置序列</h3>
+<div class="signature">targets(layer, y, ego)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">road() ↓</a><a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">vehicles() ↓</a></div>
+<p>末层直接取 20 点道路序列的前 15 点与 8 点车辆序列的前 6 点。道路违规在时间和圆心上做 any。碰撞还跨目标轴归约。前瞻安全先要求没有碰撞，再看实测纵速豁免或未来是否出现前瞻侵犯。三个判断都不反传到轨迹。</p>
+<div class="explain">如果只有第 7 个半秒时刻发生碰撞，它位于 3 秒监督范围之外。安全标签不应因这个框改变。控制平滑仍使用整段，不能先把所有 8 结点数组全局截成 6。</div>
+<details><summary>对照实现　nuscenes_v4_losses.py · L55–62</summary>
+<div class="file"><a href="../../mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py">mmdet3d/models/fbbev/planner_head/nuscenes_v4_losses.py</a></div>
+<pre><i>  55</i> @torch.no_grad()
+<i>  56</i> def targets(layer, y, ego):
+<i>  57</i>     d, valid = <a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">road</a>(layer[&#x27;traj_20&#x27;][:,:,:15], y)
+<i>  58</i>     col, hw, good = <a class="call" href="#fn11" title="分别展开新地图地址与车辆有效位">vehicles</a>(layer[&#x27;traj_8&#x27;][:,:,:6], y, True)
+<i>  59</i>     yr = ~((d&lt;0) &amp; valid).any((2,3))
+<i>  60</i>     yc = ~((col&lt;0) &amp; good.unsqueeze(-2)).any((2,3,4))
+<i>  61</i>     yh = yc &amp; ((ego[:,:1] &lt; .5) | ~((hw&lt;0) &amp; good).any((2,3)))
+<i>  62</i>     return torch.stack((yr,yc,yh), -1).float()</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn6">← 同一层组装车体和传感器两套视图</a><a href="#fn8">→ 区分日志同步、梯度同步和移动平均</a></div>
+</div>
+<div class="unit" id="fn8"><h3><em>11</em>区分日志同步、梯度同步和移动平均</h3>
+<div class="signature">train(a)</div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn10" title="从训练循环跳进 objective 的三个返回值">objective() ↓</a><a class="call" href="#fn9" title="恢复 EMA 的归一化统计">_update_ema() ↓</a></div>
+<p>前向后先在 no_grad 内归并四卡日志，再对本卡 total.backward，DDP 在反向同步梯度。裁剪后写本步两个学习率，执行 step、清空梯度、计数加一，最后才把新参数写入 EMA。</p>
+<div class="explain">日志 all_reduce 的 stats 和反向使用的 total 分开计算。若拿已经转成无梯度日志的标量执行 backward，无法更新任何层。</div>
+<details><summary>对照实现　train_nuscenes_v4.py · L83–104</summary>
+<div class="file"><a href="../../env/e2e/train_nuscenes_v4.py">env/e2e/train_nuscenes_v4.py</a></div>
+<pre><i>  83</i>         for batch in loader:
+<i>  84</i>             x,y = move(batch,device)
+<i>  85</i>             pred,raw,total = <a class="call" href="#fn10" title="从训练循环跳进 objective 的三个返回值">objective</a>(ddp,model,x,y,weights)
+<i>  86</i>             with torch.no_grad():
+<i>  87</i>                 stats = torch.stack([total,*[raw[k] for k in weights],
+<i>  88</i>                                      trajectory_distance(pred[&#x27;poses&#x27;][:,:6,:2]),trajectory_distance(y[&#x27;target&#x27;][...,:2])])
+<i>  89</i>                 dist.all_reduce(stats)
+<i>  90</i>                 stats /= 4
+<i>  91</i>                 monitor.check_finite(stats,step+1,epoch)
+<i>  92</i>             total.backward()
+<i>  93</i>             if step &lt; 2:
+<i>  94</i>                 assert all(p.grad is not None for p in model.parameters() if p.requires_grad)
+<i>  95</i>             norm = torch.nn.utils.clip_grad_norm_(model.parameters(),src[&#x27;grad_clip&#x27;])
+<i>  96</i>             monitor.check_finite(norm,step+1,epoch,phase=&#x27;gradient&#x27;)
+<i>  97</i>             factor = rate(step,total_steps,params)
+<i>  98</i>             rates = [params[k]*factor for k in (&#x27;lr&#x27;,&#x27;backbone_lr&#x27;)]
+<i>  99</i>             for group,lr in zip(opt.param_groups,rates):
+<i> 100</i>                 group[&#x27;lr&#x27;] = lr
+<i> 101</i>             opt.step()
+<i> 102</i>             opt.zero_grad(set_to_none=True)
+<i> 103</i>             step += 1
+<i> 104</i>             <a class="call" href="#fn9" title="恢复 EMA 的归一化统计">_update_ema</a>(ema,model,params[&#x27;ema_decay&#x27;],step)</pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn12">← 为何安全标签只裁两套位置序列</a><a href="#fn9">→ 恢复 EMA 的归一化统计</a></div>
+</div>
+<div class="unit" id="fn9"><h3><em>12</em>恢复 EMA 的归一化统计</h3>
+<div class="signature">_recalibrate_ema_bn(ema, loader, device, world, num_batches=32)<br>_update_ema(ema, model, decay, ema_updates)<br>_effective_ema_decay(decay, ema_updates)</div>
+<p>第 n 次更新取 min(0.995,(1+n)/(10+n))，参数做指数平均，缓冲直接拷贝。重估时整网 eval，只将非主干 BN 短暂切到 train，清统计量并把 momentum 置为 None，累计 32 批后恢复模式和动量，最后广播 rank 0 的缓冲。</p>
+<div class="explain">首次系数为 2/11。重估阶段不会打开命令置空或状态噪声。广播的对象是 rank 0 的缓冲，没有把四卡方差再作简单平均。</div>
+<details><summary>对照实现　train_nuscenes.py · L30–68</summary>
+<div class="file"><a href="../../env/e2e/train_nuscenes.py">env/e2e/train_nuscenes.py</a></div>
+<pre><i>  30</i> def _effective_ema_decay(decay, ema_updates):
+<i>  31</i>     # Warmup EMA decay so early epochs rapidly shed random initialization.
+<i>  32</i>     return min(float(decay), float(1 + ema_updates) / float(10 + ema_updates))
+<i>  33</i>
+<i>  34</i>
+<i>  35</i> def _update_ema(ema, model, decay, ema_updates):
+<i>  36</i>     eff = _effective_ema_decay(decay, ema_updates)
+<i>  37</i>     with torch.no_grad():
+<i>  38</i>         for e, m in zip(ema.parameters(), model.parameters()):
+<i>  39</i>             e.mul_(eff).add_(m, alpha=1.0 - eff)
+<i>  40</i>         for e, m in zip(ema.buffers(), model.buffers()):
+<i>  41</i>             e.copy_(m)
+<i>  42</i>     return eff
+<i>  43</i>
+<i>  44</i>
+<i>  45</i> @torch.no_grad()
+<i>  46</i> def _recalibrate_ema_bn(ema, loader, device, world, num_batches=32):
+<i>  47</i>     &quot;&quot;&quot;Recompute non-backbone BN running stats on EMA weights with dropout disabled.&quot;&quot;&quot;
+<i>  48</i>     ema.eval()
+<i>  49</i>     bn_mods = []
+<i>  50</i>     for name, mod in ema.named_modules():
+<i>  51</i>         if isinstance(mod, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)) and not name.startswith(&#x27;img_backbone.&#x27;):
+<i>  52</i>             bn_mods.append((mod, mod.momentum))
+<i>  53</i>             mod.reset_running_stats()
+<i>  54</i>             mod.momentum = None
+<i>  55</i>             mod.train()
+<i>  56</i>     for step_i, item in enumerate(loader):
+<i>  57</i>         if step_i &gt;= num_batches:
+<i>  58</i>             break
+<i>  59</i>         x, _ = _move(item, device)
+<i>  60</i>         ema(x)
+<i>  61</i>     for mod, orig_mom in bn_mods:
+<i>  62</i>         mod.momentum = orig_mom
+<i>  63</i>         mod.eval()
+<i>  64</i>     ema.eval()
+<i>  65</i>     if world &gt; 1:
+<i>  66</i>         for buf in ema.buffers():
+<i>  67</i>             dist.broadcast(buf, 0)
+<i>  68</i> </pre></details>
+<div class="fnlinks"><a href="#maingraph">架构图 ↑</a><a href="#trace">函数导航 ↑</a><a href="#fn8">← 区分日志同步、梯度同步和移动平均</a></div>
+</div>
+</section>
+
+<section id="train"><h2><em>OPT</em>训练设置与权重选择</h2>
+
+<div class="table"><table><thead><tr><th>训练环节</th><th>执行值</th><th>依据与适用范围</th></tr>
+</thead>
+<tbody><tr><td>数据与预算</td><td>23,930 帧 + 6 个补样，4×8</td><td>700 场景，seed 0，确定性 FP32/TF32，完整执行配置 3×748=2,244 次全网更新。</td></tr>
+<tr><td>优化</td><td>AdamW 主干 1e−5 / 其余 5e−5</td><td>从已有 EMA 开始，两组峰值均为原来一半。100 步预热，余弦至 1%，WD 0.01，clip 35。</td></tr>
+<tr><td>目标与选择</td><td>0.5 / 1 / 15 / 25 / 0.5 / 1</td><td>依次为深度、重建、道路、车辆、平滑和评分。EMA 预热至上限 0.995，末轮用 32 批重算非主干 BN，评估指定的第 3 轮。</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note">直推 Avg L2 超过预设 0.400 m，触发上述完整微调。第 3 轮 EMA 摘要 c10b14610231，原生 CR 0.1563%、CCR 0.3321%。平面旋转未建模俯仰和侧倾。</p>
+<div class="links"><a href="v4_nuscenes_transfer.md">实验记录 ↗</a><a href="../../configs/e2e/nuscenes_v4_kinematic.json">nuscenes_v4_kinematic.json</a><a href="../../env/e2e/train_nuscenes_v4.py">train_nuscenes_v4.py</a></div>
+
+</section>
+
+<section id="source"><h2><em>REF</em>配置与来源</h2>
+
+<p><small>张量形状中 B 表示本卡批量，K 表示候选数，T 表示未来步数。文中给出各参数的实现作用和可追溯来源。未注明推导或标定的常数取自本页配置或源码，未验证其最优性。展开可离线查看，文件链接相对仓库定位。</small></p>
+
+<details><summary>本页配置原文　configs/e2e/nuscenes_v4_finetune.json</summary>
+<pre>{
+  &quot;epochs&quot;: 3,
+  &quot;lr&quot;: 0.00005,
+  &quot;backbone_lr&quot;: 0.00001,
+  &quot;warmup_steps&quot;: 100,
+  &quot;minimum_lr_ratio&quot;: 0.01,
+  &quot;ema_decay&quot;: 0.995,
+  &quot;bn_batches&quot;: 32
+}</pre></details>
+<details><summary>把选轨结果映回六步原生口径 <small>nuscenes_v4.py · L113–127</small></summary>
+<div class="file"><a href="../../env/e2e/nuscenes_v4.py">env/e2e/nuscenes_v4.py</a></div>
+<pre><i> 113</i> @torch.no_grad()
+<i> 114</i> def infer(model, batch, device):
+<i> 115</i>     x, y = move(batch, device)
+<i> 116</i>     pred = model(x, return_details=True)
+<i> 117</i>     poses = pred[&#x27;layers&#x27;][-1][&#x27;traj_8&#x27;]
+<i> 118</i>     xy = sensor_displacement(poses[:, :, :6], y[&#x27;offset&#x27;])
+<i> 119</i>     pick = pred[&#x27;selected&#x27;]
+<i> 120</i>     row = torch.arange(len(pick), device=device)
+<i> 121</i>     assert torch.equal(poses[row,pick], pred[&#x27;poses&#x27;])
+<i> 122</i>     out = {k:pred[k] for k in (&#x27;score&#x27;,&#x27;selected&#x27;,&#x27;fixed&#x27;,&#x27;log_im&#x27;,&#x27;z_safe&#x27;,&#x27;z_im&#x27;)}
+<i> 123</i>     out.update(poses64=poses, layer2_traj=xy, target=y[&#x27;target&#x27;], valid=y[&#x27;fut_valid&#x27;], index=y[&#x27;index&#x27;],
+<i> 124</i>                poses=torch.cat([xy[row,pick], pred[&#x27;poses&#x27;][:, :6, 2:]], -1), offset=y[&#x27;offset&#x27;],
+<i> 125</i>                command=x[&#x27;command&#x27;], ego=x[&#x27;ego_status&#x27;])
+<i> 126</i>     values = {k:v.cpu().numpy() for k,v in out.items()}
+<i> 127</i>     assert all(np.isfinite(v).all() for v in values.values())</pre></details>
+
+</section>
+
+<footer><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+
+<script>
+document.querySelectorAll('.arch').forEach(f=>{
+ const btn=f.querySelector('.direction'),t=f.querySelector('.dirnote'),orig=t.textContent;
+ const id=f.id==='maingraph'?'main':'unit';
+ btn.onclick=()=>{
+  const reverse=f.classList.toggle('reverse');
+  btn.setAttribute('aria-pressed',reverse);btn.textContent=reverse?'查看前向传播':'查看反向传播';
+  f.querySelectorAll('path.diff').forEach(e=>{if(reverse)e.setAttribute('marker-start','url(#'+id+'back)');else e.removeAttribute('marker-start')});
+  t.textContent=reverse?'玫红箭头显示可回传的路径。灰显输入、离散索引和截断处。实际梯度还受初始化与掩码影响。':orig;
+ }
+});
+const meter=document.getElementById('meter');
+function update(){meter.style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%'}
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
+
+const sections=[...document.querySelectorAll('main section')];
+function selectHere(){
+ const selected=sections.filter(el=>el.getBoundingClientRect().top<=110).pop()||sections[0];
+ document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+selected.id?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+}
+addEventListener('scroll',selectHere,{passive:true});selectHere();
+</script>
+</body></html>
