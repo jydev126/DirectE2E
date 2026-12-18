@@ -1,6 +1,6 @@
 # DirectE2E V5-D (`v5d_surf_field`) 表面锚定双层连续三维特征场架构设计规格书
 
-> **命名说明：** `v5d_surf_field` = **Surface-Anchored Dual-Tier 3D Feature Field**（表面锚定双层连续三维特征场）。与 V5-A（`v5a_ego3d`，单尺度 3D-RoPE）、V5-B（`v5b_shell`，深度壳局部采样）、V5-C（`v5c_latent`，固定 456 槽 $Z=0$ 欧拉网格）区分，V5-D 将研究焦点收敛到端到端框架的**中间隐空间**本身。
+> **命名说明：** `v5d_surf_field` = **Surface-Anchored Dual-Tier 3D Feature Field**（表面锚定双层连续三维特征场）。与 V5-A（`v5a_ego3d`，单尺度 3D-RoPE）、V5-B（`v5b_shell`，深度壳局部采样）、V5-C（`v5c_latent`，固定 456 槽 $Z=0$ 欧拉网格）区分，V5-D 将研究焦点收敛到端到端框架的**中间三维隐空间**本身。
 
 ---
 
@@ -18,7 +18,8 @@ V5 系列的核心目标是在统一框架下探索最优的**三维空间隐表
    │                               未来：蒸馏为单一轻量多尺度视觉-几何学生网络
    ▼
 [Stage 2 · 三维隐空间 WorldState]  ★ V5-D 核心设计焦点 ★
-   │                               双层连续三维特征场：全局表面锚点流形 + 细层高分辨率视角场
+   │                               自车度量对数极坐标双高度表面锚点流形 (M = 1,280)
+   │                               + 细层高分辨率视觉-几何视角场 (36×64) 与双统计深度壳 (72×128)
    │                               原生支持多帧时序刚体对齐叠加 (V5-D-Temporal)
    ▼
 [Stage 3 · 规划器 Planner]         当前：权重共享运动学三轮精修 (KinematicBicycle + AdaLN)
@@ -32,13 +33,13 @@ V5 系列的核心目标是在统一框架下探索最优的**三维空间隐表
 
 ### 1.2 五条核心架构原则
 
-结合前序 V5-A/B/C、V4-B 实证结果以及 Act3D（arXiv:2306.17817，`zhouxian/act3d-chained-diffuser`）的核心机理，V5-D 严格遵守以下五条原则：
-
-1. **真双分辨率视觉-几何金字塔（True Act3D Multi-Scale Pyramid）：** 彻底抛弃旧版 543 GiB 单尺度低清缓存（`16×28` 粗语义 + `64×112` 中值深度），释放冻结双教师原有的高分辨率表征——保留 DINOv3 原生 `36×64` 语义（密度较 `16×28` 提升 $5.14\times$）、Depth Pro 2 `DPTDecoder` 融合 4 层金字塔后的 `36×64` 锐利边缘特征，以及精确 `15×15` 像素对齐的 `72×128` 深度壳，使细层场真正具备分辨路沿、标线、水马与路中静止车辆的物理能力。
-2. **表面锚定、零固定网格、零无坐标黑盒（Surface-Anchored World State）：** 删除 V5-C 的 456 固定 $Z=0$ 网格槽，也不在数千个原始 token 上做无法向多帧扩展的 $O(N^2)$ 自注意力；而是从真实三维观测表面构建固定容量的 $M = 1,152$（`8 × 9 × 16`）表面锚点，每个锚点均绑定精确 FP32 自车系坐标 $(x, y, z)$ 与时间戳 $\Delta t$，以 $O(M \cdot N_{\text{obs}} + M^2)$ 完成跨相机 360° 拓扑编码，兼顾固定张量形状（零显存碎片、零 DDP 负载倾斜）与多帧线性可扩展性。
-3. **纯场景解耦与原生时序可扩展（Scene-Only & Temporal-Ready）：** 隐空间 `WorldState` 每帧只构造一次，严禁混入任何候选轨迹、Anchor ID 或导航指令；所有全局表面锚点天然位于统一度量三维坐标系，未来叠加 $H$ 帧历史时仅需将历史帧 `S_world` 按自车运动刚体变换 $T_{\text{ego}_0 \leftarrow \text{ego}_{t-k}}$ 并打上 $\Delta t$ 标记即可直接接入预留的时序交叉注意力槽位，无需重构隐空间。
-4. **遵循 Act3D 前提的算子解耦与权重共享（Clean Field Operators & Valid Weight Tying）：** 隐空间向上暴露两个可微连续三维场算子——高分辨率遮挡感知局部探针 $\Phi_{\text{fine}}$ 与校准波长全局表面查询 $\Phi_{\text{global}}$。仅在 **Planner 内部三轮同构精修** 之间共享 $\Phi_{\text{global}}^{\text{plan}}$ 权重（配 `AdaLN` 轮次/时间调制，复现 Act3D 的跨阶段权重绑定收益并直接同构于 Flow Matching）；**Planner 与 Scorer 之间** 共享底层 `WorldState` 与 $\Phi_{\text{fine}}$，但全局读头 $\Phi_{\text{global}}^{\text{plan}}$ 与 $\Phi_{\text{global}}^{\text{score}}$ 相互独立，杜绝生成与判别任务的注意力冲突。
-5. **稳健底座，规避已证伪风险（Proven Planner & Scorer Backbone）：** 暂不采用 V4-B 已验证存在高估及 `navhard` 动态避碰退化风险的“逐时刻道路余量回归 + Boltzmann Soft-Min + 可学习 cliff 标定”路径，亦不引入无监督不确定度 `u_local` 或在未 `detach` 坐标上施加会诱导坐标偏移的局部辅助回归损失；完整保留 64 候选跨模态 Self-Attention、`ego_status`/`nav_cmd` 40% dropout、`suppress` 损失以及 V4 稳定验证的 `BCE + Pairwise + Energy` 选轨体系。
+1. **真双分辨率视觉-几何金字塔与双统计深度壳（True Act3D Multi-Scale Pyramid）：** 抛弃旧版 543 GiB 低清缓存，释放冻结双教师原有的高分辨率表征——保留 DINOv3 原生 `36×64` 语义（密度较 `16×28` 提升 $5.14\times$）、Depth Pro 2 `DPTDecoder` 融合 4 层金字塔后的 `36×64` 锐利边缘特征，以及精确 `15×15` 对齐的**双通道深度壳 `[d_med, d_near]`（`72×128`）**，防止中值池化抹除细杆/锥桶等前景遮挡物。
+2. **自车度量空间表面锚定，彻底消除透视俯仰近距偏置（Pitch-Invariant Surface-Anchored World）：** 不使用固定 $Z=0$ BEV 网格，也不使用对相机俯仰角极度敏感的图像分块近点池化（图像级联近点选择会在下俯 `1.1°` 时将远端路面锚点从 `104 m` 压缩至 `28 m` 并把近车与远路特征混叠到同一坐标）；而是直接在自车三维度量空间中将全部 `18,432` 个 `36×64` 观测点按**对数径向环 × 前密方位扇区 × 地面/高空双高度层**聚合成固定容量的 **`M = 1,280`** 个表面锚点，每个有效锚点以簇内精确 FP32 三维质心 `(x, y, z)` 为坐标、特征与坐标严格同源、天然去重跨相机重叠、彻底与相机俯仰角解耦。
+3. **纯场景解耦与原生时序可扩展（Scene-Only & Temporal-Ready）：** 隐空间 `WorldState` 每帧仅构建一次，与候选轨迹和导航指令完全无关；所有世界锚点均位于统一自车度量三维系并携带时间戳 $\Delta t$，未来叠加 $H$ 帧历史仅需将历史 `S_world` 按 $T_{\text{ego}_0 \leftarrow \text{ego}_{t-k}}$ 刚体对齐并接入预留的时序交叉注意力槽位，复杂度随历史帧数线性增长 $O(H \cdot M^2)$。
+4. **物理一致的局部探针与真实车身外包络足迹（Occlusion-Safe Probe & 7-Point Vehicle Envelope）：**
+   - 局部探针 $\Phi_{\text{fine}}$ 严格分离**绝对观测置信度 $C_{\text{obs}}$** 与**多相机相对视觉权重 $w_c$**，避免单相机重度遮挡被归一化洗白为满分权重，并确保重叠区边缘可见相机压倒中心遮挡相机；
+   - 车身查询不再只查中轴四圆心（`y = 0` 无法在无 GT SDF 时直接分辨 `1.10 m` 压沿与 `1.50 m` 安全），而是直接覆盖与 NAVSIM 官方 DAC 对齐的**7 点真实车身外包络（四角 + 左右中腰 + 前中轴）**，并按左右侧分路保留横向手性。
+5. **稳健底座与清晰演进边界（Proven Planner & Scorer Backbone）：** 仅在 Planner 内部三轮同构精修间遵循 Act3D `weight_tying`（配 `AdaLN` 调制，原生对接 Flow Matching）；Planner 与 Scorer 共享 `WorldState` 和 $\Phi_{\text{fine}}$，但各自使用独立的全局读头 $\Phi_{\text{global}}^{\text{plan}} / \Phi_{\text{global}}^{\text{score}}$ 且对 Scorer 传入的**全部运动学张量（`poses, v, a, kappa`）完整 `detach`**。暂不采用 V4-B 的余量回归与 Boltzmann Soft-Min，沿用 V4 稳定验证的 `BCE + Pairwise + suppress + Energy` 口径，同时令 Scorer 原生支持任意候选数 $G$ 以对接 GRPO。
 
 ### 1.3 总体数据流架构
 
@@ -46,26 +47,23 @@ V5 系列的核心目标是在统一框架下探索最优的**三维空间隐表
 flowchart TD
     subgraph ST1["Stage 1: 冻结双教师多尺度编码器 (未来可蒸馏为单学生)"]
         IMG["8路去畸变原图 [8, 1080, 1920]"] --> DINO["DINOv3 ViT-S/16 @ 576×1024\ndino_fine [8, 36, 64, 384]"]
-        IMG --> DP["Depth Pro 2-S @ 1088×1920\ndpt_fine [8, 36, 64, 64]\ndp_coarse [8, 18, 32, 384]\ndepth_shell [8, 72, 128]"]
+        IMG --> DP["Depth Pro 2-S @ 1088×1920\ndpt_fine [8, 36, 64, 64] + dp_coarse [8, 18, 32, 384]\ndepth_shell [8, 2, 72, 128] (d_med, d_near)"]
     end
 
     subgraph ST2["Stage 2: V5-D 隐空间 — 表面锚定双层连续三维特征场 (WorldState)"]
-        DP --> UNPROJ["精确整数对齐 FP32 反投影\nP_fine [B, 8, 72, 128, 3] + 双掩码"]
-        DINO --> OBS["18×32 粗观测构建 (4,608 token)\n语义 + 几何 + 保手性4×4偏移 + 射线 + Δt"]
-        DP --> OBS
-        UNPROJ --> OBS
-        OBS --> SEED["9×16×8 = 1,152 真实表面锚点种子\n(P_world, V_world, Δt=0)"]
-        SEED --> ENC["SurfaceWorldEncoder (2层 Pre-LN)\n3D-RoPE Cross(1152←4608)\n+ [预留 Temporal Cross 槽位]\n+ 3D-RoPE Self(1152×1152) + SwiGLU"]
-        OBS --> ENC
-        ENC --> SWORLD["全局表面流形 S_world [B, 1152, 256]\n(携带精确 P_world [B, 1152, 3])"]
-        SWORLD -->|有效性归一化 4× 上采样| FFINE["细层视觉-几何场 F_fine [B, 8, 96, 36, 64]\n(36×64 DINO + DPT + 2×2深度 + 全局上下文)"]
-        DINO --> FFINE
-        DP --> FFINE
-        UNPROJ --> FFINE
+        DP --> UNPROJ["精确整数对齐 FP32 反投影\nP_fine [B, 8, 72, 128, 3] + 双通道深度与双掩码"]
+        DINO --> TFINE["36×64 细观测构建 (18,432 token)\nDINO + DPT + dp_coarse + 2×2深跳几何 + 射线 + Δt"]
+        DP --> TFINE
+        UNPROJ --> TFINE
+        TFINE --> POOL["自车度量对数极坐标双高度聚合 (确定性 index_add_)\n20对数环 × 32前密方位 × 2高度层 = M = 1,280 表面锚点\n(簇内精确3D质心 P_world + 同源特征均值 + 中心化方差)"]
+        POOL --> ENC["SurfaceWorldEncoder (3层 Pre-LN)\n3D-RoPE Self-Attn(1280×1280)\n+ [预留 Temporal Cross-Attn 槽位] + SwiGLU"]
+        ENC --> SWORLD["全局表面流形 S_world [B, 1280, 256]\n(精确 P_world [B, 1280, 3], V_world [B, 1280])"]
+        SWORLD -->|"按 anchor_idx 逐像素深度一致 Gather (零跨深度模糊)"| FFINE["细层视觉-几何场 F_fine [B, 8, 96, 36, 64]\n(T_fine_0 + 深度一致全局上下文)"]
+        TFINE --> FFINE
     end
 
-    subgraph OPS["隐空间对外连续场算子 (Continuous 3D Query API)"]
-        PHIF["Φ_fine(G | F_fine, D_shell, P_fine)\n遮挡感知多相机融合 + 有效性归一化双线性\n+ 最优相机 3×3 保手性局部几何"]
+    subgraph OPS["隐空间对外查询算子 (Piecewise-Differentiable 3D Field API)"]
+        PHIF["Φ_fine(G | WorldState)\nd_near 严格自由空间 + 分离绝对置信度 C_obs 与多相机权重\n+ 可微有效性归一化双线性 + 最优视角 3×3 几何"]
         PHIGP["Φ_global_plan(Q, G | S_world)\n校准波长 3D-RoPE + QK-Norm + 一阶相对质心"]
         PHIGS["Φ_global_score(Q, G | S_world)\n独立参数 · 同结构校准波长 3D-RoPE"]
     end
@@ -76,23 +74,23 @@ flowchart TD
     SWORLD --> PHIGS
 
     subgraph ST3["Stage 3: Planner — 权重共享运动学精修 (Flow-Matching-Ready)"]
-        Z0["64 Control Anchors Z^0"] --> BIKE["KinematicBicycle (RK2 FP32)\ntraj_8 / traj_20 [B, 64, T, 3]"]
-        BIKE -->|512 航点 + ego_cond| P1["全局时空查询 (Φ_global_plan)"]
-        BIKE -->|5,120 车身圆 × 双高度| P2["全覆盖细层足迹查询 (Φ_fine)\n逐时刻 Max+Mean → 局部时间交叉聚合至 8 步"]
+        Z0["64 Control Anchors Z^0"] --> BIKE["KinematicBicycle (RK2 FP32)\ntraj_40 / traj_20 / traj_8 [B, 64, T, 3]"]
+        BIKE -->|"512 航点 (traj_8) + ego_cond"| P1["全局时空查询 (Φ_global_plan)"]
+        BIKE -->|"traj_20 × 7点真实车身外包络 × 双高度"| P2["全覆盖细层足迹查询 (Φ_fine)\n左/右/中/均分路保手性 → 局部时间交叉聚合至 8 步"]
         PHIGP -.-> P1
         PHIF -.-> P2
         P1 --> P3["双轴轨迹 Transformer (AdaLN 轮次调制)\n轨内 Temporal Self-Attn (8步)\n+ 跨候选 Mode Self-Attn (64轨)"]
         P2 --> P3
-        P3 -->|零初始化残差 ΔZ^r, r=1..3| BIKE
+        P3 -->|"零初始化残差 ΔZ^r, r=1..3"| BIKE
     end
 
     subgraph ST4["Stage 4: Scorer — 解耦物理评分器 (V4 稳健口径 · GRPO-Ready)"]
-        BIKE -->|"Z^3 最终候选 poses.detach()，任意组大小 G"| SC1["独立物理特征读取\nΦ_global_score(G×8) + Φ_fine(G×20×4)"]
+        BIKE -->|"完整 detach 全运动学字典 (traj/v/a/κ), 任意组大小 G"| SC1["独立物理读取\nΦ_global_score(G×8) + Φ_fine(G×traj_24×7×2)\n精确切片 traj_20→Road, traj_8→Col/HW"]
         PHIGS -.-> SC1
         PHIF -.-> SC1
         SC1 --> SC2["2层跨候选交互 Transformer [B, G, 256]"]
-        SC2 --> SAFE["物理安全三头 (严格隔离 nav_cmd)\nz_road / z_col / z_hw"]
-        SC2 --> IM["模仿头 (唯一 nav_cmd 入口, 40% dropout)\nz_im"]
+        SC2 --> SAFE["物理安全三头 (严格隔离 command)\nz_road / z_col / z_hw"]
+        SC2 --> IM["模仿头 (唯一 command 入口, 40% dropout)\nz_im"]
         SAFE --> EN["V4 Energy Selection 最终选轨"]
         IM --> EN
     end
@@ -102,65 +100,62 @@ flowchart TD
 
 ## 2. 全新整数对齐多尺度教师特征与输入契约
 
-抛弃旧版 543 GiB 缓存后，针对 NAVSIM 原生去畸变图像分辨率 **`1080 × 1920`（严格 `9 : 16` 纵横比）**，设计一套**三层严格整数倍对齐**的视觉-几何特征金字塔，彻底根除旧缓存中 `1080/64 = 16.875`、`1920/112 = 17.143` 非整数分箱与半像素错位问题。
+针对 NAVSIM 原生去畸变图像 **`1080 × 1920`（精确 `9 : 16`）**，所有特征分辨率均为原生像素的严格整数倍，彻底消除非整数分箱与半像素错位，并补充前景深度分位数以修补中值池化漏检细小障碍物的物理漏洞。
 
 ### 2.1 三层精确整数对齐分辨率设计
 
-| 层级 | 网格尺寸 $(H_s, W_s)$ | 像素步长 $s$（原生 px） | 特征来源与提取方式（均复用现有冻结双教师） | 物理分辨率（前摄 25 m 处） |
+| 层级 | 网格尺寸 $(H_s, W_s)$ | 像素步长 $s$（原生 px） | 特征来源与提取方式（复用现有冻结双教师） | 物理分辨率（前摄 25 m） |
 | --- | --- | ---: | --- | --- |
-| **细层深度壳** | `72 × 128` | `15 × 15` | Depth Pro 2-S 原生 `1080 × 1920` 逆深度转米制深度后，做**精确无重叠 `15×15` 中值池化** | 约 `0.24 m / 格` |
-| **细层视觉-几何场** | `36 × 64` | `30 × 30` | ① **DINOv3 ViT-S/16** 输入双三次缩放至 **`576 × 1024`**（精确 `9:16`、16 整数倍，零纵横比畸变），直接保留原生 `36×64×384` patch token（不再 `2×2` 池化丢分辨率）；<br>② **Depth Pro 2-S** `DPTDecoder` 输出 `(544, 960, 64)` 裁去底部 4 行填充得精确 `1/2` 原图 `(540, 960, 64)`，经**精确 `15×15` 平均池化**得 `36×64×64` 边界增强特征 | 约 `0.48 m / 格`（较旧 `16×28` 空间密度高 **`5.14×`**） |
-| **粗层全局观测** | `18 × 32` | `60 × 60` | ① `dino_coarse`：`dino_fine` 在线 `2×2` 平均池化（不重复存盘）；<br>② `dp_coarse`：Depth Pro 2-S block-11 `(68, 120, 384)` 经精确面积加权投影至 `18×32×384`；<br>③ `dpt_coarse`：`dp_dpt_fine` 在线 `2×2` 平均池化 | 约 `0.97 m / 格` |
-| **全局表面锚点** | `9 × 16` | `120 × 120` | 每 `2×2` 个粗层格在线聚合成 1 个真实三维表面锚点，8 摄固定共 **`M = 1,152`** 个锚点 | 自适应透视覆盖 360° × 150 m |
+| **双统计细层深度壳** | `2 × 72 × 128` | `15 × 15` | Depth Pro 2-S 原生 `1080 × 1920` 米制深度按精确无重叠 `15×15`（225 像素）统计两路：<br>① **`d_med`**：有效深度中值（抗孤立噪点，提供平滑表面坐标）；<br>② **`d_near`**：有效深度 **10% 分位**（225 像素中第 22 近有效点；有效点不足时按 `floor(0.1 * count)` 夹紧至 `0`），满足 $d_{\text{near}} \le d_{\text{med}}$，防止电线杆、护栏、锥桶等细前景目标被中值抹除 | 约 `0.24 m / 格` |
+| **细层视觉-几何场** | `36 × 64` | `30 × 30` | ① **DINOv3 ViT-S/16** 输入双三次缩放至 **`576 × 1024`**（精确 `9:16`、16 整数倍，零纵横比畸变），直接保留原生 `36×64×384` patch token；<br>② **Depth Pro 2-S** `DPTDecoder` 输出 `(544, 960, 64)` 裁去底部 4 行填充得精确 `1/2` 原图 `(540, 960, 64)`，经**精确 `15×15` 平均池化**得 `36×64×64` 锐利边缘特征 | 约 `0.48 m / 格`（较旧 `16×28` 密度高 **`5.14×`**） |
+| **粗层几何隐特征** | `18 × 32` | `60 × 60` | Depth Pro 2-S block-11 `(68, 120, 384)` 经精确面积加权投影至 `18×32×384`，保留深层度量几何表征；在线无模糊 `2×2` 最近邻展开对齐至 `36×64` 参与细观测融合 | 约 `0.97 m / 格` |
 
 ### 2.2 精确针孔投影与三坐标系零误差闭合公式
 
-NAVSIM 标定矩阵 $K$ 遵循 OpenCV 像素索引约定：原生像素 $i \in \{0, \dots, 1919\}$ 中心位于 $u_{\text{nat}} = i$（主点 $c_x \approx 959.5$）。在步长为整数 $s \in \{15, 30, 60\}$ 的下采样网格上，格索引 $k \in \{0, \dots, W_s - 1\}$ 精确聚合原生像素 $\{ks, ks+1, \dots, (k+1)s - 1\}$，其严格原生像素中心为：
+NAVSIM 原生内参 $K$ 遵循 OpenCV 像素索引约定（原生像素 $i \in \{0, \dots, 1919\}$ 中心位于 $u_{\text{nat}} = i$，$c_x \approx 959.5$）。整数步长 $s \in \{15, 30, 60\}$ 下，格 $k \in \{0, \dots, W_s - 1\}$ 聚合原生像素 $\{ks, \dots, (k+1)s - 1\}$，其精确原生中心为：
 
 $$u_{\text{nat}}(k) = k \cdot s + \frac{s - 1}{2}, \qquad v_{\text{nat}}(r) = r \cdot s + \frac{s - 1}{2}$$
 
-由此可证**反投影、整数 Gather 与 PyTorch `F.grid_sample(..., align_corners=False)` 三套坐标严格等价，零半像素偏移**：
-
-1. **细层反投影（离线/在线构建 `P_fine`）：** 直接用原生 $K^{-1}$ 乘以 $[u_{\text{nat}}(c),\, v_{\text{nat}}(r),\, 1]^T$（其中 $u_{\text{nat}}(c) = 15c + 7.0,\; v_{\text{nat}}(r) = 15r + 7.0$），再乘深度 $D_{\text{shell}}(r, c)$ 并经 $T_{\text{ego} \leftarrow \text{cam}}$ 变换至自车系。**不再额外构造或保存缩放矩阵 `K_shell`**。
-2. **前向投影至连续格索引 $(u_s, v_s)$：** 对相机系点 $(x_c, y_c, d_c)$ 先用原生 $K$ 投影得 $(u_{\text{nat}}, v_{\text{nat}})$，再变换为步长 $s$ 的连续格坐标（格 $k$ 中心严格在 $u_s = k$，覆盖 $[k - 0.5, k + 0.5)$）：
+1. **反投影（构建 `P_fine`）：** 直接用原生 $K^{-1}[15c + 7.0,\; 15r + 7.0,\; 1]^T$ 乘以 `d_med(r, c)` 并经 $T_{\text{ego} \leftarrow \text{cam}}$ 变换至自车系，不额外保存缩放内参 `K_shell`。
+2. **前向投影至连续格索引 $(u_s, v_s)$：** 先用原生 $K$ 得 $(u_{\text{nat}}, v_{\text{nat}})$，再算：
    $$u_s = \frac{u_{\text{nat}} + 0.5}{s} - 0.5, \qquad v_s = \frac{v_{\text{nat}} + 0.5}{s} - 0.5$$
-   - 整数邻域中心取 `u0 = floor(u_s + 0.5)`（即 `round(u_s)`），亚像素偏移 $\delta u = u_s - u_0 \in [-0.5, +0.5]$。
+   格 $k$ 中心严格位于 $u_s = k$，邻域中心取 `u0 = floor(u_s + 0.5)`，亚像素偏移 $\delta u = u_s - u_0 \in [-0.5, +0.5]$。
 3. **前向投影至 `F.grid_sample(..., align_corners=False)` 归一化坐标：**
    $$u_{\text{norm}} = \frac{2(u_s + 0.5)}{W_s} - 1 \equiv \frac{2(u_{\text{nat}} + 0.5)}{1920} - 1, \qquad v_{\text{norm}} \equiv \frac{2(v_{\text{nat}} + 0.5)}{1080} - 1$$
-   该归一化坐标**在所有尺度 $s \in \{1, 15, 30, 60\}$ 上完全一致**，且视锥边界 $|u_{\text{norm}}| \le 1, |v_{\text{norm}}| \le 1$ 与 `-0.5 <= u_s <= W_s - 0.5` 精确等价。
+   该归一化坐标在所有尺度 $s \in \{1, 15, 30, 60\}$ 上完全一致，且视锥边界 $|u_{\text{norm}}| \le 1, |v_{\text{norm}}| \le 1$ 与 `-0.5 <= u_s <= W_s - 0.5` 零误差等价。
 
 ### 2.3 输入数据契约与全新缓存存储核算
 
-| 输入字段 | 张量形状 | 落盘 / 运行类型 | 语义与约束（严格对齐本地 `env/navsim/data.py` 与 `V4Dataset`） |
+| 输入字段 | 张量形状 | 落盘 / 运行类型 | 语义与约束（严格对齐 `env/navsim/data.py` 与 `V4Dataset`） |
 | --- | --- | --- | --- |
 | `dino_fine` | `[B, 8, 36, 64, 384]` | FP16 缓存 / FP32 运行 | 冻结 DINOv3 ViT-S/16 @ `576×1024` 原生高分辨率语义特征 |
-| `dp_dpt_fine` | `[B, 8, 36, 64, 64]` | FP16 缓存 / FP32 运行 | 冻结 Depth Pro 2-S `DPTDecoder` 融合 4 层金字塔后 `15×15` 池化特征 |
-| `dp_coarse` | `[B, 8, 18, 32, 384]` | FP16 缓存 / FP32 运行 | 冻结 Depth Pro 2-S block-11 面积投影粗几何隐特征 |
-| `depth_shell` | `[B, 8, 72, 128]` | FP16 缓存 / FP32 运行 | 精确 `15×15` 中值米制度量深度（米）；天空/无效值编码为 `0.0` |
-| `ego2cam` | `[B, 8, 4, 4]` | FP32 | 自车后轴系到各相机系的刚体变换（逆矩阵在线用 $R^T, -R^T t$ 精确求解） |
+| `dp_dpt_fine` | `[B, 8, 36, 64, 64]` | FP16 缓存 / FP32 运行 | 冻结 Depth Pro 2-S `DPTDecoder` 4 层金字塔融合后 `15×15` 池化特征 |
+| `dp_coarse` | `[B, 8, 18, 32, 384]` | FP16 缓存 / FP32 运行 | 冻结 Depth Pro 2-S block-11 面积投影几何隐特征 |
+| `depth_shell` | `[B, 8, 2, 72, 128]` | FP16 缓存 / FP32 运行 | 通道 0 为 `d_med`（中值），通道 1 为 `d_near`（10% 前景分位）；无效/天空为 `0.0` |
+| `ego2cam` | `[B, 8, 4, 4]` | FP32 | 自车后轴系到各相机系刚体变换（逆矩阵在线用 $R^T, -R^T t$ 求解） |
 | `K` | `[B, 8, 3, 3]` | FP32 | 原生 `1920×1080` 去畸变针孔内参矩阵 |
 | `ego_status` | `[B, 4]` | FP32 | 严格对齐 NAVSIM 真实字段 `[vx, vy, ax, ay]`（无角速度） |
 | `command` | `[B, 4]` | FP32 | 4 维导航 one-hot 指令，**严格隔离于隐空间、Planner 与 Scorer 物理头之外，仅输入 Imitation 头** |
 | `z0` | `[64, 8, 2]` | FP32 Buffer | 复用 V4 64 条运动学控制锚点（`anchors_v4_64.npz`） |
 
-> **说明与存储核算：** 不再离线保存 FP16 量化 `ego_xyz`（避免 100 m 处高达 `6.2 cm` 的量化误差与双份几何不一致），所有三维坐标均在模块一按 FP32 由 `depth_shell + ego2cam + K` 实时反投影（耗时 `< 0.2 ms`）。单帧未压缩缓存为 `13.50 + 2.25 + 3.375 + 0.141 = 19.27 MiB`，103,288 帧全量约 **`1.90 TiB`**（若对 `dino_fine` 与 `dp_coarse` 采用逐 token FP8/INT8 量化或 LZ4 压缩，可压至 **`~1.05–1.35 TiB`**）。构建全量缓存前须实测 `/ada` PolarFS 可用配额与写入速率；推理评测（`navtest` / `navhard`）与未来蒸馏后的学生网络均在线运行，不依赖离线缓存。
+> **存储核算：** 不保存 FP16 `ego_xyz`，所有三维坐标均由 `depth_shell + ego2cam + K` 在线 FP32 反投影。单帧未压缩缓存为 `13.50 + 2.25 + 3.375 + 0.281 = 19.41 MiB`，103,288 帧全量约 **`1.91 TiB`**（若对 `dino_fine` 与 `dp_coarse` 做逐 token FP8/INT8 量化或 LZ4 压缩可降至 **`~1.05–1.35 TiB`**）。构建全量缓存前先跑 3,200 帧门禁缓存与空间覆盖审计，并核查 `/ada` PolarFS 余量。推理评测与未来学生网络均在线运行，不依赖离线缓存。
 
 ---
 
 ## 3. 隐空间核心一：`WorldState` 双层三维物理世界构建
 
-`WorldState` 是 V5-D 隐空间的核心数据结构，每帧由图像特征单次前向构造，输出四个只读物理场组件供下游 Planner 与 Scorer 反复查询：
+`WorldState` 每帧由多视角特征单次构建，完全不依赖轨迹与导航指令，向所有下游模块暴露只读物理场：
 
 ```python
 WorldState = {
-    "S_world":   Tensor[B, 1152, 256],       # 全局表面流形特征（已融合跨相机 360° 拓扑）
-    "P_world":   Tensor[B, 1152, 3],         # 各锚点精确 FP32 自车系 3D 表面坐标
-    "V_world":   BoolTensor[B, 1152],        # 锚点有效性掩码
-    "F_fine":    Tensor[B, 8, 96, 36, 64],   # 细层高分辨率视觉-几何融合场（含全局上下文）
-    "V_fine":    Tensor[B, 8, 1, 36, 64],    # 细层有效像素掩码（不裁高度，防天空零稀释）
-    "D_shell":   Tensor[B, 8, 72, 128],      # 细层米制深度壳
-    "P_fine":    Tensor[B, 8, 72, 128, 3],   # 细层精确 FP32 自车系 3D 表面坐标图
-    "V_ray":     BoolTensor[B, 8, 72, 128],  # 射线有效掩码（0.5 < d < 150.0，不裁高度）
+    "S_world":   Tensor[B, 1280, 256],       # 全局表面流形特征（360° 跨相机拓扑）
+    "P_world":   Tensor[B, 1280, 3],         # 各锚点精确 FP32 簇内三维表面质心
+    "V_world":   BoolTensor[B, 1280],        # 锚点有效性掩码（空区严格置 False）
+    "F_fine":    Tensor[B, 8, 96, 36, 64],   # 细层高分辨率视觉-几何融合场（含深度一致全局上下文）
+    "V_fine":    Tensor[B, 8, 1, 36, 64],    # 细层有效像素浮点掩码（不裁高度，requires_grad=False）
+    "D_shell":   Tensor[B, 8, 2, 72, 128],   # 双统计深度壳 [d_med, d_near]
+    "P_fine":    Tensor[B, 8, 72, 128, 3],   # 细层精确 FP32 自车系 3D 表面坐标图（由 d_med 反投影）
+    "V_ray":     BoolTensor[B, 8, 72, 128],  # 射线有效掩码（0.5 < d_near <= d_med < 150.0，不裁高度）
     "ego2cam":   Tensor[B, 8, 4, 4],
     "K":         Tensor[B, 8, 3, 3],
 }
@@ -168,233 +163,297 @@ WorldState = {
 
 ### 3.1 精确 FP32 细层表面反投影与双掩码分离
 
-1. 对 `72 × 128` 网格中心 $u_{\text{nat}}(c) = 15c + 7.0,\; v_{\text{nat}}(r) = 15r + 7.0$，使用原生 $K^{-1}$ 计算单位相机射线并用 $R_{\text{cam} \to \text{ego}} = R_{\text{ego} \to \text{cam}}^T$、$t_{\text{cam} \to \text{ego}} = -R_{\text{ego} \to \text{cam}}^T t_{\text{ego} \to \text{cam}}$ 在线反投影得到精确 FP32 `P_fine: [B, 8, 72, 128, 3]`。
+1. 对 `72 × 128` 网格中心按 §2.2 用原生 $K^{-1}$ 与 `d_med` 在线反投影得到精确 FP32 `P_fine: [B, 8, 72, 128, 3]`。
 2. **双掩码严格隔离：**
-   - `V_ray`（`[B, 8, 72, 128]`）：仅要求 `0.5 < depth_shell < 150.0`（严格对齐 [build_v5b_cache.py](file:///home/jiayu/1_Projects/DirectE2E/env/e2e/build_v5b_cache.py#L242) 深度区间）。**严禁按高度裁剪**，确保大型货车高厢体、龙门架与建筑立面保持有效遮挡，不把盲区误判为自由空间。
-   - `V_fine`（`[B, 8, 1, 36, 64]`）：由对应 `2×2` 子块 `V_ray.any()` 得到，同样不裁高度，用于 $\Phi_{\text{fine}}$ 双线性采样时的有效性归一化。
-   - `V_obs`（`[B, 8, 18, 32]`）：粗观测与表面锚点沿用驾驶空域过滤 $x \in [-40, 150]\text{ m},\; |y| \le 60\text{ m},\; z \in [-2.0, 4.5]\text{ m}$，让全局表面自注意力聚焦于可交互驾驶空域。
+   - `V_ray`（`[B, 8, 72, 128]`）：要求 `(d_near > 0.5) & (d_med > 0.5) & (d_med < 150.0)`（严格对齐缓存深度边界）。**不按高度裁剪**，保证高厢货车、龙门架与建筑立面在射线可见性中维持真实遮挡。
+   - `V_fine`（`[B, 8, 1, 36, 64]`）：由对应 `2×2` 子块 `V_ray.any()` 转为冻结浮点常量（`requires_grad=False`），同样不裁高度，供 $\Phi_{\text{fine}}$ 有效性归一化使用。
+   - `V_airspace`（`[B, 8, 36, 64]`）：用于写入驾驶空域表面锚点，要求对应三维坐标满足 $x \in [-40, 150]\text{ m},\; |y| \le 60\text{ m},\; z \in [-2.0, 4.5]\text{ m}$。
 
-### 3.2 `18 × 32` 粗观测 Token 与保手性 `4 × 4` 局部几何编码
+### 3.2 `36 × 64` 细观测构建（零中空虚点、零俯仰近距偏向）
 
-将 `P_fine` 重排为与 `18 × 32` 对齐的 `4 × 4` 子块 `[B, 8, 18, 32, 16, 3]`：
+对全部 8 摄 `36 × 64`（共 `18,432` 个细格），每格精确对齐 `2 × 2` 个 `72 × 128` 深度子格：
 
-1. **精确前景参考点 `p_obs`（FP32）：** 对每块 16 个子像素按有效深度稳定升序排列，取**第 4 近有效回波**（不足 4 个则取最远有效回波）作为该观测格的物理坐标 $p_{\text{obs}, i} \in \mathbb{R}^3$，并记录该参考子像素在 `4×4` 块内的归一化坐标偏移 $(\delta r_{\text{ref}}, \delta c_{\text{ref}}) \in [-1.5, 1.5]^2$（消除参考点位置随深度跳动造成的局部偏移歧义）。
-2. **保手性有序 `4 × 4` 局部几何编码 `LocalGeomEncoder`：**
-   $$\Delta p_{i,m} = \operatorname{clip}\left(P_{\text{fine}, i, m} - p_{\text{obs}, i},\ -50.0,\ +50.0\right) \cdot \mathbb{1}_{V_{\text{ray}}}(i, m)$$
-   $$\tilde{\Delta p}_{i,m} = \operatorname{sign}(\Delta p_{i,m}) \cdot \ln\left(1 + \frac{|\Delta p_{i,m}|}{0.25}\right), \quad m \in \{0,\dots,15\}$$
-   因为减数与被减数均为同一精确 FP32 表面图，零量化噪声。拼接有序偏移（48 维）、`V_ray` 掩码（16 维）与参考子像素位置 $(\delta r_{\text{ref}}, \delta c_{\text{ref}})$（2 维），共 **66 维**，经 `LN(66) -> Linear(66, 64) -> GELU -> Linear(64, 64)` 得 $f_{\text{sub}, i} \in \mathbb{R}^{64}$。
-3. **观测射线与时间提示：** 相机光心指向 $p_{\text{obs}, i}$ 的自车系单位射线 $\mathbf{r}_{\text{ego}, i} \in \mathbb{R}^3$、对数深度 $\ln(1 + d_{\text{cam}, i})$（1 维），以及相对当前帧的时间戳 $\Delta t \in \mathbb{R}^1$（单帧固定为 `0.0`，为后续时序叠加预留）。
-4. **观测融合投影：** 将 `dino_fine` 和 `dp_dpt_fine` 在线 `2×2` 平均池化得 `dino_coarse (384)` 与 `dpt_coarse (64)`，拼接 `[LN(dino_coarse); LN(dp_coarse); LN(dpt_coarse); f_sub; r_ego; ln(1+d_cam); Δt]`（共 `384+384+64+64+4+1 = 901` 维），经 `Linear(901, 256) -> LN(256) -> GELU -> Linear(256, 256)` 输出 `T_obs: [B, 4608, 256]`（无效位置置零）。
+1. **真实表面参考点 `p_36`（避免跨边缘均出悬空点，也避免近距偏向）：**
+   - 对每格 4 个子格的有效 `d_med` 升序排列，取**上中位真实子像素** `idx = order[count // 2]`（`count ∈ {1,2,3,4}` 分别取第 `0, 1, 1, 2` 索引，严格是四个真实观测点之一，永不在前景车与背景路之间插值出悬空坐标；且在地平线跨天/路格内不偏向底行近距像素）。
+   - 记录参考子像素在 `2×2` 格内的中心偏移 $(\delta r_{\text{ref}}, \delta c_{\text{ref}}) \in \{-0.5, +0.5\}^2$。
+2. **`2 × 2` 细层几何与边缘跳变编码（22 维 $\to$ 32 维）：**
+   - 4 个子格相对 `p_36` 的精确 FP32 偏移 $\operatorname{signed\_log}(\operatorname{clip}(P_{\text{fine}} - p_{36}, -50, 50) \cdot V_{\text{ray}},\ s_0=0.25)$（12 维）；
+   - 4 个子格的前景/背景深度跳变标志 $\operatorname{clip}((d_{\text{med}} - d_{\text{near}}) / \sigma_d,\ 0,\ 4) \cdot V_{\text{ray}}$（4 维，直接感知细杆与物体轮廓）；
+   - 4 个子格的 `V_ray` 掩码（4 维）与 $(\delta r_{\text{ref}}, \delta c_{\text{ref}})$（2 维）。
+   - 经 `LN(22) -> Linear(22, 32) -> GELU -> Linear(32, 32)` 输出 `f_sub36`（32 维）。
+3. **观测特征融合 `FineObsProj`：**
+   将 `dp_coarse`（`18×32×384`）无混合 `2×2` 展开至 `36×64×384`（避免双线性跨深度边缘串色），拼接 `[LN(dino_fine: 384); LN(dp_dpt_fine: 64); LN(dp_coarse_up: 384); f_sub36(32); r_ego(3); ln(1+d_safe)(1); Δt(1)]`（共 **869 维**，其中 `d_safe = d_cam.clamp_min(0.5)`，`Δt = 0.0`），经 `Linear(869, 256) -> LN(256) -> GELU -> Linear(256, 256)` 得 **`T_fine_0: [B, 8, 36, 64, 256]`**（`~V_fine` 位置置零）。
 
-### 3.3 `M = 1,152` 表面锚点种子与 `SurfaceWorldEncoder`
+### 3.3 自车度量对数极坐标双高度表面锚点（`M = 1,280`）与 `SurfaceWorldEncoder`
 
-为了同时满足**零固定网格**、**固定形状无显存碎片**、**亚 GiB 确定性注意力**与**多帧线性可扩展**，不直接在 4,608 观测点上做 $O(N^2)$ 自注意力，而是将每个相机 `18 × 32` 观测按 `2 × 2` 分组为 **`9 × 16`** 个表面锚点（8 摄固定共 **`M = 1,152`**）：
+为彻底根除图像级联近点采样在相机俯仰变化时的远距塌缩（如 `-1.1°` 下俯时远端路面锚点从 `104 m` 塌缩至 `28.4 m`）以及前景车/背景路坐标错配，直接在**自车三维度量空间**构建 `M = 1,280` 个真实表面锚点：
 
-1. **真实表面锚点初始化：**
-   - `V_world`: 每 `2×2` 组内 `V_obs.any()`（典型有效 850～1,000 / 1,152）；
-   - `P_world`: 组内有效 `p_obs` 中相机深度最近的前景有效点（保证每个有效锚点严格落在真实观测三维表面上，无效组坐标置 `0`）；
-   - `S^{(0)}`: 组内有效 `T_obs` 的掩码均值，加上 `SeedGeomMLP` 对 4 个子点有效标志与相对偏移 $\operatorname{signed\_log}(p_{\text{obs}} - P_{\text{world}}, 0.5)$（`4 + 12 = 16` 维 $\to$ `256` 维）的残差编码。
-2. **2 层 `SurfaceWorldEncoder`（Pre-LN + QK-Norm + 校准波长 3D-RoPE）：**
-   每层依次执行：
-   - **Surface-to-Observation Cross-Attention（`1,152 ← 4,608`）：** 所有 1,152 个表面锚点以 3D-RoPE 交叉查询全部 8 摄 4,608 个粗观测（按 `V_obs` 有限 sentinel 屏蔽），聚合跨相机重叠区与细粒度局部几何。
-   - **`[预留插槽] Temporal Memory Cross-Attention`：** 单帧版直通（Identity）；升级多帧时序时在此插入历史锚点交叉注意力（见 §3.5）。
-   - **Global Surface Self-Attention（`1,152 × 1,152`）：** 锚点间在统一自车系三维空间执行 3D-RoPE 自注意力（按 `V_world` 屏蔽），建立 360° × 150 m 跨相机路口拓扑与远近目标关联。
+1. **对数径向 × 前密方位 × 双高度层三维聚类划分（$20 \times 32 \times 2 = 1,280$）：**
+   对每个 `36 × 64` 像素的精确三维坐标 $p = (x, y, z)$，计算水平距离 $r = \operatorname{clip}(\sqrt{x^2 + y^2},\ 0.5,\ 150.0)$ 与方位角 $\phi = \operatorname{atan2}(y, x) \in [-\pi, \pi)$：
+   - **20 个对数径向环（`0.5 m` $\to$ `150.0 m`）：**
+     $$i_r = \min\!\left(19,\ \left\lfloor 20 \cdot \frac{\ln(r / 0.5)}{\ln(150.0 / 0.5)} \right\rfloor\right)$$
+     近场（1.5–15 m）环宽仅 `0.4–3 m`，远场（60–150 m）仍保留独立对数环，**在 `-1.1° / 0° / +1.1°` 任意俯仰角下 `104 m` 远端路面均有稳定独立锚点**。
+   - **32 个前密方位扇区（360° 全覆盖）：**
+     前方 $[-60^\circ, +60^\circ]$ 占 **16 扇区**（每扇区 $7.5^\circ$）；左右侧 $[60^\circ, 120^\circ]$ 与 $[-120^\circ, -60^\circ]$ 各占 **6 扇区**（每扇区 $10^\circ$）；后方占 **4 扇区**（每扇区 $30^\circ$）。跨相机重叠区观测同一物体的像素天然落入同一锚点并自动去重。
+   - **2 个垂直高度层（严格分离地面与立体目标）：**
+     - 地面层（`h_bin = 0`）：$z \in [-2.0,\ 0.45]\text{ m}$（路面、路沿、标线）；
+     - 高空/目标层（`h_bin = 1`）：$z \in (0.45,\ 4.5]\text{ m}$（车辆、行人、护栏、锥桶）。
+     近处车辆（如 `15 m, z = 1.1 m`）与后方路面（如 `60 m, z = 0.0 m`）落入完全不同的 `(ring, height)` 槽位，**零跨深度特征污染**。
+   - 锚点索引 `anchor_idx = (h_bin * 20 + i_r) * 32 + i_phi ∈ {0, ..., 1279}`。
+
+2. **确定性同源质心聚合（纯向量化 `index_add_`，零 Python 循环，FP32 逐位确定）：**
+   仅对满足 `V_airspace` 的有效 `36×64` 像素执行 `index_add_` 归约（单次 $O(N)$，PPU/CUDA 确定性模式下前反向均逐位一致）：
+   - `count_m` 与 `V_world_m = (count_m > 0)`（空槽严格标记为无效，绝不生成虚假 $Z=0$ 空气点）；
+   - **簇内精确三维表面质心：** $P_{\text{world}, m} = \frac{1}{\max(c_m, 1)}\sum_{i \in C_m} p_i$（因同一簇内点同环、同扇区、同高度层，质心与特征严格同源）；
+   - **簇内同源特征均值 + 中心化几何分布编码：** 均值特征 $S_{\text{mean}, m} = \frac{1}{\max(c_m, 1)}\sum_{i \in C_m} T_{\text{fine}, 0, i}$，并采用**无抵消的两遍中心化 `index_add_` 公式**（全程仅用确定性 `index_add_`，不调用非确定性 `scatter_reduce(amin/amax)`）计算簇内真实三维标准差 $\sigma_{m} = \sqrt{\frac{1}{\max(c_m,1)}\sum_{i\in C_m}(p_i - P_{\text{world},m})^2 + 10^{-4}}$，拼合 $[\ln(1+c_m),\; \sigma_{x,m},\; \sigma_{y,m},\; \sigma_{z,m},\; \text{is\_elevated}]$（5 维）经 `Linear(5, 256)` 残差相加得 $S^{(0)} \in \mathbb{R}^{B \times 1280 \times 256}$（无效槽清零）。
+
+3. **3 层 `SurfaceWorldEncoder`（固定形状 `[B, 1280, 256]`，零 `1152×4608` 瓶颈）：**
+   每层依次执行（Pre-LN + QK-Norm + 校准波长 3D-RoPE，见 §4.2）：
+   - **Global Surface Self-Attention（`1,280 × 1,280`）：** 按 `V_world` 使用有限 sentinel 屏蔽无效槽；相邻地面层（`z = 0.35 m`）与目标层（`z = 0.55 m`）在 3D-RoPE 下相距仅 `0.20 m`，第 1 层即无缝交互，消除 `0.45 m` 高度分界硬边效应。
+   - **`[预留插槽] Temporal Memory Cross-Attention`：** 单帧版直通（Identity）；升级多帧时序时在此接入历史 `S_world`（见 §3.5）。
    - **SwiGLU FFN：** `256 -> 688 -> 256`。
-   - **盲驾安全保证：** 每层结束对 `~V_world` 锚点显式置零；当某帧 `V_obs` 全为 False（盲驾测试）时，有限 sentinel 掩码与输出置零保证零 `NaN` 且特征严格归零。
+   - 每层结束对 `~V_world` 严格清零；全盲帧（所有 `V_world == False`）输出严格为 `0` 且无 `NaN`。
 
-### 3.4 `36 × 64` 细层视觉-几何融合场 `F_fine`
+### 3.4 深度一致的细层视觉-几何场 `F_fine`（零跨深度模糊、零天空稀释）
 
-这是 V5-D 相对 V5-B/C 及旧版草案最关键的感知升级：将**真正的 `36 × 64` 高分辨率视觉特征**与**全局跨相机上下文**合入细层场，同时彻底杜绝无效区（天空/高厢车）的零向量稀释：
+完成 `S_world` 全局跨相机编码后，直接按每个 `36 × 64` 像素已知的三维锚点归属 `anchor_idx` 执行 **$O(1)$ `gather` 回注全局上下文**（替代会产生跨物体边缘串色的 2D `4×` 上采样）：
 
-1. **有效性归一化全局上下文上采样：**
-   将 `S_world` 还原为网格 `[B, 8, 9, 16, 256]`，经 `Linear(256, 64)` 降维为 `S_ctx`，与浮点有效性图 `V_world_map: [B, 8, 1, 9, 16]` 一同执行 `4×` 双线性上采样至 `36 × 64`，按有效性归一化：
-   $$S_{\text{ctx\_fine}} = \frac{\operatorname{Upsample}_{4\times}(S_{\text{ctx}} \cdot V_{\text{world\_map}})}{\operatorname{Upsample}_{4\times}(V_{\text{world\_map}}).\operatorname{clamp\_min}(0.25)}$$
-   确保地平线附近的路面与 `z > 4.5 m` 高厢车不会因邻接无效天空格被零向量稀释。
-2. **`2 × 2` 子像素深度局部几何（16 维）：** 对每个 `36 × 64` 格对应的 `2 × 2` 个 `72 × 128` 深度点，计算相对格内最近有效点的 $\operatorname{signed\_log}$ 3D 偏移（12 维）与 `V_ray` 掩码（4 维）。
-3. **逐像素融合（零 `Conv2d` / 零 `BatchNorm`）：** 拼接 `[LN(dino_fine: 384); LN(dp_dpt_fine: 64); sub_geo(16); S_ctx_fine(64)]`（共 **528 维**），经逐像素 MLP `LN(528) -> Linear(528, 128) -> GELU -> Linear(128, 96) -> LN(96)` 输出 **`F_fine: [B, 8, 96, 36, 64]`**（B=8 FP32 仅占 **54 MiB**）。
+- 对满足 `V_airspace` 的像素，直接取 `S_ctx_i = Linear_256_64(S_world)[anchor_idx_i]`；
+- 对 **`z > 4.5 m` 且 `V_ray == 1` 的高厢货车/桥梁像素**，按其水平 `(i_r, i_phi)` 查取下方 `h_bin = 1`（目标层）锚点的全局上下文（若有效），避免高厢车顶被置零；对天空/无效深度（`~V_fine`）置零。
+- 逐像素融合 `[T_fine_0 (256); S_ctx (64)] = 320` 维，经 `LN(320) -> Linear(320, 128) -> GELU -> Linear(128, 96) -> LN(96)` 输出 **`F_fine: [B, 8, 96, 36, 64]`**（纯逐像素 MLP，零 `Conv2d`/`BN2d`，`B=8` 仅占 `54 MiB`）。
 
 ### 3.5 原生时序升级协议（V5-D → V5-D-Temporal）
 
-为确保单帧隐空间完成后可直接叠加 4 帧（或更长）历史而**不重写任何主干模块**，`WorldState` 预留严格定义的流式时序记忆接口：
-
-- **历史帧刚体对齐：** 仅缓存过去 $H$ 帧（如 $t \in \{-1.5, -1.0, -0.5\}\text{ s}$）压缩后的全球表面锚点 `(S_world^{(t-k)}, P_world^{(t-k)}, V_world^{(t-k)})`（每帧仅 $1,152$ 个 token，可选按前景/道路显著性保留前 512 个）。在当前帧 $t=0$，用自车里程计刚体矩阵将其坐标变换至当前自车系：
+- 每帧仅需缓存压缩后的全局锚点 `(S_world^{(t-k)}, P_world^{(t-k)}, V_world^{(t-k)})`（至多 `1,280` 个，可选按有效与显著性保留前 `512` 个）。
+- 在当前帧 $t = 0$，将历史锚点按自车里程计刚体变换至当前自车系：
   $$P_{\text{world}}^{(t-k \to 0)} = T_{\text{ego}_0 \leftarrow \text{ego}_{t-k}} \cdot P_{\text{world}}^{(t-k)}$$
-- **时间编码与线性复杂度融合：** 为每个历史锚点注入正弦时间编码 `TimeEmbed(Δt_k)`，拼入 `SurfaceWorldEncoder` 预留的 **Temporal Cross-Attention** KV 队列（形状 `[B, H·M_hist, 256]`）。当前帧 1,152 个表面锚点通过**同一套 3D-RoPE** 同时比对历史时刻与当前时刻在相同自车坐标下的三维点云位置——**运动车辆在前后帧的物理位移（速度矢量）与被短暂遮挡目标的持久记忆均在隐空间内自然涌现**，且注意力复杂度仅随历史帧数线性增长 $O(H \cdot M \cdot M_{\text{hist}})$（4 帧 `1152 × 3456` 仅约 `0.95 GiB`）。
+  叠加正弦时间编码 `TimeEmbed(Δt_k)` 后接入 `SurfaceWorldEncoder` 预留的 **Temporal Cross-Attention**。
+- 当前帧 1,280 个锚点通过同一套 3D-RoPE 即可在统一自车系内同时比对前后帧目标位置，自然涌现动态车辆速度矢量与短时遮挡记忆，且复杂度仅随历史帧数线性增长 $O(H \cdot M \cdot M_{\text{hist}})$。
 
 ---
 
 ## 4. 隐空间核心二：统一连续三维场查询算子
 
-隐空间对下游所有模块（Planner、Scorer、以及未来 Flow Matching / GRPO）仅暴露两个纯几何驱动的连续三维查询函数。
+### 4.1 遮挡感知高分辨率局部探针 $\Phi_{\text{fine}}(G \mid \text{WorldState})$
 
-### 4.1 高分辨率遮挡感知局部探针 $\Phi_{\text{fine}}(G \mid \text{WorldState})$
+**接口契约：** 输入任意三维点集 $G \in \mathbb{R}^{B \times Q \times 3}$（禁止传入 Anchor ID、轨迹序号或 `command`）；输出局部特征 $H_{\text{fine}} \in \mathbb{R}^{B \times Q \times 64}$。该算子为**分段可导（piecewise-differentiable）**：连续视觉特征 `f_vis` 与相对坐标偏移 `P_fine - g` 保持精确空间梯度，离散格切换与最优相机切换 `c*` 构成有限接缝（已在 §8 设立接缝跳变测试）。
 
-**接口契约：** 输入任意三维点集 $G \in \mathbb{R}^{B \times Q \times 3}$（禁止传入 Anchor ID、轨迹索引或 `command`）；输出局部连续视觉-几何表征 $H_{\text{fine}} \in \mathbb{R}^{B \times Q \times 64}$。
+1. **安全显式标量投影（防 PPU `batch=1` 异常与负深度 `NaN`）：**
+   沿用 [perspective_shell_v5b_head.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/perspective_shell_v5b_head.py#L25-L39) 的显式标量乘加投至全部 8 摄得 $(x_c, y_c, d_c)$。**在任何除法或对数之前先计算安全深度** `d_safe = d_c.clamp_min(0.5)`，按 §2.2 得 `(un, vn)` 与 `72×128` 格坐标 `(u_shell, v_shell)`，`in_fov = (d_c > 0.5) & (|un| <= 1) & (|vn| <= 1)`。
 
-1. **显式标量投影（兼容 PPU `batch=1` 限制，零半像素误差）：**
-   沿用 [perspective_shell_v5b_head.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/perspective_shell_v5b_head.py#L25-L39) 的显式标量乘加避免 PPU 广播 `matmul` 异常，将 $G$ 投至全部 8 摄得 $(x_c, y_c, d_c)$，按 §2.2 计算统一的 `(un, vn)` 与 `72×128` 格坐标 `(u_shell, v_shell)`，视锥掩码 `in_fov = (d_c > 0.5) & (|un| <= 1) & (|vn| <= 1)`。
-2. **遮挡感知多相机融合（修复原草案仅按 `w_border` 选 Top-2 导致遮挡倒退的缺陷）：**
-   - 在 `torch.no_grad()` 下查取 `D_shell (72×128)` 中心格深度 $d_{\text{shell}}$ 与 `v_ray = in_fov & (d_shell > 0.5) & (d_shell < 150.0)`。
-   - 计算有符号射线深度余量 $\Delta d_c = d_c - d_{\text{shell}}$ 与距离自适应容差 $\sigma_d = \operatorname{clip}(0.08 \cdot \max(d_c^{\text{detach}}, 1.0),\ 0.5,\ 4.0)$：
-     $$p_{\text{surf}} = e^{-\frac{1}{2}(\Delta d_c / \sigma_d)^2} \cdot v_{\text{ray}}, \quad p_{\text{free}} = \sigma\!\left(\frac{-\Delta d_c - \sigma_d}{0.5\sigma_d}\right) v_{\text{ray}}, \quad p_{\text{occ}} = \sigma\!\left(\frac{\Delta d_c - \sigma_d}{0.5\sigma_d}\right) v_{\text{ray}}$$
-   - 定义严格为正的边缘平滑衰减 $b_c = \left(0.05 + 0.95 \cdot \max(0,\, \min(1 - |u_n|, 1 - |v_n|))\right) \cdot \mathbb{1}_{\text{in\_fov}}$（避免视锥边缘出现 `0/0` NaN）。
-   - **可见性优先多相机权重：** 令未归一化权重为 $\tilde{w}_c = b_c \cdot (p_{\text{surf}} + 0.25\, p_{\text{free}} + 0.02\, p_{\text{occ}}) \cdot v_{\text{ray}}$，跨 8 摄归一化得 $w_c = \tilde{w}_c / \max(\sum_{c'} \tilde{w}_{c'}, 10^{-6})$。重叠区中**无遮挡视角自动主导**，同时在相机拼接缝平滑过渡；跨 8 摄构造与 V5-C 等价的 4 维多视角可见性共识：
-     $$s_{\text{vis}} = \left[\mathbb{1}_{\exists c:\, v_{\text{ray}, c}},\ \max_c p_{\text{free}, c},\ \max_c p_{\text{surf}, c},\ \max_c p_{\text{occ}, c} \cdot \left(1 - \max_c p_{\text{free}, c}\right)\right] \in \mathbb{R}^4$$
-3. **高分辨率视觉采样与最优视角 `3 × 3` 保手性几何（先融合再过 MLP，降显存 $2.5\times$）：**
-   - **细层视觉读取（96 维）：** 在 `DeterministicSampling()`（[v3_sampling.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/v3_sampling.py)）下对 `F_fine` 做双线性 `F.grid_sample`，并用 `no_grad` 的 `V_fine` 双线性采样值除以 `clamp_min(0.25)` 做有效性归一化（保持对查询点坐标 $G$ 的精确连续梯度），再按 $w_c$ 跨 8 摄加权和得 $f_{\text{vis}} \in \mathbb{R}^{B \times Q \times 96}$。
-   - **最优可见单相机 `3 × 3` 保手性局部几何（51 维）：** 仅对可见权重最大的单相机 $c^* = \arg\max_c w_c$ 在 `72 × 128` 深度壳上 Gather 周围 $3 \times 3$ 邻域（避免混叠不同朝向相机的像素网格顺序，同时把 Gather 与 MLP 显存减半）：
-     - 有序自车系相对 3D 偏移（27 维）：$\operatorname{signed\_log}(P_{\text{fine}, c^*, k} - g,\ s_0=0.25)$（对 $g$ 保持连续梯度）；
-     - 归一化有符号射线余量（9 维）：$\operatorname{clip}((d_{c^*} - D_{\text{shell}, c^*, k}) / \sigma_d,\ -4,\ 4)$；
-     - 邻域射线有效掩码（9 维）：`V_ray` 对应 9 点；
-     - 对齐与视角提示（6 维）：$(\delta u, \delta v, \ln(1 + d_{c^*}), \mathbf{r}_{\text{ego}, c^*})$。
-   - **紧凑局部编码：** 拼接 `[f_vis (96); f_geo_3x3 (51); s_vis (4)] = 151` 维，经 `LN(151) -> Linear(151, 128) -> GELU -> Linear(128, 64)`，按 `vis_any = s_vis[..., 0:1]` 门控融合盲区向量 `e_unobserved (64)`，输出 $H_{\text{fine}} \in \mathbb{R}^{B \times Q \times 64}$。
+2. **基于 `[d_med, d_near]` 的防细杆漏检可见性定义：**
+   在 `torch.no_grad()` 下按 `u0 = floor(u_shell + 0.5).clamp(1, 126)`、`v0 = floor(v_shell + 0.5).clamp(1, 70)` 查取中心格 `d_med, d_near` 与 `v_ray = in_fov & V_ray[v0, u0]`。令 $\Delta d_{\text{med}} = d_{\text{safe}} - d_{\text{med}}$、$\Delta d_{\text{near}} = d_{\text{safe}} - d_{\text{near}}$、$\sigma_d = \operatorname{clip}(0.08 \cdot \max(d_{\text{safe}}^{\text{detach}}, 1.0),\ 0.5,\ 4.0)$：
+   - **严格自由空间（必须位于前景 `d_near` 之前，杜绝细杆后方误判）：**
+     $$p_{\text{free}, c} = \sigma\!\left(\frac{-\Delta d_{\text{near}} - \sigma_d}{0.5\,\sigma_d}\right) \cdot v_{\text{ray}, c}$$
+     *（验证：10 m 细杆 + 30 m 背景时 `d_near=10, d_med=30`，20 m 查询点得 $p_{\text{free}} \approx 10^{-6}$、$p_{\text{occ}} \approx 1.0$。）*
+   - **表面命中（命中前景或主表面）：**
+     $$p_{\text{surf}, c} = \max\!\left(e^{-\frac{1}{2}(\Delta d_{\text{med}} / \sigma_d)^2},\; e^{-\frac{1}{2}(\Delta d_{\text{near}} / \sigma_d)^2}\right) \cdot v_{\text{ray}, c}$$
+   - **遮挡概率（位于前景 `d_near` 之后且未命中主表面）：**
+     $$p_{\text{occ}, c} = \sigma\!\left(\frac{\Delta d_{\text{near}} - \sigma_d}{0.5\,\sigma_d}\right) \cdot \left(1 - e^{-\frac{1}{2}(\Delta d_{\text{med}} / \sigma_d)^2}\right) \cdot v_{\text{ray}, c}$$
+
+3. **分离“绝对观测置信度 $C_{\text{obs}}$”与“多相机相对权重 $w_c$”（修复单相机遮挡洗白与边缘切换不足）：**
+   - 单相机无遮挡可见度（**不加入遮挡兜底项 `0.02 * p_occ`**）：
+     $$v_{\text{vis}, c} = \min\!\left(1.0,\; p_{\text{surf}, c} + 0.25\, p_{\text{free}, c}\right) \cdot v_{\text{ray}, c} \in [0, 1]$$
+   - 温和边缘衰减系数（下界 `0.25`，避免边缘可见相机被中心遮挡相机压制，且无 `0/0` 风险）：
+     $$b_c = \left(0.25 + 0.75 \cdot \max\!\left(0,\; \min(1 - |u_n|, 1 - |v_n|)\right)\right) \cdot \mathbb{1}_{\text{in\_fov}}$$
+   - **绝对观测置信度与置信度封顶权重：**
+     $$C_{\text{obs}} = \max_c v_{\text{vis}, c} \in [0, 1], \qquad \tilde{w}_c = b_c \cdot v_{\text{vis}, c}, \qquad w_c = C_{\text{obs}} \cdot \frac{\tilde{w}_c}{\sum_{c'} \tilde{w}_{c'} + 10^{-6}}$$
+     - **单相机重度遮挡（$3\sigma$）：** $C_{\text{obs}} = 0.011,\; w_c = 0.011$（不再被洗白成 `1.0`），视觉特征自动衰减至遮挡回退分支；
+     - **双相机重叠区（中心相机被遮挡 $3\sigma$、边缘相机 $b=0.25$ 直接命中）：** $C_{\text{obs}} = 1.0$，边缘相机权重 **`95.7%`**（$2.5\sigma$ 达 `85.0%`，$10\sigma$ 达 `100.0%`）；
+     - 跨 8 摄可见性共识 $s_{\text{vis}} = [\mathbb{1}_{\exists c:\, v_{\text{ray}, c}},\; \max_c p_{\text{free}, c},\; \max_c p_{\text{surf}, c},\; \max_c p_{\text{occ}, c} \cdot (1 - \max_c p_{\text{free}, c})] \in \mathbb{R}^4$。
+
+4. **无虚假坐标梯度的有效性归一化视觉采样 + 最优相机 `3 × 3` 局部几何：**
+   - **细层视觉读取（96 维）：** 在 `DeterministicSampling()`（[v3_sampling.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/v3_sampling.py)）下对 `F_fine` 与冻结常量 `V_fine`（`V_fine.requires_grad = False`）**同时保留 `grid` 梯度**执行双线性 `F.grid_sample`（**严禁对分母 `grid_sample(V_fine, grid)` 套 `torch.no_grad()`**，否则常值特征场在无效边界处会产生虚假非零坐标梯度）：
+     $$\tilde{F}_c = \frac{\operatorname{grid\_sample}(F_{\text{fine}, c},\, \text{grid}_c)}{\operatorname{grid\_sample}(V_{\text{fine}, c},\, \text{grid}_c).\operatorname{clamp\_min}(0.25)}, \qquad f_{\text{vis}} = \sum_{c=1}^{8} w_c \, \tilde{F}_c \in \mathbb{R}^{B \times Q \times 96}$$
+   - **最优可见单相机 `3 × 3` 局部几何（60 维，全无效分支严格安全清零）：**
+     取 `c* = argmax_c(tilde_w_c)` 及有效标志 `has_vis = (tilde_w_c.max(cam) > 1e-6)`。在 `c*` 的 `72 × 128` 深度壳上 Gather `3 × 3` 邻域：
+     - 有序自车系 3D 偏移 $\operatorname{signed\_log}(P_{\text{fine}, c^*, k} - g,\ s_0=0.25)$（27 维，保留对 $g$ 的连续梯度）；
+     - 相对前景深度的归一化有符号余量 $\operatorname{clip}((d_{\text{safe}, c^*} - d_{\text{near}, c^*, k}) / \sigma_d,\ -4,\ 4)$（9 维）；
+     - 邻域深度跳变/细障碍物标志 $\operatorname{clip}((d_{\text{med}, c^*, k} - d_{\text{near}, c^*, k}) / \sigma_d,\ 0,\ 4)$（9 维）；
+     - 邻域 `V_ray` 有效掩码（9 维）；
+     - 对齐与视角提示 $(\delta u, \delta v, \ln(1 + d_{\text{safe}, c^*}), \mathbf{r}_{\text{ego}, c^*})$（6 维，全部基于已安全夹紧的 `d_safe` 计算，随后立即执行 `torch.where(has_vis, f_geo, 0.0)` 防止无效分支向 MLP 注入任意相机坐标或 `0 * NaN`）。
+   - **置信度门控输出（区分盲区与遮挡）：**
+     拼接 `[f_vis (96); f_geo_3x3 (60); s_vis (4)] = 160` 维送入 `LocalProbeMLP: LN(160) -> Linear(160, 128) -> GELU -> Linear(128, 64)`，按绝对观测置信度 $C_{\text{obs}}$ 与回退分支融合：
+     $$H_{\text{fine}} = C_{\text{obs}} \cdot \operatorname{LocalProbeMLP}(\cdot) + (1 - C_{\text{obs}}) \cdot \operatorname{FallbackMLP}(s_{\text{vis}}) \in \mathbb{R}^{B \times Q \times 64}$$
+     其中 `FallbackMLP(s_vis)` 自然区分“车底/视锥外盲区（`seen = 0`）”与“被前车/货车遮挡（`seen = 1, occ_eff ≈ 1`）”。
 
 ### 4.2 校准波长全局三维场查询 $\Phi_{\text{global}}(Q_{\text{in}}, G \mid S_{\text{world}}, P_{\text{world}}, V_{\text{world}})$
 
-**接口契约：** 输入查询特征 $Q_{\text{in}} \in \mathbb{R}^{B \times Q \times 256}$ 与三维锚点坐标 $G \in \mathbb{R}^{B \times Q \times 3}$；输出更新后的全局空间特征 $H_{\text{global}} \in \mathbb{R}^{B \times Q \times 256}$。
+**接口契约：** 输入查询特征 $Q_{\text{in}} \in \mathbb{R}^{B \times Q \times 256}$ 与三维锚点 $G \in \mathbb{R}^{B \times Q \times 3}$；输出更新后的全局特征 $H_{\text{global}} \in \mathbb{R}^{B \times Q \times 256}$。
 
-1. **物理校准的多尺度各向异性 3D-RoPE（零浪费死通道）：**
-   单头维度 $d_h = 32$ 切分为 **X 轴 12 维（6 对）、Y 轴 12 维（6 对）、Z 轴 8 维（4 对）**。各 Head 分组按显式物理波长区间 $[\lambda_{\min, h, a}, \lambda_{\max, h, a}]$ 等比布频（彻底修复原草案远距 Head 出现 1–9 km 死通道的问题）：
+1. **物理校准的多尺度各向异性 3D-RoPE（16 对旋转通道 100% 活跃）：**
+   单头维度 $d_h = 32$ 切分为 **X 轴 12 维（6 对）、Y 轴 12 维（6 对）、Z 轴 8 维（4 对）**，各 Head 组按显式物理波长区间 $[\lambda_{\min, h, a}, \lambda_{\max, h, a}]$ 等比布频：
    $$\lambda_{h,a,k} = \lambda_{\min, h, a} \cdot \left(\frac{\lambda_{\max, h, a}}{\lambda_{\min, h, a}}\right)^{k / (m_a - 1)}, \qquad \theta_{h,a,k}(p_a) = \frac{2\pi \, p_a}{\lambda_{h,a,k}}, \quad k = 0, \dots, m_a - 1$$
 
-   | Head 分组 | 水平波长 $[\lambda_{\min}, \lambda_{\max}]_{xy}$ | 垂直波长 $[\lambda_{\min}, \lambda_{\max}]_{z}$ | 驾驶空域内相位活跃度与职责 |
+   | Head 分组 | 水平波长 $[\lambda_{\min}, \lambda_{\max}]_{xy}$ | 垂直波长 $[\lambda_{\min}, \lambda_{\max}]_{z}$ | 驾驶空域相位范围与物理职责 |
    | --- | --- | --- | --- |
-   | Head 0, 1 | `[2.0 m, 32.0 m]` | `[0.5 m, 4.0 m]` | 近身 0.5 m 位移即转 90°；精细路沿、相邻车身与静态障碍 |
-   | Head 2, 3, 4 | `[8.0 m, 128.0 m]` | `[1.0 m, 10.0 m]` | 中距车道走势、路口拓扑、邻车道并线间隙 |
-   | Head 5, 6, 7 | `[32.0 m, 400.0 m]` | `[2.5 m, 20.0 m]` | 150 m 处仍转 135°（6.5 m 高度转 117°）；全视野单调无混叠远车回溯 |
+   | Head 0, 1 | `[2.0 m, 32.0 m]` | `[0.5 m, 4.0 m]` | 近场精细路沿、相邻车身与静态障碍 |
+   | Head 2, 3, 4 | `[8.0 m, 128.0 m]` | `[1.0 m, 10.0 m]` | 中距车道走势、路口拓扑与并线间隙 |
+   | Head 5, 6, 7 | `[32.0 m, 400.0 m]` | `[2.5 m, 20.0 m]` | 150 m 旋转 135° / 6.5 m 旋转 117°，全视野单调无死通道 |
 
-2. **QK-Norm + 确定性安全注意力（`d_k = d_v = 32`）：**
-   旋转前对每头 $Q, K$ 独立做 `RMSNorm(32)`。计算显式 `logits = (q @ k^T) / sqrt(32)`，对 `~V_world` 填有限 sentinel `finfo.min / 2`，`softmax` 后再次清零无效位，保证盲驾全零掩码不产生 `NaN` 且兼容 TF32/确定性反向（不再采用会踢掉融合核且在 TF32 下炸掉方差的 `d_v = 48` 拼接与 `O_2 - O_1^2` 二阶矩）。
-3. **无截断数值稳定一阶相对注意力质心：**
-   直接复用注意力权重 `weights [B, 8, Q, 1152]` 对未截断的精确坐标 `P_world [B, 1, 1152, 3]` 做凸组合（额外计算量 `< 0.5%`，150 m 处零 80 m 截断偏置，TF32 下零灾难性抵消）：
-   $$\Delta \mu_g^h = \left(\sum_{m=1}^{1152} \alpha_{g,m}^h P_{\text{world}, m} - g\right) \cdot \mathbb{1}_{\exists m:\, V_{\text{world}, m}}$$
-   对每头质心偏移做 $\operatorname{signed\_log}(\Delta \mu_g^h, s_0 = 1.0)$（8 头共 24 维），与 $O_{\text{feat}}$（256 维）拼接为 **280 维**，经 `Linear(280, 256)` 输出，接标准 Pre-LN 残差与 SwiGLU FFN。
+2. **QK-Norm + 确定性安全注意力（`d_k = d_v = 32`）+ 无截断一阶相对质心：**
+   - 旋转前对每头 $Q, K$ 独立执行 `RMSNorm(32)`；显式计算 `logits = (q @ k^T) / sqrt(32)`，对 `~V_world` 填有限 sentinel `finfo.min / 2`，`softmax` 后再次清零无效位，盲驾全零帧绝无 `NaN`。
+   - 复用注意力权重 `weights [B, 8, Q, 1280]` 计算未截断、无 TF32 抵消的一阶相对注意力质心：
+     $$\Delta \mu_g^h = \left(\sum_{m=1}^{1280} \alpha_{g,m}^h P_{\text{world}, m} - g\right) \cdot \mathbb{1}_{\exists m:\, V_{\text{world}, m}}$$
+   - 拼接 `[O_feat (256); signed_log(Δμ_g, s_0=1.0) (24)] = 280` 维，经 `Linear(280, 256)` 接 Pre-LN 残差与 SwiGLU FFN。
 
 ---
 
 ## 5. 下游规划器接口：权重共享运动学精修器（Flow-Matching-Ready）
 
-Planner 消费只读 `WorldState`，沿用 V4/V5-C 验证过的精确 RK2 `KinematicBicycle`（[kinematic_bicycle.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/kinematic_bicycle.py)，输出 `traj_8 [B, 64, 8, 3]` 与 `traj_20 [B, 64, 20, 3]`）及 64 条控制锚点 `z0: [64, 8, 2]`。
+沿用 V4 精确 RK2 `KinematicBicycle`（[kinematic_bicycle.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/kinematic_bicycle.py)，输出 `traj_40 / traj_20 / traj_8` 末维均为 3 `(x, y, yaw)`）与 64 条控制锚点 `z0: [64, 8, 2]`。
 
 ### 5.1 输入隔离与初始化
 
-- **严格本体状态正则化（对齐 V4/V5-C）：** 训练时对 4 维 `ego_status = [vx, vy, ax, ay]` 施加 40% 随机置零与高斯噪声 `[0.2, 0.2, 0.15, 0.15]`，拼接 dropout 标志位构成 5 维 `ego_cond`（`KinematicBicycle` 积分始终使用真实实测 `vx`）。
+- **严格本体状态正则化：** 训练时对 4 维 `ego_status = [vx, vy, ax, ay]` 施加 40% 随机置零与高斯噪声 `[0.2, 0.2, 0.15, 0.15]`，拼接 dropout 标志位构成 5 维 `ego_cond`（`KinematicBicycle` 积分始终使用真实 `vx`）。
 - **严格导航指令隔离：** `command` 不进入 Planner 任何分支。
-- **锚点初始化：** 计算 `init = bike(z0, vx)['traj_8']`，构造多模态查询底色 `Q_traj^(0) = AnchorMLP(init[..., :2].flatten(2)) + ProposalsEmb(64)`（`[B, 64, 256]`，保留模态身份区分）。
+- **锚点初始化：** `init = bike(z0, vx)['traj_8']`，`Q_traj^(0) = AnchorMLP(init[..., :2].flatten(2)) + ProposalsEmb(64)`（`[B, 64, 256]`）。
 
-### 5.2 跨轮次权重共享精修循环（$r = 1, 2, 3$，真 Act3D `weight_tying` + `AdaLN`）
+### 5.2 7 点真实车身外包络足迹定义（对齐官方 Pacifica 四角 DAC）
 
-参考 Act3D 消融中“跨同构精修阶段共享权重”的核心收益（Table 2：`−17.5%`），三轮精修**共享同一套** $\Phi_{\text{global}}^{\text{plan}}$、足迹聚合器与双轴轨迹 Transformer，仅通过每轮的条件嵌入 `c_r = RoundEmb(r)` 经 **AdaLN-Zero** 调制层归一化尺度与门控（末层控制残差投影 `ControlHead_r: Linear(256, 2)` 保留每轮独立并**零初始化**）：
+为解决仅查中轴四圆心在无 GT SDF 时无法直接分辨车身左右边界越界的缺陷，按官方 Pacifica 尺寸（[navsim_losses.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/navsim_losses.py#L8-L12)：前悬 `+4.049 m`、后悬 `-1.127 m`、半宽 `±1.1485 m`、几何中心 `+1.461 m`）在每时刻自车局部系下定义 **7 点真实车身外包络**，按左右侧显式分组：
 
-1. **Step 1 — 512 航点全 8 头全局读取：**
-   对当前 `traj_8` 每个航点 $w \in \{0,\dots,7\}$ 拼接运动学状态 $(t_w/4,\, x/50,\, y/20,\, \sin\psi,\, \cos\psi,\, v/15,\, a/4,\, \kappa/0.2,\, \text{ego\_cond})$（13 维），经 `ActionStateMLP(13, 128, 256)` 加至 $Q_{\text{traj}}^{(r-1)}$，在锚点 $(x, y, z=0.5\text{ m})$ 调用 $\Phi_{\text{global}}^{\text{plan}}$，得 `H_wp: [B, 64, 8, 256]`。
-2. **Step 2 — 零盲区高分辨率车身足迹读取与全可微聚合（彻底取消 `argmax` / `u_local` / `L_gen_local`）：**
-   - 对 `traj_20` 全部 `64 × 20 × 4 = 5,120` 个精确车身圆（沿用 [navsim_losses.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/navsim_losses.py#L10-L12)：车长 `5.176 m`、车宽 `2.297 m`、半径 `1.3182 m`、圆心偏移 `s_j ∈ {-0.480, 0.814, 2.108, 3.402} m`）构造双高度查询点 $z_{\text{low}} = 0.15\text{ m},\; z_{\text{high}} = 0.85\text{ m}$，调用共享 $\Phi_{\text{fine}}$ 并融合双高度得 `H_circ: [B, 64, 20, 4, 64]`。
-   - **逐时刻四圆极值保留聚合：** 对每个 0.2 s 时刻的 4 个车身圆拼接 `[max_pool_4; mean_pool_4]` 得 `H_step: [B, 64, 20, 128]`——天然保留任一车角突出压沿或擦碰静态障碍的极值证据，且 100% 对路沿和路中静止车辆/锥桶同等有效、全链路可微。
-   - **局部时间交叉聚合（20 步 $\to$ 8 航点）：** 以 8 个航点特征作为 Query、20 步 `H_step`（加步时相对编码）作为 Key/Value，施加固定尺度的时间高斯偏置 $-(t_{20} - t_w)^2 / (2 \times 0.4^2)$（无无界风险项干扰），执行单层多头交叉注意力得 `H_local_wp: [B, 64, 8, 128]`。
-3. **Step 3 — 双轴轨迹交互 Transformer（恢复 64 候选协同）：**
-   - 拼接 `[H_wp(256); H_local_wp(128)]` 投影回 `256` 维并接 `AdaLN(c_r)`；
-   - **轨内时序自注意力（Temporal Self-Attn，`[B*64, 8, 256]`）：** 1 层，将远端 3.5 s 处的窄道/来车约束回传至 0.5 s 处提前减速修角；
-   - **跨候选模态自注意力（Inter-Candidate Self-Attn，`[B, 64, 256]`）：** 将 8 步均值池化为轨级 token 执行 1 层跨 64 候选 Self-Attention + FFN，再以门控残差广播回 8 步，恢复 V4/V5-C 的多模态排斥与走廊覆盖能力。
-4. **Step 4 — 控制残差更新：**
-   每步独立输出 `ΔZ^r: [B, 64, 8, 2]`（零初始化），更新 $Z^r = Z^{r-1} + \Delta Z^r$ 与 $Q_{\text{traj}}^{(r)}$，送入 `KinematicBicycle` 进入下一轮。
-
-### 5.3 Generator 损失与 Flow Matching 无缝升级映射
-
-- **当前损失：** 完全沿用 V4/V5-C 经验证的 `generation_losses`（[navsim_v4_planner_head.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/navsim_v4_planner_head.py#L205-L229)）：`rec`（WTA + 6 伪标签匈牙利匹配，层权 `0.25/0.5/1.0`）+ `road`（15.0）+ `veh`（25.0）+ `smooth`（0.5，层权 `0.2/0.4/1.0`）。**不引入 `L_gen_local`**，彻底杜绝预测误差梯度回传扭曲生成坐标。
-- **未来升级 Flow Matching 的零重构接口：**
-
-| 组件 | 当前 V5-D（三轮运动学精修） | 未来 V5-D-FM（条件 Flow Matching） |
+| 分组 | 局部坐标 $(x_{\text{local}}, y_{\text{local}})$（相对后轴，单位 m） | 物理覆盖职责 |
 | --- | --- | --- |
-| `WorldState` + $\Phi_{\text{fine}}$ + $\Phi_{\text{global}}^{\text{plan}}$ | 每帧前向构建一次，三轮复用 | **100% 零改动复用**（每帧前向一次，ODE $S$ 步复用） |
-| 轮次/时间调制 `AdaLN(c)` | `c = RoundEmb(r)` | 替换为 `c = SinusoidalTimeEmb(τ)`（$\tau \in [0, 1]$） |
-| 输入轨迹 $Z$ | `Z^{r-1}`（来自固定锚点 `z0`） | 加噪控制流 $Z_\tau = (1-\tau)Z_0 + \tau Z_1$（或锚点条件截断流） |
-| 网络输出 | 控制残差 $\Delta Z^r$ | 速度场 $v_\theta(Z_\tau, \tau \mid \text{WorldState})$，欧拉/中点积分 |
+| **左侧包络（3 点）** | `(+4.049, +1.1485)`、`(+1.461, +1.1485)`、`(-1.127, +1.1485)` | 左前角、左中腰、左后角（严格覆盖官方左双角 DAC 与弯道内轮差） |
+| **右侧包络（3 点）** | `(+4.049, -1.1485)`、`(+1.461, -1.1485)`、`(-1.127, -1.1485)` | 右前角、右中腰、右后角（严格覆盖官方右双角 DAC 与右侧路沿） |
+| **前中轴（1 点）** | `(+2.500, 0.000)` | 捕获车道正中锥桶、水马与前车尾部静态障碍 |
+
+每点在双高度 $z_{\text{low}} = 0.15\text{ m},\; z_{\text{high}} = 0.85\text{ m}$ 调用共享 $\Phi_{\text{fine}}$，融合双高度后叠加可学习槽位嵌入 `FootprintSlotEmb(7)` 得 `H_pt: [B, G, T, 7, 64]`，再按**保手性四路归约**压缩为每步足迹特征：
+
+$$H_{\text{step}} = \operatorname{MLP}_{256 \to 128}\!\left(\left[\max(\text{左 3 点});\; \max(\text{右 3 点});\; \text{前中轴};\; \operatorname{mean}(\text{全 7 点})\right]\right) \in \mathbb{R}^{B \times G \times T \times 128}$$
+
+左右侧极值显式分通道保留，直接向转向曲率残差 $\Delta \kappa$ 提供“左逼近 vs 右逼近”的明确方向信号。
+
+### 5.3 跨轮次权重共享精修循环（$r = 1, 2, 3$，真 Act3D `weight_tying` + `AdaLN`）
+
+三轮精修**共享同一套** $\Phi_{\text{global}}^{\text{plan}}$、足迹聚合器与双轴轨迹 Transformer，由 `c_r = RoundEmb(r)` 经 **AdaLN-Zero** 调制（末层 `ControlHead_r: Linear(256, 2)` 每轮独立并**零初始化**）：
+
+1. **Step 1 — 512 航点（`traj_8`）全 8 头全局读取：**
+   对 `traj_8` 构造 13 维动态状态 $(t_w/4,\, x/50,\, y/20,\, \sin\psi,\, \cos\psi,\, v/15,\, a/4,\, \kappa/0.2,\, \text{ego\_cond})$，经 `ActionStateMLP(13, 128, 256)` 加至 $Q_{\text{traj}}^{(r-1)}$，在 $(x, y, z=0.5\text{ m})$ 调用 $\Phi_{\text{global}}^{\text{plan}}$ 得 `H_wp: [B, 64, 8, 256]`。
+2. **Step 2 — `traj_20` 零盲区 7 点外包络足迹读取与全可微时间聚合：**
+   在 `traj_20`（20 步，0.2 s 间隔，即使 `15 m/s` 高速前后车体仍有 `2.18 m` 纵向重叠）上运行 §5.2 得 `H_step: [B, 64, 20, 128]`；以 8 个航点为 Query、20 步 `H_step`（加步时相对编码）为 KV，施加固定尺度时间高斯偏置 $-(t_{20} - t_w)^2 / (2 \times 0.4^2)$ 执行单层局部交叉注意力得 `H_local_wp: [B, 64, 8, 128]`。
+3. **Step 3 — 双轴轨迹交互 Transformer：**
+   拼接 `[H_wp(256); H_local_wp(128)]` 投影回 256 维并接 `AdaLN(c_r)`；依次执行 **1 层轨内 Temporal Self-Attention**（`[B*64, 8, 256]`）与 **1 层跨 64 候选 Mode Self-Attention**（轨级池化 `[B, 64, 256]` 交互后门控残差广播回 8 步）。
+4. **Step 4 — 控制残差更新：** 输出 `ΔZ^r: [B, 64, 8, 2]`，更新 $Z^r = Z^{r-1} + \Delta Z^r$ 与 $Q_{\text{traj}}^{(r)}$。
+
+### 5.4 Generator 损失与 Flow Matching 无缝升级映射
+
+- **当前损失：** 完整沿用 V4 经验证的 `generation_losses`（[navsim_v4_planner_head.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/navsim_v4_planner_head.py#L205-L229)）：`rec`（WTA + 6 伪标签匈牙利匹配，层权 `0.25/0.5/1.0`）+ `road`（15.0）+ `veh`（25.0）+ `smooth`（0.5，层权 `0.2/0.4/1.0`）。不引入会泄漏预测误差梯度的 `L_gen_local`。
+- **未来 Flow Matching 升级映射：** `WorldState`、$\Phi_{\text{fine}}$、$\Phi_{\text{global}}^{\text{plan}}$ 与双轴 Transformer **100% 零改动复用**，仅将 `RoundEmb(r)` 换为 `SinusoidalTimeEmb(τ)`、将残差输出改为流速度场 $v_\theta(Z_\tau, \tau \mid \text{WorldState})$ 即可。
 
 ---
 
 ## 6. 下游评分器接口：解耦物理评分器（V4 稳健口径 · GRPO-Ready）
 
-遵循审慎演进原则，**暂不采用 V4-B 的逐时刻道路余量回归、Boltzmann Soft-Min 或可学习 cliff 标定**，而是在全新的双层三维特征场 `WorldState` 上构建一套**干净、独立读头、支持任意候选组大小 $G$** 的物理评分器。
+### 6.1 严格梯度边界与精确 `traj_24 = traj_20 ∪ traj_8` 时间对齐
 
-### 6.1 梯度边界与参数共享矩阵
+1. **全量运动学状态 `detach`（修复 `v / a / κ` 隐性梯度泄漏）：**
+   进入 Scorer 前，对 `KinematicBicycle` 末轮输出字典的**全部张量**（`traj_40, traj_20, traj_8, v, a_knots, kappa, kappa_knots`）统一执行 `.detach().float()`，保证 Scorer 损失对 Planner 所有参数的梯度严格为 `None`，同时允许 Scorer 物理监督梯度回传更新 `WorldState` 与 $\Phi_{\text{fine}}$。
+2. **精确 24 步并集采样（修复 `traj_8` 并非 `traj_20` 子集的索引错误）：**
+   [kinematic_bicycle.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/kinematic_bicycle.py#L56-L61) 中，`traj_20` 取 `traj_40` 的 20 个奇数下标（`0.2, 0.4, ..., 4.0 s`），而 `traj_8` 取 `4::5`（`0.5, 1.0, ..., 4.0 s`），其中四个半秒时刻 `s ∈ {4, 14, 24, 34}` **不在 `traj_20` 内**。因此 Scorer 从 `traj_40.detach()` 提取精确并集 **`traj_24`**（20 个奇数步 + 4 个半秒步，单次批量调用 $\Phi_{\text{fine}}$，整秒不重复查询）：
+   - 按 `idx_20` 切片得精确 20 步足迹特征 `H_sc_step20` $\to$ **Road 分支**（与 `road_distance` 监督严格对齐）；
+   - 按 `idx_8` 切片得精确 8 步足迹特征 `H_sc_step8` $\to$ **Collision / Headway 分支**（与 `vehicle_distance` 监督严格对齐）。
 
-最终候选轨迹 `traj_8 / traj_20` 严格执行 **`poses.detach()`**，确保 Scorer 损失对 Planner 参数的梯度严格为 `0.0`，同时允许 Scorer 物理监督梯度回传更新 `WorldState`（`SurfaceWorldEncoder` 与 `FineVisProj`）以及共享的 $\Phi_{\text{fine}}$：
+### 6.2 参数共享矩阵与任意组大小 $G$ 物理打分
 
 | 模块 | 跨阶段 / Planner-Scorer 共享策略 | 依据 |
 | --- | --- | --- |
-| 冻结双教师（`DINOv3` + `Depth Pro 2-S`） | 冻结共享 | 未来统一蒸馏为单学生 |
-| `WorldState`（`SurfaceWorldEncoder` + `FineVisProj`） | 全模型共享（每帧构建一次） | 统一三维隐空间，同时吸收规划与物理判别梯度 |
-| 校准波长 3D-RoPE 频率表 | 全模型共享 | 全局一致的空间度量坐标系 |
-| $\Phi_{\text{fine}}$ 细层局部探针 | Planner 三轮 + Scorer 共享 | 纯几何客观局部表面与视觉特征解码 |
-| $\Phi_{\text{global}}^{\text{plan}}$ | **仅 Planner 三轮内共享**（`AdaLN` 调制） | 符合 Act3D 同构任务 `weight_tying` 前提，对齐 Flow Matching |
-| $\Phi_{\text{global}}^{\text{score}}$ | **Scorer 独立参数** | 隔离生成与安全判别注意力焦点，避免梯度打架 |
+| 冻结双教师 | 冻结共享 | 未来蒸馏为单学生 |
+| `WorldState`（`FineObsProj` + `SurfaceWorldEncoder` + `FineVisProj`） | 全模型共享（每帧构建一次） | 统一三维隐空间 |
+| 校准波长 3D-RoPE 频率表 | 全模型共享 | 一致的三维空间度量 |
+| $\Phi_{\text{fine}}$ 局部探针 | Planner + Scorer 共享 | 纯几何客观局部表面与视觉特征解码 |
+| $\Phi_{\text{global}}^{\text{plan}}$ | **仅 Planner 三轮内共享**（`AdaLN`） | 遵循 Act3D 同构 `weight_tying`，对齐 Flow Matching |
+| $\Phi_{\text{global}}^{\text{score}}$ | **Scorer 独立参数** | 隔离生成与安全判别注意力 |
 | Scorer `Road / Collision / Headway / Imitation` 头 | 各自独立 | 物理安全与导航模仿严格解耦 |
 
-### 6.2 任意组大小 $G$ 评分流程与物理头设计
+给定任意组大小 $G$ 的 detached 候选集（当前 $G = 64$，未来 GRPO 可为任意采样组大小 $G$）：
 
-给定任意候选集 `poses_20: [B, G, 20, 3]`（当前 $G = 64$，未来 GRPO 可为任意采样组大小 $G$），全部 `poses.detach()`：
-
-1. **独立全局动态读取（$\Phi_{\text{global}}^{\text{score}}$）：**
-   对 `poses_8`（`G × 8` 航点）构造动态状态查询（含 `t, x/50, y/20, sinψ, cosψ, v/15, a/4, κ/0.2, ego_status`，**严禁含 `command`**），调用独立 $\Phi_{\text{global}}^{\text{score}}$ 得 `H_sc_glob: [B, G, 8, 256]`（解除 V5-C 单 head 32 维瓶颈）。
-2. **高分辨率全车身足迹读取（$\Phi_{\text{fine}}$）：**
-   - 对 `poses_20` 全部 `G × 20 × 4` 个车身圆（双高度 $0.15\text{ m} / 0.85\text{ m}$）调用共享 $\Phi_{\text{fine}}$，每步经 `[max_pool_4; mean_pool_4]` 得 `H_sc_step: [B, G, 20, 128]`。
-   - **严格单调无偏聚合：** 沿 20 步分别执行 `max_pool_20`（捕获单步压沿/静障极值）与学习型 `attentive_pool_20`（捕获全程环境态势），拼接投影得轨级细层安全摘要 `H_sc_local_road: [B, G, 256]`；另取对应 `traj_8` 的 8 步子集聚合得 `H_sc_local_col: [B, G, 128]`。
+1. **独立全局动态读取（$\Phi_{\text{global}}^{\text{score}}$）：** 对 `traj_8.detach()`（`G × 8` 航点 + detached `v, a, κ, ego_status`，**严禁含 `command`**）调用独立 $\Phi_{\text{global}}^{\text{score}}$ 得 `H_sc_glob: [B, G, 8, 256]`。
+2. **高分辨率 7 点外包络足迹读取（$\Phi_{\text{fine}}$）：** 在 `traj_24.detach()` 上运行 §5.2，精确切分得 `H_sc_step20: [B, G, 20, 128]` 与 `H_sc_step8: [B, G, 8, 128]`；沿时间步做严格单调无偏聚合（`[max_pool; attentive_pool]`）分别得 `H_sc_local_road: [B, G, 256]` 与 `H_sc_local_col: [B, G, 128]`。
 3. **跨候选交互（2 层 Self-Attention，`[B, G, 256]`）：**
-   构造轨级表征 `Q_sc = TrajMLP(poses_8, v, κ) + EgoMLP(ego_status) + MeanPool(H_sc_glob) + H_sc_local_road`，经 2 层候选间 Self-Attention + FFN + `out_ln` 得 `Q_sc_out: [B, G, 256]`。
+   `Q_sc = TrajMLP(poses_8, v, κ) + EgoMLP(ego_status) + MeanPool(H_sc_glob) + H_sc_local_road`，经 2 层候选间 Self-Attention + FFN + `out_ln` 得 `Q_sc_out: [B, G, 256]`。
 4. **物理安全三头（严格隔离 `command`）与模仿头（唯一 `command` 入口）：**
-   - **Road 头 (`z_road`)：** `MLP([Q_sc_out; H_sc_local_road]) -> 1`（深度依赖 `36×64` 高分辨率视觉语义 + `72×128` 细层几何足迹）。
-   - **Collision 头 (`z_col`)：** `MLP([Q_sc_out; MaxPool(H_sc_glob); H_sc_local_col]) -> 1`（融合全局动态来车与局部静态障碍）。
-   - **Headway 头 (`z_hw`)：** `MLP([Q_sc_out; MaxPool(H_sc_glob); EgoSpeedEmb(ego_status); NearStatic0.5s]) -> 1`（**修复原草案拿 `t = 3.5 s` 未来前移坐标查 `t = 0` 静态深度壳的时空错配**，以全局动态表征为主、仅对近程 `t = 0.5 s` 辅以静态局部确认）。
-   - **Imitation 头 (`z_im`)：** 严格沿用 V4/V5-C 的 **40% null-command dropout** 与门控注入 `Q_sc_out + gate(cond).sigmoid() * cond`，输出模仿 logits `z_im: [B, G]`。
+   - `z_road = RoadHead([Q_sc_out; H_sc_local_road])`
+   - `z_col = ColHead([Q_sc_out; MaxPool(H_sc_glob); H_sc_local_col])`
+   - `z_hw = HwHead([Q_sc_out; MaxPool(H_sc_glob); EgoSpeedEmb(ego_status); H_sc_step8[:, :, 0]])`（全局动态跟车为主、仅近程 `t = 0.5 s` 辅以静态足迹，杜绝远期 `t = 3.5 s` 查 `t = 0` 静态深度壳的时空错配）
+   - `z_im = ImHead(Q_sc_out + gate(cond).sigmoid() * cond)`（严格保留 40% null-command dropout）。
 
 ### 6.3 损失函数、选轨口径与 GRPO 对接
 
-- **Scorer 损失（完整沿用 V4 经验证配方）：**
+- **Scorer 损失（完整沿用 V4 稳定验证配方）：**
   $$\mathcal{L}_{\text{scorer}} = \operatorname{BCE}(z_{\text{safe}}, y_{\text{geo}}) + 0.5 \cdot \frac{1}{3}\sum_{i=0}^{2}\mathcal{L}_{\text{pair}}(z_{\text{safe}, i}, y_{\text{geo}, i}) + \mathcal{L}_{\text{im}}(\text{ADE-soft KL}) + 0.25 \cdot \mathcal{L}_{\text{suppress}}(z_{\text{im}}, y_{\text{geo}})$$
-  其中 `y_geo = [y_road, y_col, y_hw]` 由现有 `geometric_targets`（[navsim_v4_planner_head.py](file:///home/jiayu/1_Projects/DirectE2E/mmdet3d/models/fbbev/planner_head/navsim_v4_planner_head.py#L178-L184)）产出，保留 `0.25 * suppress` 明确压制危险轨的模仿概率。
-- **Energy 选轨：** 完整沿用 V4 默认选轨公式与权重（`alpha_road=1.5, alpha_col=1.5, alpha_hw=0.5, w_im=0.1, w_prog=0.0, w_jerk=0.02`），零测试集调参。
-- **未来 GRPO 对接：** 当 Planner 升级为随机 Flow Matching 策略后，同一帧仅需构造一次 `WorldState`（冻结或慢更新），从策略采样 $G$ 条轨迹送入本 Scorer（或闭环奖励器），`Q_sc` 的跨候选交互天然适配组内相对优势归一化 $\hat{A}_g = (r_g - \bar{r}) / \sigma_r$，直接驱动策略更新。
+- **Energy 选轨：** 完整沿用 V4 默认公式（`alpha_road=1.5, alpha_col=1.5, alpha_hw=0.5, w_im=0.1, w_prog=0.0, w_jerk=0.02`）。
+- **未来 GRPO 对接：** 同一帧仅构一次 `WorldState`，策略采样 $G$ 条轨迹送入本 Scorer（或闭环奖励器），`Q_sc` 的跨候选交互天然适配组内优势归一化。
 
 ---
 
 ## 7. FP32 确定性显存、算力与存储核算
 
-基于项目强制要求（**FP32 + `torch.use_deterministic_algorithms(True)` + `DeterministicSampling()`**，此时 PyTorch 必然使用 **Math SDPA**，不依赖无法开启的 FlashAttention），按固定形状逐模块诚实核算单卡峰值显存（以 PPU 96 GiB 单卡 `B = 8` 为基准，同时给出 RTX 5090 32 GiB 适配结论）：
+基于项目强制要求（**FP32 + `torch.use_deterministic_algorithms(True)` + `DeterministicSampling()`**，必然走 **Math SDPA**），按单卡 `B = 8` 固定形状诚实核算反向保留激活峰值（消除了旧版 `1,152 × 4,608` 交叉注意力后，总显存反而更低）：
 
-| 模块 / 计算项 | 关键张量形状（`B = 8`，固定形状） | 确定性 Math SDPA 反向保留激活估算（FP32） | 优化与硬件适配说明 |
+| 模块 / 计算项 | 关键张量形状（`B = 8`，固定形状） | 确定性 Math SDPA 反向保留激活估算（FP32） | 说明 |
 | --- | --- | ---: | --- |
-| 细层场 `P_fine` + `F_fine` | `[8, 8, 72, 128, 3]` + `[8, 8, 96, 36, 64]` | `~0.15 GiB` | 固定形状，零动态分配器碎片 |
-| `SurfaceWorldEncoder`（2 层） | Cross `[8, 8, 1152, 4608]` (`1.27 GiB`)<br>Self `[8, 8, 1152, 1152]` (`0.32 GiB`) | 无 ckpt: **`~7.5 GiB`**<br>开 2 层 ckpt: **`~2.2 GiB`** | Math SDPA 反向需同时保存 logits 与 softmax 权重（约 `2.3×`） |
-| $\Phi_{\text{global}}^{\text{plan}}$（3 轮共享） | `3 × [8, 8, 512, 1152]` (`144 MiB`/轮) | **`~1.1 GiB`** | 较原草案 `512 × 3200` 显存与算力降 **`2.8×`** |
-| $\Phi_{\text{global}}^{\text{score}}$（1 轮） | `[8, 8, 512, 1152]` (`144 MiB`) | **`~0.35 GiB`** | 独立读头，固定形状 |
-| $\Phi_{\text{fine}}$（Planner 3 轮 + Scorer 1 轮） | `4 × [8, 10240, 151 → 128 → 64]` | **`~1.3 GiB`** | 跨相机先融合再过 MLP + 单相机 `3×3` Gather，较原草案降 **`2.5×`** |
+| `P_fine` + `T_fine_0` + `F_fine` + `index_add_` 锚点聚合 | `[8, 8, 72, 128, 3]` + `[8, 8, 96, 36, 64]` | **`~0.45 GiB`** | 固定形状，零动态分配器碎片 |
+| `SurfaceWorldEncoder`（3 层自注意力） | `3 × [8, 8, 1280, 1280]` (`0.39 GiB`/层) | 无 ckpt: **`~2.7 GiB`**<br>开 ckpt: **`~1.1 GiB`** | Math SDPA 反向保留 logits + probs（约 `2.3×`） |
+| $\Phi_{\text{global}}^{\text{plan}}$（3 轮）+ $\Phi_{\text{global}}^{\text{score}}$（1 轮） | `4 × [8, 8, 512, 1280]` (`160 MiB`/轮) | **`~1.45 GiB`** | 固定形状，含一阶相对质心 |
+| $\Phi_{\text{fine}}$（7 点车身外包络 × 双高度） | Planner `3 × 17,920` + Scorer `1 × 21,504`<br>`[8, Q, 160 → 128 → 64]` | **`~2.1 GiB`** | 跨相机先融合再过 MLP + 单相机 `3×3` Gather |
 | 双轴轨迹交互 & Scorer 跨候选交互 | `[512, 8, 256]` + `[8, 64, 256]` | `< 0.15 GiB` | 可忽略 |
-| 参数（约 16M～20M）+ AdamW + 梯度 + 损失 + 缓存 | — | `~1.2 GiB` | 与 V5-C 参数量级接近 |
-| **单卡训练总峰值显存（FP32 确定性）** | **`B = 8`** | **无 ckpt: `~11.5–13.5 GiB`**<br>**2 层 Encoder ckpt: `~6.5–8.0 GiB`** | **4× PPU (96 GiB) 极宽松；8× RTX 5090 (32 GiB) 用 `B=4` 或 `B=8`+ckpt 均可轻松运行** |
+| 参数（约 16M～20M）+ AdamW + 梯度 + 损失 + 工作区 | — | **`~1.4 GiB`** | — |
+| **单卡训练总峰值显存（FP32 确定性，待实测确认）** | **`B = 8`** | **无 ckpt: `~8.2–9.5 GiB`**<br>**开 ckpt: `~6.5–7.5 GiB`** | **4× PPU (96 GiB) 与 8× RTX 5090 (32 GiB) 均充裕** |
 
 ---
 
 ## 8. 结构门禁、几何自检与实施阶梯
 
-按项目工程红线，在进入 12 轮完整训练前须按序通过以下 3 个阶梯：
+### Stage 0 · CPU 确定性单测与反事实结构门禁（全部 9 项 PASS 方可上设备）
 
-### Stage 0 · CPU 确定性单测与反事实结构门禁（全部 8 项 PASS 才允许启动设备门禁）
+1. **三坐标系零误差对齐单测：** 验证原生反投影 `P_fine`、`72×128` 格中心 Gather $(u_s, v_s)$ 与 `36×64` `grid_sample(..., align_corners=False)` `(un, vn)` 在四角与格中心误差 `< 1e-6`。
+2. **表面锚点俯仰不变性与前景/背景隔离单测：** 在合成平坦道路（`-1.1° / 0° / +1.1°` 俯仰）+ 15 m 前景车场景下，验证三组俯仰角的最远路面锚点均保持 `> 100 m`（无近距塌缩），且 15 m 车与后方路面落入不同高度/径向锚点、零跨深度混叠。
+3. **细杆自由空间与双相机遮挡权重单测：** ① 15×15 块中 5 列 10 m 杆 + 10 列 30 m 背景，断言 20 m 处 `p_free < 1e-4`、`p_occ > 0.99`、`C_obs < 1e-4`；② 单相机 `3σ` 遮挡断言 `C_obs < 0.02`（不被归一化为 `1.0`）；③ 双相机重叠区中心相机 `3σ` 遮挡、边缘相机（`b=0.25`）直接命中，断言边缘相机权重 `> 0.90`，且 `|u_n|=1` 边界零 `NaN`。
+4. **常值特征场有效性归一化零梯度单测：** 构造边界邻接无效区的常值 `F_fine`，断言可微分母归一化后对查询点坐标 $G$ 的梯度严格为 `0.0`（排除 `no_grad` 分母导致的虚假坐标梯度）。
+5. **7 点车身外包络横向分辨与 `traj_24` 对齐单测：** ① 构造路沿距中轴 `1.10 m` 与 `1.50 m` 的镜像场景，验证 `H_step` 左右分路特征显著区分且左右镜像对称；② 验证 Scorer `traj_24` 切片与 `KinematicBicycle` 输出的 `traj_20`、`traj_8` 逐元素完全相等。
+6. **全盲帧安全、零 `command` 泄漏与接缝有界单测：** ① 全零深度与掩码下零 `NaN / Inf`（含负 `d_c` 安全夹紧与全无效 `argmax` 保护），且 $\Delta \mu_g^h \equiv 0$；② 切换 4 方向 `command`，断言 `WorldState`、Planner 输出、`z_safe` 最大绝对差严格 `0.0`，`z_im` 变化 `> 0.01`；③ 在相机拼接缝与深度格切换点扰动 $g \pm 10^{-3}\text{ m}$，确认 `f_vis` 连续且整体特征跳变有界有限。
+7. **校准波长 3D-RoPE 相对平移不变性与活跃度单测：** 整体平移 $G$ 与 $P_{\text{world}}$，断言 $\Phi_{\text{global}}$ 输出绝对差 `< 1e-5`；验证全部 8 头 16 对旋转通道在 `150 m × 6.5 m` 内均有效旋转。
+8. **初始化检查与激活态梯度隔离（严格拆分）：**
+   - *冷启动初始化测试：* 断言 `ControlHead_r` 权重与偏置全零，首步 `L_gen` 反传后 `ControlHead_r` 梯度非零（保证第 2 步解锁上游梯度）；
+   - *激活态梯度隔离测试：* 微幅确定性激活 `ControlHead_r` 后，① 仅反传 $\mathcal{L}_{\text{scorer}}$，断言 Planner 全参数及 `traj / v / a / κ` 梯度严格为 `None`，`WorldState` 与 $\Phi_{\text{fine}} / \Phi_{\text{global}}^{\text{score}}$ 梯度均 `> 0`；② 反传 $\mathcal{L}_{\text{gen}}$，断言横向坐标梯度可穿透 $\Phi_{\text{fine}}$ 传回 $Z$，且跨 64 候选交互对非当前模态梯度非零。
+9. **FP32 逐位确定性单测：** 同种子连续两次前向 + 反向（含 `index_add_` 与 `DeterministicSampling()`），断言损失与全参数梯度 `max_abs_diff == 0`。
 
-1. **三坐标系零误差对齐单测：** 构造任意原生 $K$、外参 `ego2cam` 与三维点 $g$，验证原生反投影 `P_fine`、`72×128` 格中心 Gather 坐标 $(u_s, v_s)$ 与 `36×64` `F.grid_sample(..., align_corners=False)` 归一化坐标 `(un, vn)` 在四角与格中心处误差 `< 1e-6`，零半像素偏移。
-2. **零固定网格与 `command` 零泄漏断言：** 静态扫描确认无固定空间坐标表或无坐标 Register；翻转 `command` 四个方向，断言 `WorldState`、Planner 三轮轨迹、`z_road / z_col / z_hw` 及 $\Phi_{\text{fine}}$ 输出的最大绝对差严格为 `0.0`，且 `z_im` 变化显著（`> 0.01`）。
-3. **遮挡感知多相机融合单测：** 在两相机重叠区放置点 $g$，令中心视场相机（高 `b_c`）在 $g$ 前方存在遮挡物（$d_{\text{shell}} < d_c$）、边缘视角相机（低 `b_c`）直接命中表面（$d_{\text{shell}} = d_c$），断言无遮挡相机权重占绝对主导（`> 0.85`），且多视角共识 `free / occ` 与 V5-C `test_multiview` 一致；同时验证 $u_n = \pm 1.0$ 边界点零 `NaN`。
-4. **有效性归一化防零稀释单测：** 将地平线以上天空与 `z > 4.5 m` 区域置为无效，断言紧邻地平线的有效路面在 `S_ctx_fine` 与 `F_fine` 双线性采样中不发生零向量稀释，高厢车位置 `V_fine == 1` 且特征非零。
-5. **全盲帧安全与无 `-g` 泄漏单测：** 将 `V_ray`、`V_obs`、`depth_shell` 全置零，断言前向与反向零 `NaN / Inf`，且 $\Phi_{\text{global}}$ 的相对质心项 $\Delta \mu_g^h$ 严格为 `0.0`（不泄漏查询点绝对坐标 `-g`）。
-6. **校准波长 3D-RoPE 相对不变性与活跃度单测：** 整体平移 $G$ 与 $P_{\text{world}}$ 任意位移 $(+30, -15, +2)\text{ m}$，断言 $\Phi_{\text{global}}$ 输出绝对差 `< 1e-5`；同时断言全部 8 个 Head 的所有旋转对在 150 m × 6.5 m 驾驶空域内均具有效相位变化。
-7. **Scorer 梯度隔离与双轴轨迹梯度单测：** 仅反传 $\mathcal{L}_{\text{scorer}}$，断言 Planner 所有参数及 `candidates` 梯度严格为 `None`，同时 `SurfaceWorldEncoder`、`FineVisProj`、$\Phi_{\text{fine}}$ 与 $\Phi_{\text{global}}^{\text{score}}$ 梯度范数严格 `> 0`；再检验 Planner 损失可穿透 $\Phi_{\text{fine}}$ 双线性网格将横向位置梯度传回控制量 $Z$，且跨 64 候选交互对其他模态梯度非零。
-8. **FP32 逐位确定性单测：** 相同随机种子下连续两次前向 + 反向（含 `DeterministicSampling()`），断言损失与所有参数梯度逐位一致（`max_abs_diff == 0`）。
+### Stage 1 · 3,200 帧门禁缓存、真实空间覆盖审计与 100 步设备门禁
 
-### Stage 1 · 小样本缓存构建与 100 步真实设备门禁
+1. 先按新整数对齐格式构建 3,200 帧门禁缓存（核验在线/离线教师逐位一致及 PolarFS 容量与吞吐）。
+2. **真实数据表面锚点空间覆盖审计（10 分钟 CPU 只读检查）：** 在 3,200 帧真实缓存上统计 1,280 个锚点的有效率、各对数环（近/中/远 50–150 m）路面与目标层覆盖率及不同日志俯仰角下的一致性，确认无隐性透视盲区后再建全量缓存。
+3. 在 4× PPU（物理 4–7）或 8× RTX 5090 执行 100 步真实 DDP 门禁：核查全步有限性、总损失收敛、全部子模块梯度非零、全黑/全零深度盲驾选轨显著偏移，以及实测峰值显存与单步耗时。
 
-1. 先按新三层整数对齐格式生成 3,200 帧门禁缓存（核对教师输出与在线提取误差 `== 0`、检查 PolarFS 写入吞吐与总容量余量）。
-2. 在 4× PPU（物理 4–7，`4×8=32`）或 8× RTX 5090（`8×4=32`）执行 100 步真实 DDP 门禁：核查全步有限性、总损失收敛、全部子模块梯度范数 `> 0`、全盲输入与正常输入选轨显著偏移（验证未退化为自车状态盲驾）、以及实测峰值显存与单步耗时。
+### Stage 2 · 12 轮训练、官方评测与零重训交叉评分诊断
 
-### Stage 2 · 全量缓存、12 轮训练与严格验证选优
+通过门禁后构建全量 103,288 帧多尺度缓存并执行 12 轮训练（31,920 步，EMA，按完整 18,179 帧 `navtrain-val` 默认选轨 PDMS 选最佳轮），仅对验证最佳轮执行一次 `navtest`（v1.1 PDMS + v2 单阶段 EPDMS）与 `navhard` 双阶段评测。评测完成后，附加执行一次**零重训交叉评分诊断**（固定 V5-C 与 V5-D 已落盘的 `navtest` 64 候选，交叉运行 `V5-C Scorer` 与 `V5-D Scorer` 的 `C→D` / `D→C` 推理），直接剥离“隐空间+评分器判别力”与“规划器候选质量”的各自贡献。
 
-门禁全部通过后，构建完整 103,288 帧双教师多尺度缓存并执行 12 轮训练（31,920 步，EMA，按完整 18,179 帧 `navtrain-val` 默认选轨 PDMS 选最佳轮），仅对验证最佳轮执行一次 `navtest`（v1.1 PDMS + v2 单阶段 EPDMS）与 `navhard` 双阶段评测，不基于测试集调参或重选轮次。
+## 9. 实现与运行证据
+
+本轮问题是表面锚点和七点双高度探针能否在真实多摄数据上覆盖远近场、向共享编码器传递物理监督，并支撑 V4 默认选轨。对照 V5-C 时，输入尺度、隐空间、规划器和评分读取均有变化，不能把后续指标差异单独归因于锚点。
+
+- [配置](../../configs/e2e/navsim_v5d_surf_field.json)沿用 V5-C 的从零训练、seed 0、4×8、AdamW 单组学习率 1e−4、前 1,000 步预热和余弦衰减、EMA 0.999。正式训练每轮 2,660 步，最后一批按当轮随机顺序补齐 11 帧。训练与验证使用 FP32、关闭 TF32、确定性算法和 Math SDPA。冻结教师沿用 DINO FP32 与 Depth Pro 2-S 原生 BF16 编解码、FP32 深度头，四组特征落盘 FP16。
+- [缓存提取](../../env/e2e/build_v5d_cache.py)对有效深度做中值统计，偶数时取中间两点平均。近端分位按本文“第 22 近”采用从 1 开始的秩 `max(1, floor(count/10))`。4 个子格的上中位取实际观测点。[三维场](../../mmdet3d/models/fbbev/planner_head/surface_field_v5d.py)和[规划评分头](../../mmdet3d/models/fbbev/planner_head/surf_field_v5d_head.py)一次构建场，四次读取局部足迹，Scorer 对整份运动学状态断梯度。24 步并集从连续航向的 `traj_40` 取样，与 `traj_8` 比较时按同一规则归一化航向。
+- [Stage 0](../../env/e2e/test_v5d.py) 在 PPU 主机仅用 CPU 通过 9/9 项。合成 −1.1°、0°、+1.1° 最远地面质心均为 104.5 m。3σ 单摄遮挡置信度 0.01119，边缘相机命中时权重 0.95714。全局读取平移误差 5.36e−7，切换导航命令时安全头和候选不变，模仿 logit 最大变化 0.0377。260 个参数张量重复反传梯度最大差为 0。
+- 服务器基线 `61d4298b`，独立同步的工作区代码以 `work_dirs/e2e/navsim_v5d_surf_field/units.json`、各阶段 `release.json` 的 SHA256 为准。训练控制与验证入口分别见 [v5d_train.py](../../env/e2e/v5d_train.py) 和 [v5c_val.py](../../env/e2e/v5c_val.py)。验证固定使用完整 navtrain-val，逐轮按默认选轨的官方 PDMS 保存最优 EMA。
+
+### 9.1 Stage 1 实测
+
+物理 PPU 4–7 通过节点与 UUID 检查。[3,200 帧门禁缓存](../../work_dirs/e2e/navsim_v5d_surf_field/cache/gate_train.json)用时 437.6 s（含启动与回放），共 65,123,961,600 字节。16 个提取进程各抽首批 4 帧重新在线提取，64 帧所有字段与落盘结果逐位一致。缓存与训练进程各自退出码为 0。
+
+[空间覆盖](../../work_dirs/e2e/navsim_v5d_surf_field/coverage.json)跨 730 个日志，1,280 槽平均占用率 28.77%。50–150 m 范围内地面层和目标层至少有一个观测的帧分别占 95.44% 和 99.78%。按前摄安装俯仰角（−2.374° 至 −0.331°）分四组，两层覆盖帧占比分别为 94.58%–96.22%、99.54%–100%。最远地面观测距离 P10 / 中位 / P90 为 58.31 / 86.04 / 139.68 m。真实场景存在遮挡与地形差异，不能从分组统计推断每帧均有百米路面锚点。
+
+[四卡 DDP](../../work_dirs/e2e/navsim_v5d_surf_field/gate/summary.json)使用 3,200 个不重复的训练帧，100 步均有限。137 个含参数的子模块在门禁内均有非零梯度。下表给出[逐步记录](../../work_dirs/e2e/navsim_v5d_surf_field/gate/iterations.jsonl)的首末均值。总损失下降主要来自重建与评分，道路与车辆项轻微上升，门禁只检验训练健康。
+
+| 区间 | 加权总损失 | rec | road | veh | smooth | scorer |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 第 1–20 步 | 37.7011 | 17.3517 | 0.3846 | 0.2478 | 3.4780 | 6.6464 |
+| 第 81–100 步 | 36.8115 | 16.4728 | 0.3890 | 0.2577 | 3.4777 | 6.3213 |
+
+末批 32 帧逐帧保留原车状态、命令和标定，八摄全黑 RGB 经双教师重新编码，10 帧改选，最大位移 3.739 m。只将双通道深度壳置零，9 帧改选，最大位移 3.738 m。第 11–100 步均值 / 中位耗时 0.804 / 0.791 s。实际可训练参数 8,752,952，单卡峰值分配 / 预留 12.036 / 12.531 GiB，资源规划以此实测为准，替代第 7 节估算。
+
+### 9.2 Stage 2 启动范围
+
+2026-12-17 16:04:31（北京时间）启动[全量流水线](../../env/e2e/v5d/stage2.sh)。最后一次核查时正在补齐训练与验证缓存。脚本在缓存完整性检查通过后从门禁相同的初始参数开始 12 轮训练，正常完训后调用[最佳 EMA 验收与交叉评分](../../env/e2e/v5d/accept.py)。正式训练步数与评测结果尚未核实。服务器证据入口为 `work_dirs/e2e/navsim_v5d_surf_field/chain.log` 和 `chain.exit`。

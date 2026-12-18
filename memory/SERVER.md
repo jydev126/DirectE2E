@@ -1,6 +1,6 @@
 # 研究服务器
 
-最后更新：2026-12-17
+最后更新：2026-12-18
 
 ## 1. 连接与硬件红线
 
@@ -51,6 +51,10 @@
 
 ## 4. 当前活跃任务与常驻服务
 
-- **V4-A 正式训练**：`bash env/e2e/v4a_auto_pipeline.sh start-reviewed`（已启动，勿重复运行）。查看 `work_dirs/e2e/navsim_v4a/auto/{stage,pipeline.pid,train.log}` 与 `work_dirs/e2e/navsim_v4a_frozen/train/iterations.jsonl`。
-- **交互回放服务**：`bash env/evaluation/start_evaluation.sh`（本机自动建 SSH 转发至 `127.0.0.1:18761`，服务器套接字 `work_dirs/val_replay/runtime/http.sock`，PID 在 `service.pid`，挂载 12 套模型与 `eval_results/val_replay/` 下 11 条记录）。
+- **V5-D** 仅在 `ssh ppu` 上运行，物理 PPU 4–7。项目根目录下 `work_dirs/e2e/navsim_v5d_surf_field/` 保存 `units.json`、`stage1.{pid,exit}`、`gate_cache.log`、`coverage.json` 和 `gate/summary.json`。门禁入口 `bash env/e2e/v5d_run.sh stage1`，全量入口 `bash env/e2e/v5d/stage2.sh`。后者用 `chain.{pid,exit}` 标记完整流水线，`stage2.{pid,exit}` 标记全量缓存与训练，`train/iterations.jsonl`、`train/curve.json`、`train/best.ckpt` 记录正式步、逐轮验证和最优 EMA。先查当前状态，勿重复启动。
+
+- **V4-L 与 V4L-Navcart**　5090 上 V4-L 父进程 2750477、torchrun 2756040。已部署[控制入口](../env/e2e/navcart/control.sh)。初始 PID 为 5090 监控 2900155、调度 2903095、ppu 纯 CPU 工作进程 1559276、个人电脑拉取 928708。重启后以状态文件与进程身份为准。共享目录 `work_dirs/e2e/navsim_v4l_navcart/auto/` 与评测输出目录由 yjy_shared 组协作。原 V4-L 接受脚本仅对上述父进程且存在 handoff.json 时让出评测。旧 CPU 等待器随原 run.exit 退出，缺少旧 ready 导致的 acceptance/cpu.exit=1 需与新调度状态区分。不要再启动旧评测或改动已绑定源码。
+
+- **V4-A** 已停训。BN 修复版训练记录和 Ep9 EMA 位于 `work_dirs/e2e/navsim_v4a_bnfix_frozen/train/`，评测日志在同级 `ep9_eval/`，结果在 `eval_results/e2e/navsim_v4a_bnfix_frozen/`。
+- **交互回放服务**　本机执行 `bash env/evaluation/start_evaluation.sh` 将 `127.0.0.1:18761` 转发至 `work_dirs/val_replay/runtime/http.sock`，同目录 `service.pid`、`service.log`。[/research](http://127.0.0.1:18761/research) 与 `bash env/evaluation/research.sh list` 读取独立 CPU 索引。每轮自动注册结束后等 60 秒，策略和日志在 `work_dirs/val_replay/research/{auto.json,registration.log}`，快速 val 默认关闭。新模型清单位于 `eval_results/replay_exports/{split}/`。导入和复核见[使用说明](../env/README.md#正式评测结果与场景分析)。根路径保留 12 个训练目录、11 套配置及 11 条验证记录。
 - **TensorBoard**：`bash env/e2e/tensorboard.sh`（固定 `127.0.0.1:6006`，软链汇总在 `work_dirs/tensorboard/runs/`，每 30 秒自动刷新）。

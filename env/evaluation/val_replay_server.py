@@ -417,9 +417,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Origin')!='http://'+host or self.headers.get('X-Replay-Request')!='1':
                 return self.send(403,{})
             size = int(self.headers.get('Content-Length',0))
-            if not 0 <= size <= 2048:
+            if not 0 <= size <= (16384 if path.startswith('/api/research/') else 2048):
                 return self.send(413,{})
             body = json.loads(self.rfile.read(size) or '{}')
+            if path.startswith('/api/research/'):
+                from .research_http import dispatch
+                return dispatch(self,path,body)
             if path=='/api/jobs':
                 return self.send(201,dict(id=self.app.start(body)))
             m = re.fullmatch(f'/api/attribution/({JOB})/({SCENE})',path)
@@ -428,10 +431,13 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(f'/api/prepare/({JOB})/({SCENE})',path)
             if m:
                 return self.send(200,self.app.view_status(*m.groups()))
+        elif path.startswith('/api/research/') or path in ('/research','/research.js','/research.css'):
+            from .research_http import dispatch
+            return dispatch(self,path)
         elif path=='/':
             return self.send(200,(HERE/'val_replay.html').read_bytes(),'text/html; charset=utf-8')
         elif path=='/api/catalog':
-            return self.send(200,dict(models={k:list(v[1]) for k,v in self.app.catalog.items()},
+            return self.send(200,dict(research=1,models={k:list(v[1]) for k,v in self.app.catalog.items()},
                                       model_datasets=self.app.datasets, navsim_logs=self.app.navsim_logs,
                                       model_runs={k:str(next(iter(v[1].values()))[0].parent) for k,v in self.app.catalog.items()},
                                       training_runs=self.app.run_info,
@@ -513,6 +519,8 @@ def main():
     if not (a.model and a.out and a.socket):
         p.error('--model, --out and --socket are required')
     app=App(a)
+    from . import research_http
+    research_http.start()
     a.socket.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     with Server(str(a.socket),Handler) as server:
         a.socket.chmod(0o600)

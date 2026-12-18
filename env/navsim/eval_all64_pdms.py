@@ -25,7 +25,7 @@ METRIC_NAMES = (
 )
 
 
-def _score_token_all64(item):
+def _score_token_all64(item, *, return_states=False):
     token, cache_file, poses64 = item
     from navsim.common.dataclasses import Trajectory
     from navsim.evaluate.pdm_score import get_trajectory_as_array, transform_trajectory
@@ -72,6 +72,8 @@ def _score_token_all64(item):
         out[k, 4] = scorer._weighted_metrics[WeightedMetricIndex.COMFORTABLE, 1]
         out[k, 5] = scorer._weighted_metrics[WeightedMetricIndex.DRIVING_DIRECTION, 1]
         out[k, 6] = scores[1]
+    if return_states:
+        return token, out, simulated[1:]
     return token, out
 
 

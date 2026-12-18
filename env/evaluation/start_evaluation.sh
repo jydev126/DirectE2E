@@ -9,13 +9,13 @@ die() { echo "$*" >&2; exit 1; }
 
 # -I -S avoids vendor sitecustomize and Torch even on the server.
 catalog_ready() {
-    curl -q --noproxy '*' -fs --max-time 5 "$@" |
+    curl -q --noproxy '*' -fs --max-time 15 "$@" |
         python3 -ISc '
 import json, sys
 try:
     c = json.load(sys.stdin)
     m = c["model_datasets"]
-    ok = (m.get("navsim_v4_kinematic.json") == "NAVSIM"
+    ok = (c.get("research")==1 and m.get("navsim_v4_kinematic.json") == "NAVSIM"
           and m.get("nuscenes_base.json") == "nuScenes"
           and list(m.values()).count("NAVSIM") >= 6 and len(c["navsim_logs"]) == 214)
 except (ValueError, KeyError, TypeError, AttributeError):
@@ -56,12 +56,13 @@ if os.path.lexists(p):
         else:
             sys.exit("现有服务仍在监听，但模型目录检查失败，未替换服务")
 PYTHON
-    source env/ppu-env.sh
+    source env/navsim-env.sh
+    export PYTHONPATH="$PYTHONPATH:$root/.venv/lib/python3.12/site-packages:/opt/ac2/lib/python3.12/site-packages"
     export CUDA_VISIBLE_DEVICES="" DIRECTE2E_PHYSICAL_PPU_GUARD="4,5,6,7"
     local guard="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so"
     [[ -r "$guard" && -r "$LD_PRELOAD" ]] || die "缺少项目设备或写入保护库"
     export LD_PRELOAD="$guard:$LD_PRELOAD"
-    nohup setsid "$root/.venv/bin/python" -m env.evaluation.val_replay_server --devices 6,7 \
+    nohup setsid "$root/.venv/bin/python" -BS -m env.evaluation.val_replay_server --devices 6,7 \
         --socket "$sock" --out eval_results/val_replay \
         --e2e-cache work_dirs/e2e/nuscenes_cache \
         --navsim-manifest work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/val_manifest.json \
@@ -120,4 +121,5 @@ if ! catalog_ready "${url}api/catalog"; then
         catalog_ready "${url}api/catalog" || die "无法通过本地端口读取模型目录，请检查 SSH 转发"
     fi
 fi
+printf '评测分析  %sresearch\n' "$url"
 printf 'NAVSIM    %s?dataset=NAVSIM\nnuScenes  %s\n' "$url" "$url"

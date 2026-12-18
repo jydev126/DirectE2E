@@ -179,7 +179,9 @@ class CustomFPN(BaseModule):
 
         # build outputs
         # part 1: from original levels
-        outs = [self.fpn_convs[i](laterals[i]) for i in self.out_ids]
+        # Output convolutions are packed in backbone order, even for sparse out_ids.
+        levels = [i for i in range(self.start_level, self.backbone_end_level) if i in self.out_ids]
+        outs = [self.fpn_convs[levels.index(i)](laterals[i - self.start_level]) for i in self.out_ids]
         # part 2: add extra levels
         if self.num_outs > len(outs):
             # use max pool to get more levels on top of outputs

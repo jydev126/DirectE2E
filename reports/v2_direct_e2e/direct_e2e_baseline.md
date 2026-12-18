@@ -1,13 +1,5 @@
 # DirectE2E 纯规划基线统一评估与深度诊断报告（nuScenes & NAVSIM）
 
-**nuScenes 开环**　V4 第 8 轮 EMA 直推 Avg L2 为 0.6037 m，在 nuScenes 上微调 3 轮后为 **0.3795 m**。
-两次都采用完整 3 秒的 5,119 帧。详见 [迁移评测](#11-navsim-v4-迁移到-nuscenes-的开环评测)。
-
-**NAVSIM 最新结果**　V4 第 8 轮在 `navtest` 的 PDMS 为 **0.900395**，单阶段 EPDMS 为 **0.893201**。
-相对 V3-A 默认选轨，EPDMS 提高 1.444 个百分点，零分减少 252 帧，跨帧舒适度下降。
-详见 [V4 验证与测试](#10-v4-运动学控制的验证与测试)、[七组对照](#103-第-8-轮的单阶段-epdms) 和
-[历史六组分项](#93-全量结果与分差)。
-
 > **一句话定位**：本报告把 DirectE2E 当作**同一套纯规划端到端算法**，统一评估它在 **nuScenes**（[`configs/e2e/nuscenes_base.json`](../../configs/e2e/nuscenes_base.json)）和 **NAVSIM**（[`configs/e2e/navsim_base.json`](../../configs/e2e/navsim_base.json)）两个数据集上的完整训练表现、零重训诊断实验（Exp 0–Exp 7），并用尽量通俗、完整的因果链讲清楚它目前暴露出的 **8 个核心问题**（重点包含**深度监督缺失导致动态能力偏弱**的实测验证，以及**nuScenes 场景尾帧截断**的专项核查）。
 
 ---

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场景分析 · DirectE2E</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/research.css">
+<header><strong>Direct<span>E2E</span></strong><b>场景分析</b><span id="identity"></span>
+<a href="/?dataset=NAVSIM">验证集回放</a><a href="/">nuScenes</a><button id="copy">复制调试 JSON</button></header>
+<div id="message" role="status" hidden></div>
+<main>
+<aside>
+<section>
+<h2>实验与筛选 <button id="reset">重置</button></h2>
+<div class="line"><select id="split" aria-label="数据集"></select><select id="run" aria-label="实验"></select></div>
+<div class="line"><select id="compare" aria-label="对照 B"></select><select id="third" aria-label="对照 C"></select></div>
+<div class="line"><select id="collection" aria-label="场景集合"></select><select id="stage" aria-label="阶段"><option value="">全部阶段</option><option value="1">原始 · S1</option><option value="2">合成 · S2</option></select></div>
+<div class="line"><select id="preset" aria-label="常用条件"></select></div>
+<textarea id="where" spellcheck="false" aria-label="SQL 条件" placeholder="SQL 条件  a.epdms = 0 AND a.dac = 0"></textarea>
+<div class="line"><select id="order" aria-label="排序"></select><input id="top" type="number" min="1" placeholder="Top K"><input id="seed" placeholder="随机种子" type="number"></div>
+<div class="line"><label><input type="checkbox" id="dedupe">每日志一帧</label><button id="save">存为集合</button><button class="primary" id="search">查询 ↵</button></div>
+</section>
+<section id="stats"></section>
+<div class="line pad"><button id="pageprev">‹</button><span id="pagination"></span><button id="pagenext">›</button><button id="export">CSV</button></div>
+<div id="hits"></div>
+</aside>
+<article>
+<div class="line pad"><button id="back">‹ 案例</button><button id="forward">案例 ›</button>
+<button id="prev">‹ 原帧</button><button id="next">原帧 ›</button><button id="home">回到命中</button>
+<select id="mode" aria-label="时间轴"><option value="plan">规划 4 秒</option><option value="log">传感器</option><option value="hits">命中轮播</option></select>
+<select id="rate" aria-label="倍速"><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select><button id="play">▶</button></div>
+<div id="clock" class="mono pad"></div>
+<div id="cams"></div>
+<div id="viewport"><canvas id="bev"></canvas><div class="overlay" id="legend"></div><button id="fit">复位</button></div>
+<div class="line pad"><span>规划</span><input id="time" type="range" min="0" max="40" value="0"><output id="future">0.0 s</output>
+<select id="color" aria-label="候选着色"><option value="score">模型分</option><option value="pdms">v1 PDMS</option><option value="imitation">模仿 I</option><option value="road_pred">道路 R</option><option value="failure">违规类型</option></select></div>
+<div class="pad" id="layers"><select id="attrib" aria-label="评分归因或 Attention" hidden></select></div>
+<div class="pad muted">← → 案例　↑ ↓ 候选　[ ] 原帧　空格 播放　X 交换 A/B　滚轮缩放 · 拖动平移 · 点线选轨</div>
+</article>
+<aside>
+<section id="case"></section>
+<section id="official"></section>
+<section id="branches" hidden></section>
+<section><h2>模型预测 <select id="inspect" aria-label="分析模型"></select></h2><div id="why"></div>
+<div id="pool"></div></section>
+<section><h2>案例笔记</h2><div class="line"><input id="tag" placeholder="标签或 ★"><button id="star">☆ 收藏</button><button id="noteSave">保存</button></div>
+<textarea id="note" placeholder="记录分析结论"></textarea></section>
+<section><details><summary>字段、来源及诊断数据</summary><pre id="debug"></pre></details></section>
+</aside>
+</main>
+<dialog id="zoom"><img alt="放大相机"><button>关闭</button></dialog>
+<script src="/research.js"></script>
+</html>

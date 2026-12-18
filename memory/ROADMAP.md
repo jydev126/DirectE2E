@@ -44,7 +44,9 @@
 ## NAVSIM 工程与训练路线
 
 2026-12-04核查：以下5组成对资料均改变至少一项重要超参或训练阶段；这是
-抽样证据。用户于2026-12-06要求完成全量工程并提供启动命令，正式训练尚待启动。
+抽样证据。具体执行状态见 [STATUS](STATUS.md)。
+
+**V4-L 与物流小车部署**　按用户指定顺序先评价 V4-L 最佳 EMA，再从相同 nuImages 初始化训练 V4L-Navcart，完整验证每轮执行，最多 10 轮。两版均按相邻两次严格下降停止，测试集仅作最终评价。优先保持视野、几何与规划结构，计算量是优化目标。两版均保留全候选分析、反应式双阶段评测及回放数据。Navcart 导出标准静态 ONNX，实板编译和性能单独验证。
 
 | 模型与证据 | nuScenes | NAVSIM | 变化 |
 |---|---|---|---|
@@ -74,7 +76,7 @@ TensorBoard 与自动熔断、提交快照后连续训练 8 epoch。训练已完
 先提交 `0b68201` 后完成无重训纯推理选轨分析：零测试集拟合默认锚点 `expected_pdms` 达 0.8863，探索性 `calibrated_pdms`
 官方 `pdm_score` 全量复算达 0.8899923267（严格 5 折按 log 折外 OOF 0.888018，64 提案 Oracle 0.985953）；细项及证据边界见 STATUS。
 后续纯 DirectE2E 路线（零检测、零分割辅助头 + 6 维含 DDC 质量监督 + 默认 `expected_pdms` 选轨）已落地
-`configs/e2e/nuscenes_base.json` 与 `configs/e2e/navsim_base.json`：两者正式训练、全量评测及全部零重训诊断（统一零拟合选轨、nuScenes 尾帧前缀打分、双数据集配对 Blind Test、深度分布/LiDAR 深度审计、双数据集冻结 BEV 探针及 `val_replay` 交互调试页适配）均已完成，详见统一报告 [NAVSIM_DIRECTE2E_EXPERIMENTS.md](../reports/NAVSIM_DIRECTE2E_EXPERIMENTS.md)。
+`configs/e2e/nuscenes_base.json` 与 `configs/e2e/navsim_base.json`：两者正式训练、全量评测及全部零重训诊断（统一零拟合选轨、nuScenes 尾帧前缀打分、双数据集配对 Blind Test、深度分布/LiDAR 深度审计、双数据集冻结 BEV 探针及 `val_replay` 交互调试页适配）均已完成，详见 [direct_e2e_baseline.md](../reports/v2_direct_e2e/direct_e2e_baseline.md)。
 已完成纯几何 LiDAR 深度监督重训：NAVSIM 为 `configs/e2e/navsim_depth.json`，nuScenes 深度与截断尾帧过滤对应当前 `nuscenes_base.json`。2026-12-11 按用户要求完成 NAVSIM 深度/base 配对深挖、IMI 联合选轨、安全门控与权重校准、DrivoR 预训练 scorer 重排，结果写入独立[新报告](../reports/NAVSIM_DEPTH_SCORER_EXPERIMENTS.md)。深度 MAE 大幅改善但候选 Oracle 几乎不变，三项主 scorer 实验未显示可替换默认选轨的全量收益；本轮不重训生成器或 scorer。
 2026-12-11 用户选定后续方向为完全冻结`navsim_depth` epoch8 EMA视觉/时序/64候选，单训官方闭环监督的
 Listwise Scorer：5项计分子头、DDC权重0、ADE软模仿、全局BEV cross-attn及2层候选self-attn。
@@ -121,17 +123,30 @@ V4 控制锚、积分器、五项损失和默认选轨，全规划头从零初�
 以完整 val、最佳轮 navtest 和 64 候选 Oracle 区分候选生成与选轨表现。
 与 V5-B 的对照同时改变了结构、权重初始化和学习率，无法单独归因或据此断定特征域锁定。
 
+[V4 与 V5-C 冻结候选诊断](../reports/v5c_latent/v5c_latent.md#研究决策)已分别验证因果惯性重排、
+训练标签与道路违例的差异、候选池分布。后续验证应分开考察近分候选安全竞争、跟踪引起的漏标、
+高模仿分危险轨迹及历史选择的作用。惯性强度仍需独立验证，保留原默认配置。
+
 2026-12-16 V4-A 检验 DINOv3 ConvNeXt-Small 与仅前摄双倍分辨率在原时序 BEV、
 运动学控制和独立评分上的效果。保留未冻结和全冻结的 100 步对照。用户已人工复核视觉
-接入，选定 A 完全冻结主干并跳过 B。独占四卡训练，按完整 val 选优，
-对比 V4 第 8 轮 EMA 的 PDMS、EPDMS 和分速度零分帧。主干、预处理、
+接入，选定 A 完全冻结主干并跳过 B。BN 修复后重训于第 12 轮按用户要求停止。
+已按指定的第 9 轮 EMA 对比 V4 第 8 轮的 navtest PDMS、EPDMS、分速度零分帧和 navhard 双阶段结果，见 [V4-A 报告](../reports/v4a_mixed_res/v4a_mixed_res.md)。主干、预处理、
 前摄分辨率和可训练范围同时变化，不能把总差异归因于单项。
 
 2026-12-17 用户指定以 V4 Ep8 为主线基线。对 `configs/e2e/navsim_v4b_road_margin.json`
 第 7 轮 EMA 只做冻结候选的 CPU 道路映射与新增碰撞诊断，结果见
-[V4 报告第 11.6 节](../reports/v4_kinematic/v4_kinematic_and_epdms.md#116-冻结-ep7-的道路映射诊断)。
+[V4-B 报告第 6 节](../reports/v4b_road_margin/v4b_road_margin.md#6-冻结-ep7-的道路映射诊断)。
 后续优先研究偏移与反应式场景的动态避碰（NC、TTC）和跨帧一致性（EC）。
 区分候选池缺少合规避碰轨迹、安全头排序以及后继权重变化，不预先将差距归因于反事实训练。
+
+2026-12-17 用户指定按 [V5-D 规格](../reports/v5d_surf_field/design.md)训练
+`configs/e2e/navsim_v5d_surf_field.json`。检验双分辨率冻结教师、1,280 个表面锚点、
+七点双高度查询与共享三轮精修能否支撑规划及安全排序。固定 V4 控制锚、RK2、
+五项损失与默认 Energy，沿用 V5-C 的从零初始化、seed 0、4×8、单组 AdamW、
+12 轮及每轮 18,179 帧验证 EMA 选优。先过九项 CPU 单测，再做 3,200 帧新缓存、
+逐位回放、按俯仰角检查空间覆盖和四卡 100 步门禁。硬件映射、数据、数值、显存、
+梯度、盲驾或总损失趋势检查失败即停止推进。通过后补齐缓存并从相同初始化正式训练。
+按用户最新要求停止跟踪，保留后台流水线，不再在正式第 100 步汇报逐轮预计完成时间。
 
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。

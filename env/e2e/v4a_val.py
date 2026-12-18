@@ -52,7 +52,7 @@ def summarize(data):
     return dict(val_score=values['PDMS'], metrics=values, slices=slices(data['speed'], metrics[:, -1]))
 
 
-def score(path, probe=False):
+def score(path, probe=False, world=4):
     if os.environ.get('CUDA_VISIBLE_DEVICES') != '' or not __debug__:
         raise RuntimeError('Use a CPU-only process')
     records, base = reference()
@@ -66,8 +66,8 @@ def score(path, probe=False):
         save(path/'v1_probe.json', result)
         return result
     pred = {k: np.empty_like(base[k]) for k in ('poses', 'selected', 'ade')}
-    for rank in range(4):
-        ids = np.arange(rank, len(records), 4)
+    for rank in range(world):
+        ids = np.arange(rank, len(records), world)
         with np.load(path/f'rank_{rank}.npz') as part:
             np.testing.assert_array_equal(part['index'], ids)
             np.testing.assert_array_equal(part['tokens'], base['tokens'][ids])

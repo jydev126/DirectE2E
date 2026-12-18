@@ -1,0 +1,119 @@
+{
+  "arch_version": "v4l",
+  "planner": "V4L",
+  "use_aux_heads": false,
+  "use_truncated_diffusion": false,
+  "amp_bf16": true,
+  "deterministic": true,
+  "epochs": 12,
+  "val_epochs": [2, 4, 6, 7, 8, 9, 10, 11, 12],
+  "official_epochs": [6, 7, 8, 9, 10, 11, 12],
+  "v4l": {
+    "front_camera": "cam_f0",
+    "front_hw": [736, 1280],
+    "other_hw": [368, 640],
+    "bev_hw": [208, 304],
+    "x_range": [-52.0, 100.0],
+    "y_range": [-52.0, 52.0],
+    "bev_res": 0.5,
+    "depth_lid": [1.0, 108.0, 128],
+    "nuimages_ckpt": "ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth"
+  },
+  "loss_weights": {
+    "depth": 0.5,
+    "rec": 1.0,
+    "road": 15.0,
+    "veh": 25.0,
+    "smooth": 0.5,
+    "scorer": 1.0
+  },
+  "energy": {
+    "alpha_col": 1.5,
+    "alpha_hw": 0.5,
+    "w_im": 0.1,
+    "w_prog": 0.0,
+    "w_jerk": 0.02,
+    "alpha_road": 1.5
+  },
+  "index": "work_dirs/cuda5090/v4/navtrain.sqlite",
+  "cache": "work_dirs/navsim/v2a/cache",
+  "manifests": "work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3",
+  "global_batch_size": 32,
+  "per_device_batch_size": 4,
+  "detach_history": true,
+  "workers": 6,
+  "prefetch_factor": 2,
+  "tf32_matmul": true,
+  "tf32_cudnn": true,
+  "lr": 0.0001,
+  "backbone_lr": 2e-05,
+  "weight_decay": 0.01,
+  "grad_clip": 35,
+  "warmup_steps": 1000,
+  "minimum_lr_ratio": 0.001,
+  "ema_decay": 0.999,
+  "seed": 0,
+  "align_prev_bev": true,
+  "enable_momentum": false,
+  "normalize_cfg": {
+    "mean": [123.675, 116.28, 103.53],
+    "std": [58.395, 57.12, 57.375]
+  },
+  "model": {
+    "img_backbone": {
+      "type": "ResNet",
+      "depth": 50,
+      "num_stages": 4,
+      "out_indices": [1, 2, 3],
+      "frozen_stages": 1,
+      "norm_cfg": {
+        "type": "BN2d",
+        "requires_grad": false
+      },
+      "norm_eval": true,
+      "with_cp": true,
+      "style": "pytorch"
+    },
+    "img_neck": {
+      "type": "CustomFPN",
+      "in_channels": [512, 1024, 2048],
+      "out_channels": 256,
+      "num_outs": 1,
+      "start_level": 0,
+      "with_cp": false,
+      "out_ids": [1]
+    },
+    "depth_net": {
+      "type": "CM_DepthNet",
+      "in_channels": 256,
+      "context_channels": 80,
+      "downsample": 16,
+      "grid_config": {
+        "x": [-52.0, 100.0, 0.5],
+        "y": [-52.0, 52.0, 0.5],
+        "z": [-5.0, 3.0, 8.0],
+        "depth": [1.0, 108.0, 0.8359375]
+      },
+      "depth_channels": 128,
+      "with_cp": false,
+      "loss_depth_weight": 0.5,
+      "aspp_mid_channels": 96,
+      "use_dcn": false
+    },
+    "img_bev_encoder_backbone": {
+      "type": "CustomResNet",
+      "numC_input": 80,
+      "num_channels": [128, 256, 512]
+    },
+    "img_bev_encoder_neck": {
+      "type": "FPN_LSS",
+      "in_channels": 640,
+      "out_channels": 256
+    }
+  },
+  "road_cache": "work_dirs/navsim/road_sdf_v4_76m",
+  "control_anchors": "work_dirs/e2e/navsim_v4_kinematic/anchors/anchors_v4_64.npz",
+  "eval_dir": "eval_results/e2e/navsim_v4l",
+  "work_dir": "work_dirs/e2e/navsim_v4l",
+  "metric_index": "work_dirs/navsim/metric_cache_navtrain/token_index.json"
+}

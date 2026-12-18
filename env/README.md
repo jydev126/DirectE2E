@@ -784,6 +784,94 @@ python -m env.evaluation.plot_mmp_results --run work_dirs/fb_mmp/step5_fixed \
   --eval eval_results/fb_mmp/step5_fixed --out figure/fb_mmp/results
 ```
 
+## 正式评测结果与场景分析
+
+本机运行 `bash env/evaluation/start_evaluation.sh`，打开[场景分析](http://127.0.0.1:18761/research)。
+已有结果按实验和 split 选择，直接读取相机、地图、轨迹与评分。页面没有模型推理入口。
+[验证集推理](http://127.0.0.1:18761/?dataset=NAVSIM)和 [nuScenes](http://127.0.0.1:18761/) 保留原流程。
+
+### 从指标找到案例
+
+左栏选择主实验 A 和同协议对照 B、C，选预设或写 SQL 条件，按 Enter 查询。
+上方为当前集合的统计。点命中行加载相机和地图，右栏把官方评分与模型预测分开。
+切换“分析模型”查看对应候选池，点表头排序，点多行或 BEV 上的轨迹比较加权项。
+分差为选轨减备选，正数支持选轨。点击“检查车身越界与接触”查看首个命中采样点。
+复制调试 JSON 会带上 URL、原始数值、诊断字段和图层状态。标签、备注和收藏绑定主实验的快照。
+
+- [V4 与 V5-C 同帧对照](http://127.0.0.1:18761/research?run=v4&split=navtest&compare=v5c&where=a.epdms%3E0+AND+b.epdms%3D0&token=00016f8b45c25a1d&inspect=1&candidates=22)中，V5-C 原选 #38，R 约 0.962，DAC、DDC 同时归零。64 条里有 28 条满足 v1 NC、DAC、TTC 均为 1，Oracle #22 的 v1 PDMS 为 0.9988。扣除模仿项后，#10 的分数超过 #38，且 #10 的 R 为 0.9744、v1 PDMS 为 0.9097。这是固定候选上的分数诊断，#10 和 Oracle #22 是两条不同的备选。
+- [navhard 第二阶段偏移碰撞](http://127.0.0.1:18761/research?run=v4&split=navhard&compare=v4b&stage=2&where=abs%28a.lateral_m%29%3E%3D1+AND+a.nc%3D0&token=2fb3e2d50e23c577b)可返回父帧，再点任一后继。蓝点为第一阶段跟踪终点，橙点大小表示后继权重，表格对照距离、权重、得分和违规。第二阶段均值、官方加权分、链乘积、双侧均值和全集成绩分别显示。左栏均值按命中输入计算，不能当作双阶段总分。
+- 左右键切换命中，上下键切换候选，X 交换 A/B，方括号查同日志原帧，空格播放。三种模式分别推进当前规划 4 s、原传感器时间、命中列表。原帧显示实际时间差，超过 1 s 暂停，未评测帧只显示上下文。合成后继没有连续播放。可单看 EC 对应前帧及变换到当前坐标的前帧规划。
+
+### CLI 和 Python
+
+本机脚本用 SSH 别名 `ppu` 进入服务器项目，文件参数都指服务器路径。服务器上也能直接运行。
+本机 `--open` 建立转发并用系统浏览器打开首个命中，`REPLAY_OPEN=0` 或服务器执行时只打印地址。
+默认 split 为 navtest。输出统计和前十行，`--export` 按扩展名导出全部命中或指定 Top K。
+
+```bash
+r=env/evaluation/research.sh
+bash "$r" list
+bash "$r" discover
+bash "$r" index --run v5c --split navtest
+bash "$r" verify --run v5c --split navtest
+bash "$r" query --run v5c --where 'epdms=0 AND oracle_pdms>.9 AND road_pred>.95' --order oracle_gap --open
+bash "$r" compare --a v4 --b v5c --where 'a.epdms>0 AND b.epdms=0' --save v5c-only --open
+bash "$r" query --run v4 --split navhard --stage 2 --where 'abs(lateral_m)>=1 AND nc=0' --open
+bash "$r" compare --a v4 --b v4b --split navhard --stage 2 --where 'a.nc=0 AND b.nc=0' --group reason
+bash "$r" query --run v5c --where 'dac=0 AND road_pred>=.95' --seed 7 --dedupe --limit 20 --save road20 --export work_dirs/val_replay/road20.parquet
+bash "$r" query --run v5c --collection road20 --open
+bash "$r" set --run v4 --save mine --file temp/tokens.txt
+```
+
+`where` 支持 SQLite 只读表达式及相关子查询。主表用 `a`，对照用 `b`、`c`，标签用 `n`。
+单字段排序默认降序，也可写 `--order 'a.epdms asc,a.speed desc'`。随机种子优先于排序，之后做日志去重。
+候选明细查询比帧索引慢。字段见 [research_store.py](evaluation/research_store.py)。
+
+| 目标 | 条件或排序 |
+|---|---|
+| 仅 DAC 触发归零、EC 差但单帧较好 | `a.reason='DAC'` 或 `a.ec<1 AND a.nc*a.dac*a.ddc*a.tlc*a.ttc*a.lk*a.hc=1 AND a.ep>.9` |
+| 低进度、无安全候选、合规备选被模仿项压过 | `a.ep<.5 AND a.nc=1 AND a.dac=1`、`a.safe_count=0`、`a.dac=0 AND a.imitation_flip=1` |
+| 两版归零原因不同、三版均失败 | `a.epdms=0 AND b.epdms=0 AND a.reason<>b.reason`、加 `--c` 后用 `a.epdms=0 AND b.epdms=0 AND c.epdms=0` |
+| 轨迹差异、重排改选 | `--order trajectory_delta` 比较 8 点二维平均距离，`a.original_selected<>a.selected` |
+| 候选存在性 | `exists (select 1 from candidates x where x.frame=a.rowid and x.pdms>.9)` |
+
+在服务器项目 Python 环境中，以下接口不依赖推理进程。清单中的 token 每行一个，顺序保留。
+
+```python
+from env.evaluation.research_query import query, frame, set_cases, link
+hits = query('v4', compare='v5c', where='a.epdms>0 AND b.dac=0', order='trajectory_delta')
+tokens = [r['token'] for r in hits['rows'] if r['speed'] > 5]
+if tokens:
+    set_cases('v4', 'navtest', 'moving', tokens)
+    sample = frame('v5c', 'navtest', tokens[0])
+    print(link(run='v4', split='navtest', compare='v5c', collection='moving', token=tokens[0]))
+```
+
+### 评测接入与证据边界
+
+- [适配器](evaluation/research_import.py)按完成标记读取已有评测。V4、V4-A、V4-B、V4-L、V5-C、V5-D 的路径在 [discover](evaluation/research.py)。V4-B 默认、标定、steep、plateau 各有 run，`pool_id` 标识共用候选。服务每轮扫描结束后等待 60 秒。首次启用前的旧结果用 `index --run ID --split SPLIT` 导入。停机期间的新标记会补扫。训练中快速 val 的 `metrics.json` 和仅有几何标签的 `geometry.json` 默认跳过，可把服务器 `work_dirs/val_replay/research/auto.json` 的 `val` 改成 true，保留原 `since_ns`。官方 val 的 `official.json` 和已经锁定的最佳 val 自动发现。注册只读已有产物，不启动全候选仿真。
+- 新模型可直接调用 [research_export.py](evaluation/research_export.py) 的 `write_shard(directory, rank, **arrays)`，所有数组首维为帧数。至少给 `tokens, logs, selected, prediction[N,8,3]`。可给 `original_selected, candidates[N,K,8,3], score, head_名称, w_名称, controls, traj_40, states, v1[N,7], all_v1[N,K,7], scene_epdms, scene_dac` 等。坐标为后轴局部 x 前、y 左、航向弧度，states 为全局跟踪状态。统一接口中的选中轨迹需与候选对应行逐值一致。最后由主进程调用 `finish(parts, run_id=..., split=..., model=..., method=..., protocol=..., metric_cache=..., code=..., checkpoint=..., config=..., epoch=..., weight=..., frames=...)`，向 `eval_results/replay_exports/{split}/` 原子发布完成标记。通用接口用于 val/navtest。navhard 需接入原生计划、IDM 验收和双阶段聚合，沿用 `navhard()`。新实验使用不同 ID，协议身份按实际评分代码和缓存确定。
+- E1–E3 可用 `bash env/evaluation/research.sh fields --run v4 --file temp/e2.jsonl --definitions temp/fields.json` 导入 CSV、JSONL、Parquet。每行含 `run_id, protocol, split, token, method`，候选级另给 `candidate_idx`，推荐带 `log_name, time_us, snapshot` 供校验。协议串取 `list`，快照取查询返回的 `snapshot`。其他列作为自定义字段，定义 JSON 可选。相同快照、token、候选、method 再导入会更新该行。用 `exists (select 1 from diagnostics d where d.snapshot=:snapshot and d.token=a.token and d.method='e2' and json_extract(d.fields,'$.gap')>0)` 筛选。
+- 存储在 `work_dirs/val_replay/research/{split}/`。SQLite 保存帧、候选及压缩数组，`.frames` 为连续帧索引，清单记录来源与 SHA256，原始大日志核对大小与修改时间。构建每 512 帧提交，重新运行可复用已提交批次，通过校验后替换在线文件。查询核对快照，跨实验再按协议、token、日志、时间及阶段对齐。不会每次重新哈希历史文件。若手动改过来源，先 `verify`，核查后 `index --force`。集合、笔记和诊断按快照隔离。查看 `registration.log` 诊断自动注册失败。
+- v1 分项用 `v1_*`，v2 用同名无前缀列。Oracle 和 gap 均按全候选 v1 PDMS 计算。缺失为 NULL。V5-C 保留原始 selected 和 FP32 赢家，非赢家和部分评分有 FP16 舍入。历史控制惩罚无法单独恢复时只显示余项。几何检查按地图和原标注采样，原轨迹通常 0.5 s 一点，跟踪轨迹 0.1 s 一点，接触仅在有对应原标注时检查。不得据此推断官方责任、精确 TTC 时刻或 IDM 障碍物行为。
+- [生成 x/y 缓存样例](http://127.0.0.1:18761/research?run=v4&split=val&token=b6a71a3972675fe3)在图层中开启。独立评分归因仅支持有完整 FP32 logits 的 V4，在确认设备空闲后手工运行 `bash env/navsim/launch_v2a.sh -m env.evaluation.research_attribution --device 6 --run v4 --token 00016f8b45c25a1d --a 32 --b 22`。固定候选和控制量，复核 logits 后缓存 R/C/H logit、I 对数概率和 A−B 连续分差的 BEV Input × Grad。另可导入真实空间热图 `heatmaps`，以名称映射到 `kind, shape, extent, raw, vmax`，支持 `Attention` 或 `Input × Grad`、128×128 小端 FP32 的 Base64。无原生 BEV 的模型保留原始诊断字段。
+
+### 导入与访问实测
+
+PPU 服务器共享存储上并发导入的墙钟时间，容量仅计 SQLite 主文件。另有每实验数 MiB 帧索引和清单。
+
+| 结果 | 输入数 | 秒 | MiB |
+|---|---:|---:|---:|
+| navtest V4 Ep8 | 12,146 | 565.4 | 270.9 |
+| navtest V5-C Ep7 | 12,146 | 406.6 | 231.7 |
+| navhard V4 | 5,912 | 607.0 | 120.6 |
+| navhard V4-B 默认 | 5,912 | 524.1 | 126.1 |
+| val V4 Ep8 | 18,179 | 558.2 | 412.3 |
+
+V4/V5-C 双表查询热运行约 0.67–1.14 s，命名集合实测 2.12 s。单帧 Python 读取约 0.61–1.35 s，未计图片和地图。
+经 SSH 的浏览器从导航到候选表，双模型样本约 3.0–6.4 s，val 样本约 4.6–5.6 s。navhard 重启后样本约 16.5 s，共享盘繁忙时冷加载曾达 60.7 s。
+这些为抽样耗时，首次构建帧索引、相机及地图另有延迟。离线单测用 `python -m unittest env.evaluation.test_research`。
+
 ## 验证集推理与交互回放
 
 浏览器访问本机 `http://127.0.0.1:18761/`，依次选择数据集、config、训练版本及 checkpoint。
@@ -872,7 +960,7 @@ bash env/evaluation/start_evaluation.sh
 ```
 
 脚本先检查本机模型目录，连接断开时通过 SSH 复用或启动服务器上的回放服务，再建立后台转发。
-只监听本机回环地址。终端关闭后仍可使用 [NAVSIM](http://127.0.0.1:18761/?dataset=NAVSIM)
+只监听本机回环地址。终端关闭后仍可使用[场景分析](http://127.0.0.1:18761/research)、[NAVSIM](http://127.0.0.1:18761/?dataset=NAVSIM)
 和 [nuScenes](http://127.0.0.1:18761/)。断线后重跑同一命令即可。若端口冲突，可用
 `EVALUATION_PORT=18762 bash env/evaluation/start_evaluation.sh`，按脚本输出的地址访问。
 脚本也可单独复制到本机运行。启动网页不会提交推理、训练或评分。
@@ -904,3 +992,23 @@ nuScenes 独立补算单场景归因使用 `python -m env.evaluation.replay_attr
 再核对原选轨/候选/质量并原子保存归因。PPU 重复视觉前向存在微小数值波动，补算始终固定原保存的候选索引，
 选轨/全部候选/质量概率分别要求最大差 ≤0.005 m / 0.05 m / 0.002；超限拒绝写入。
 每帧保存实际误差及重新打分的索引，不能将补算称为逐位复现。服务启动的推理 worker 自动完成上述设备保护与实际节点核验。
+
+## V4-L 与 V4L-Navcart 无人值守流程
+
+在个人电脑项目根目录运行。依次为查状态、跟随日志、断点恢复、请求安全停止和单独恢复下载。关闭实时日志不影响后台进程。
+
+```bash
+bash env/e2e/navcart/control.sh status
+bash env/e2e/navcart/control.sh logs
+bash env/e2e/navcart/control.sh resume
+bash env/e2e/navcart/control.sh stop
+bash env/e2e/navcart/control.sh pull
+```
+
+[调度器](e2e/navcart/pipeline.py)在 5090 接管已绑定的 V4-L，ppu 主机仅执行白名单 CPU 操作。状态、子进程、watch、交接标记、完成回执和逐阶段日志位于服务器 `work_dirs/e2e/navsim_v4l_navcart/auto/`。原训练日志在 `work_dirs/e2e/navsim_v4l/train/run.log`。恢复沿用同一项目目录和源码，先核验已有回执与哈希。请先处理 `state.json` 中的 failure 或 pending。不要删除回执、重跑旧版接受脚本或手动向训练进程组发信号。
+
+V4-L 的最高完整验证 EMA 依次执行 navtest 两项官方评分、全候选分析、navhard 32 帧检查与 5912 帧全量双阶段评分、回放注册。Navcart 等待八卡空闲，先做 100 步门禁，通过后从 nuImages 独立训练，按相同协议评测。两版在验证分数持平或回升时清零下降次数。人工 stop 对 V4-L 由已绑定监控在安全窗口结束训练并保留最近完整轮，恢复后进入评测。Navcart 训练在轮边界暂停，可从完整 checkpoint 恢复。执行中的评测等待本阶段返回。
+
+评测证据在各自配置 eval_dir 的 `navtest/`、`navhard/full/` 与其中的 `replay_manifest.json`。单独重试注册可在 ppu 项目根目录运行 `bash env/e2e/navcart/cpu.sh configs/e2e/navsim_v4l_navcart.json navcart register_navtest`，双阶段改用 `register_navhard`，原模型对应 `configs/e2e/navsim_v4l.json v4l`。仅在该阶段不运行时操作。独立失败记入 pending，恢复调度补齐，全部通过后发布 complete.json。
+
+[ONNX 交付](../onnx/README.md)在服务器 `work_dirs/e2e/navsim_v4l_navcart/onnx/{preview,best}/`。本机按 manifest 核验后原子发布至 `onnx/models/V4L-Navcart/{preview,best}/`，最终汇总为本机该模型目录下的 summary.json 和 report.md。断网、休眠或关机不影响远端任务。

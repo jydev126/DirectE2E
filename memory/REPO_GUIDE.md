@@ -1,6 +1,6 @@
 # DirectE2E 仓库结构指南与整理执行手册
 
-最后更新：2026-12-16。本手册定义本仓库的目录结构、命名规范、报告与记忆治理标准，以及本地/服务器定期清理与同步的标准执行流程（SOP）。
+最后更新：2026-12-17。本手册定义本仓库的目录结构、命名规范、报告与记忆治理标准，以及本地/服务器定期清理与同步的标准执行流程（SOP）。
 
 ---
 
@@ -27,16 +27,20 @@
 
 ## 2. 报告体系规范（`reports/`）
 
-- **组织原则**：**不按数据集（NAVSIM / nuScenes）拆分顶层目录**，而是**按模型版本建目录，统一小写下划线命名，版本编号在前**；外发周报与阶段汇报统一放 `reports/weekly/`。
+- **组织原则**：**不按数据集（NAVSIM / nuScenes）拆分顶层目录**，而是**按模型版本与小版本独立建目录，统一小写下划线命名，版本编号在前；后续模型对之前模型的比较统一放在后续模型目录内**；外发周报与阶段汇报统一放 `reports/weekly/`。
 - **总索引**：[reports/README.md](../reports/README.md) 维护主线指标总表与全部报告导航，新增或更新实验结论时同步原位更新。
 - **标准目录**：
   - `reports/v0_bevplanner/`：BEV-Planner 基线、几何修复与消融
   - `reports/v1_fb_mmp/`：FB-BEV 无 Ego 多模态规划
   - `reports/v2_direct_e2e/`：DirectE2E 纯规划基线、V2-A、Depth 与 Scorer 系列
   - `reports/v3_potential/`：V3-A 物理势场规划器与能量 Scorer
-  - `reports/v4_kinematic/`：V4 运动学控制、EPDMS 对照与 nuScenes 迁移
-  - `reports/v4a_mixed_res/`：V4-A 混分辨率视觉对照
-  - `reports/v5_perception/`：V5 双教师感知替代系列（V5-A / V5-B / V5-C）
+  - `reports/v4_kinematic/`：V4 运动学控制、EPDMS 七组对照、5090 跨平台验证与 nuScenes 迁移
+  - `reports/v4a_mixed_res/`：V4-A 混分辨率视觉对照（含 BN 修复与对 V4 独立对照）
+  - `reports/v4b_road_margin/`：V4-B 逐时刻道路余量回归（含对 V4 对照与 Ep7 离线诊断）
+  - `reports/v4l_large_bev/`：V4-L 大 BEV 道路监督覆盖、门禁与训练记录
+  - `reports/v5a_ego3d/`：V5-A 八摄线性 3D RoPE 及对 V4 逐帧对比
+  - `reports/v5c_latent/`：V5-C 场景编码、道路合规选轨及对 V4 诊断
+  - `reports/v5d_surf_field/`：V5-D 表面锚定双层连续三维特征场架构设计规格书
   - `reports/weekly/` 存放对外周报和阶段评审稿。文件名用 `YYYY-MM-DD_主题.md`，一级标题以同一署期起头。汇报覆盖的工作周期另在正文说明。
 - **相对路径约定**：子目录内引用项目图件或数据时使用 `../../figure/...`、`../../eval_results/...`；单份实验报告只原位更新，不按日期拆快照。
 

@@ -114,7 +114,7 @@ pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{backgro
 <div class="grad"><b>梯度路径</b>生成和评分共同更新视觉投影、场景编码器和局部采样器。图像双线性读取可传回坐标，地面门控与采样深度不求导，障碍分支保留查询深度梯度。教师不在训练图内。</div>
 </section>
 
-<div class="base"><div class="lineage"><small>设计来源</small><a href="../v4_kinematic/kinematic.html">V4 · 运动学控制规划</a><a href="v5a_ego3d.html">V5-A · Ego3D RoPE</a></div>
+<div class="base"><div class="lineage"><small>设计来源</small><a href="../v4_kinematic/kinematic.html">V4 · 运动学控制规划</a><a href="../v5a_ego3d/v5a_ego3d.html">V5-A · Ego3D RoPE</a></div>
 <p>沿用 V4 控制锚文件、积分、监督和选轨规则，以及 V5-A 的三轴旋转与每头一个路点的读取方式。教师固定，规划头全部从零训练。V4 EMA 摘要仅标识对照实验。</p>
 </div>
 
@@ -142,7 +142,7 @@ pre .omit{color:#647688}.unit:target h3{color:#006258}.unit:target h3 em{backgro
 </a><a href="#fn7"><span>16</span><div><b>在两个高度投影同一个局部 xy</b><code>PerspectiveShellSampler.project</code></div>
 </a><a href="#fn9"><span>17</span><div><b>地面流用逆外参测高度</b><code>PerspectiveShellSampler.ground_height</code></div>
 </a><a href="#fn10"><span>18</span><div><b>障碍流把前景、表面和遮挡分开</b><code>PerspectiveShellSampler.obstacle</code></div>
-</a><a href="v5a_ego3d.html#fn7"><span>19</span><div><b>V5-A · 给八个头分别绑定一个未来坐标</b><code>Ego3DCrossAttention.forward</code></div>
+</a><a href="../v5a_ego3d/v5a_ego3d.html#fn7"><span>19</span><div><b>V5-A · 给八个头分别绑定一个未来坐标</b><code>Ego3DCrossAttention.forward</code></div>
 </a><a href="#fn16"><span>20</span><div><b>ShellScorer 把什么留到安全头之前</b><code>ShellScorer.forward</code></div>
 </a><a href="../v4_kinematic/kinematic.html#fn10"><span>21</span><div><b>V4 · 跟踪一次反向更新的相对权重</b><code>scorer_loss</code></div>
 </a><a href="#fn13"><span>22</span><div><b>用梯度分组检查两个分支是否参与训练</b><code>train</code></div>
@@ -672,7 +672,7 @@ show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*
 </div>
 <div class="unit" id="fn6"><h3><em>11</em>推导两种注意力的张量形状</h3>
 <div class="signature">SceneAttention.forward(query, context, q_xyz, k_xyz, valid=None)<br>SceneLayer.__init__(self)<br>SceneAttention.__init__(self)</div>
-<div class="callees"><b>跟进调用</b><a class="call" href="v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope() ↗ V5-A</a></div>
+<div class="callees"><b>跟进调用</b><a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope() ↗ V5-A</a></div>
 <p>先对查询和图像 token 分别做 LN，四个独立的 256×256 线性映射负责 Q、K、V 和输出。跨图时矩阵是 [B,8,456,3584]。槽间矩阵是 [B,8,456,456]。这里每个槽是一个空间点，位置轴插在头轴前广播。</p>
 <div class="explain">所有图像键无效时屏蔽整个跨图输出，包括偏置。残差中仍留有槽初值，随后仍可做槽间自注意力。下游 456 个槽的有效位全真表示槽可读。</div>
 <details><summary>对照实现　scene_latent_v5c_head.py · L14–60</summary>
@@ -692,8 +692,8 @@ show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*
 <i>  26</i>         return x.unflatten(-1, (8, 32)).transpose(1, 2)
 <i>  27</i>
 <i>  28</i>     def forward(self, query, context, q_xyz, k_xyz, valid=None):
-<i>  29</i>         q = <a class="call" href="v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope</a>(self.heads(self.q(query)), q_xyz[:, None])
-<i>  30</i>         k = <a class="call" href="v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope</a>(self.heads(self.k(context)), k_xyz[:, None])
+<i>  29</i>         q = <a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope</a>(self.heads(self.q(query)), q_xyz[:, None])
+<i>  30</i>         k = <a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn6" title="V5-A · 按半段配对构造旋转">self.rope</a>(self.heads(self.k(context)), k_xyz[:, None])
 <i>  31</i>         v = self.heads(self.v(context))
 <i>  32</i>         logits = (q @ k.transpose(-1, -2)) * (32. ** -.5)
 <i>  33</i>         if valid is None:
@@ -761,7 +761,7 @@ show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*
 </div>
 <div class="unit" id="fn15"><h3><em>13</em>ShellControlLayer 在每次精修中重复哪些操作</h3>
 <div class="signature">ShellControlLayer.forward(q, poses, tokens, ego, sampler, maps)</div>
-<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features() ↓</a><a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">self.cross() ↗ V5-A</a></div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features() ↓</a><a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">self.cross() ↗ V5-A</a></div>
 <p>q 每层预测 144 个位置偏移和 72 个点权重。local_features 将 [B,64,8,9,2] 展成 [B,4608,2]，调用共享的双高度采样器再还原。局部按九点归一，场景分支则从本帧只计算过一次的 456 个槽读取。两路和 ego 的门控后接候选自注意力及 FFN。</p>
 <div class="explain">三层共享 sampler，层内的偏移、权重和交叉注意力各自独立。轨迹在变化，因此只能复用图像和场景槽，不能复用上一层的局部采样结果。</div>
 <details><summary>对照实现　共享透视采样模块 · L93–112</summary>
@@ -777,7 +777,7 @@ show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*
 <i> 101</i>         local = (<a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features</a>(sampler, grid, maps)*weights[..., None]).sum(-2)
 <i> 102</i>         local = self.local_embed(self.local_reduce(local).flatten(2))
 <i> 103</i>         features, xyz, valid = tokens
-<i> 104</i>         scene = <a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">self.cross</a>(self.cross_q_norm(q), self.cross_kv_norm(features), poses, xyz, valid)
+<i> 104</i>         scene = <a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">self.cross</a>(self.cross_q_norm(q), self.cross_kv_norm(features), poses, xyz, valid)
 <i> 105</i>         q = self.norms[0](q)
 <i> 106</i>         for norm, gate, value in zip(self.norms[1:], self.gates, (local, scene, ego[:, None])):
 <i> 107</i>             value = norm(value)
@@ -901,7 +901,7 @@ show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*
 </div>
 <div class="unit" id="fn16"><h3><em>18</em>ShellScorer 把什么留到安全头之前</h3>
 <div class="signature">ShellScorer.forward(tokens, poses, ego, command, sampler, maps)</div>
-<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features() ↓</a><a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">block.cross() ↗ V5-A</a></div>
+<div class="callees"><b>跟进调用</b><a class="call" href="#fn14" title="DualProjection 如何同时服务两个消费者">local_features() ↓</a><a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">block.cross() ↗ V5-A</a></div>
 <p>pose 先分离。固定车身九点仍由共享 sampler 处理，但沿九点轴保留顺序。原始位置按 50 m 缩放后加入 sin、cos。把局部摘要、轨迹和状态相加，经过两个交互块。最后安全头接收 cat(q,local)，模仿头单独接收门控后的命令。</p>
 <div class="explain">场景槽梯度由三个生成层和两个评分块汇合。采样器梯度由三次变形网格和一次固定网格汇合。两种次数不同，不能用同一个调用计数器验证。</div>
 <details><summary>对照实现　共享透视采样模块 · L122–146</summary>
@@ -918,7 +918,7 @@ show('地面 [有效, 命中, 遮挡, 下落]');show([ok,g,ok*sig((a-.45)/.225)*
 <i> 131</i>         features, xyz, valid = tokens
 <i> 132</i>         context = self.global_embed(features)
 <i> 133</i>         for block in self.blocks:
-<i> 134</i>             q = q + <a class="call" href="v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">block.cross</a>(block.cross_norm(q), block.kv_norm(context), poses, xyz, valid)
+<i> 134</i>             q = q + <a class="call" href="../v5a_ego3d/v5a_ego3d.html#fn7" title="V5-A · 给八个头分别绑定一个未来坐标">block.cross</a>(block.cross_norm(q), block.kv_norm(context), poses, xyz, valid)
 <i> 135</i>             h = block.self_norm(q)
 <i> 136</i>             q = q + block.self_attn(h, h, h, need_weights=False)[0]
 <i> 137</i>             q = q + block.ffn(block.ffn_norm(q))
