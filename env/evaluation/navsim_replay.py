@@ -221,7 +221,7 @@ def predict(model, scorer, x, canonical, records, saved, batch_size):
 def inputs(meta, data):
     cache = Path(meta['navsim_cache'])
     paths = [*sorted((ROOT / 'mmdet3d').rglob('*.py')), Path(meta['manifest']), Path(data['identity']['index']),
-             *(cache / p for p in ('identity.json', 'pseudo.npy', 'pseudo_valid.npy', 'targets.npy')),
+             *(cache / p for p in ('release.json', 'rows.json', 'pseudo.npy', 'pseudo_valid.npy', 'targets.npy')),
              *(ROOT / p for p in ('env/runtime.py', 'env/navsim/data.py', 'env/navsim/visual_config.py',
                'env/navsim/device_guard.py', 'env/navsim/launch_v2a.sh', 'env/e2e/listwise_runtime.py',
                'env/e2e/listwise_cache.py', 'env/evaluation/navsim_replay.py', 'env/evaluation/navsim_contract.py',

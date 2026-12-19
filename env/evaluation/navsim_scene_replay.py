@@ -16,7 +16,7 @@ from env.evaluation.navsim_contract import CAMERAS, load_validation, quality_nam
 from env.runtime import atomic_json, digest
 
 
-def map_layers(location, positions):
+def map_layers(location, positions, radius=61):
     """Read only the area visible in this log, in the map's own projected CRS."""
     import pyogrio
     from pyproj import Transformer
@@ -29,7 +29,7 @@ def map_layers(location, positions):
     projection = meta.loc[meta['key'] == 'projectedCoordSystem', 'value'].iloc[0]
     # Filtered validation frames can have long gaps. Do not join them with a road.
     origin = positions[0]
-    patch = MultiPoint(positions).buffer(61, resolution=6)
+    patch = MultiPoint(positions).buffer(radius, resolution=6)
     bbox = Transformer.from_crs(projection, 4326, always_xy=True).transform_bounds(*patch.bounds)
     layers = {k: [] for k in ('drivable_area', 'lane', 'walkway', 'ped_crossing',
                                'lane_divider', 'road_divider', 'direction')}
@@ -109,11 +109,16 @@ def scene_data(job, scene):
         raw = [f for f in pickle.load(source) if f['token'] in tokens]
     location = raw[0]['map_location']
     cache = Path(identity['navsim_cache'])
-    for name in ('identity.json', 'targets.npy', 'pseudo.npy', 'pseudo_valid.npy'):
+    for name in ('release.json', 'rows.json', 'targets.npy', 'pseudo.npy', 'pseudo_valid.npy'):
         if digest(cache / name) != identity['input_sha256'][str(cache / name)]:
             raise ValueError(f'NAVSIM 回放标注改变 {name}')
-    labels = read(cache / 'identity.json')
-    if labels['index_sha256'] != identity['input_sha256'][data['identity']['index']]:
+    release = read(cache / 'release.json')
+    labels = read(cache / 'rows.json')
+    if release['version'] != '4.1' or any(
+            release['files'][name] != identity['input_sha256'][str(cache/name)]
+            for name in ('rows.json', 'pseudo.npy', 'pseudo_valid.npy', 'targets.npy')):
+        raise ValueError('NAVSIM 回放 GT 版本或内容不匹配')
+    if release['files']['navtrain.sqlite'] != identity['input_sha256'][data['identity']['index']]:
         raise ValueError('NAVSIM 回放缓存与验证索引不匹配')
     indices = [i for i, split in enumerate(labels['splits']) if split == 'val']
     targets, pseudo, valid = (np.load(cache / name, mmap_mode='r')

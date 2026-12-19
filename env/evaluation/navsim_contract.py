@@ -6,8 +6,8 @@ import re
 from env.e2e.listwise_cache import manifest, read
 from env.runtime import digest
 
-DEFAULT_MANIFEST = Path('work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/val_manifest.json')
-DEFAULT_CACHE = Path('work_dirs/navsim/v2a/cache')
+DEFAULT_MANIFEST = Path('work_dirs/navsim/v4.1/gt/val_manifest.json')
+DEFAULT_CACHE = Path('work_dirs/navsim/v4.1/gt')
 LOG = r'[0-9]{4}(?:\.[0-9]{2}){5}_veh-[0-9]+_[0-9]+_[0-9]+'
 CAMERAS = ('CAM_L0', 'CAM_F0', 'CAM_R0', 'CAM_L1', 'CAM_R1', 'CAM_L2', 'CAM_B0', 'CAM_R2')
 LISTWISE = 'navsim_depth_listwise_scorer.json'

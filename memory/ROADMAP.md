@@ -43,6 +43,10 @@
 
 ## NAVSIM 工程与训练路线
 
+**V4.1 / V5.1 四卡重训（双组已启动）**　[独立读取入口](../env/e2e/v4_1/data.py)与[损失](../env/e2e/v4_1/losses.py)只修未来目标完整性、逐帧道路扩域和无效 R 掩码。所有主线训练入口统一使用 V4.1 的几何与行序。保留四圆、C/H 定义、伪 GT 数组、重建损失与融合公式，风险排序优化另立对照。
+
+用户指定 RTX 5090 四卡并行，排除 V4-B、V5-A、V5-B。新任务优先 V4.1、V4.1-A（BN 修复冻结版）、V4.1-L、V4.1L-Navcart、V5.1-C、单帧 V5.1-D，V4.1 P1 和 V5.1-D Temporal 独立比较。两系列共用已发布的 V4.1 GT，产物沿用原模型存放层级。每任务四卡，整机八卡可分两组。从 Ep5 起每轮完整 val，连续两次严格下降早停，持平或回升清零，最佳 EMA 完整推理和回放。[队列](../env/e2e/v4_1/queue.py)按组领取未开始的任务，每个任务重新验证 100 步并从头正式训练。首批 L 与 C 已通过。
+
 2026-12-04核查：以下5组成对资料均改变至少一项重要超参或训练阶段；这是
 抽样证据。具体执行状态见 [STATUS](STATUS.md)。
 
@@ -130,7 +134,7 @@ V4 控制锚、积分器、五项损失和默认选轨，全规划头从零初�
 2026-12-16 V4-A 检验 DINOv3 ConvNeXt-Small 与仅前摄双倍分辨率在原时序 BEV、
 运动学控制和独立评分上的效果。保留未冻结和全冻结的 100 步对照。用户已人工复核视觉
 接入，选定 A 完全冻结主干并跳过 B。BN 修复后重训于第 12 轮按用户要求停止。
-已按指定的第 9 轮 EMA 对比 V4 第 8 轮的 navtest PDMS、EPDMS、分速度零分帧和 navhard 双阶段结果，见 [V4-A 报告](../reports/v4a_mixed_res/v4a_mixed_res.md)。主干、预处理、
+已按指定的第 9 轮 EMA 对比 V4 第 8 轮的 navtest PDMS、EPDMS、分速度零分帧和 navhard 双阶段结果，见 [V4-A 报告](../reports/v4a_frozen_convnext/v4a_frozen_convnext.md)。主干、预处理、
 前摄分辨率和可训练范围同时变化，不能把总差异归因于单项。
 
 2026-12-17 用户指定以 V4 Ep8 为主线基线。对 `configs/e2e/navsim_v4b_road_margin.json`
@@ -148,5 +152,40 @@ V4 控制锚、积分器、五项损失和默认选轨，全规划头从零初�
 梯度、盲驾或总损失趋势检查失败即停止推进。通过后补齐缓存并从相同初始化正式训练。
 按用户最新要求停止跟踪，保留后台流水线，不再在正式第 100 步汇报逐轮预计完成时间。
 
+## 闭环评测与多源共训框架（2026-12-18 拍板）
+
+研究初期避免被既有半成品基建绑架，确立「离线多源共训 + 单一干净闭环考场 + 暂缓在线 RL」的三层解耦框架：
+
+1. **训练侧（NAVSIM + SimScale 离线共训）**：
+   - 保持纯视觉、无检测/分割辅助头原则。NAVSIM 真实数据提供正常驾驶分布、LiDAR 深度监督与模仿监督；SimScale 扰动/恢复切片提供偏移视角与反应式安全负样本，严格屏蔽深度损失（`depth_valid=False`）并执行 `syn_imi=False`（仅监督 Road / NC / TTC 等安全头）。
+   - 核心算法突破聚焦：① 打破“模仿项压死安全项”的选轨失衡（安全门控/分级排序与指令注入解耦）；② 提升偏移视角下的动态避碰（NC/TTC）校准；③ 待 V4-L / V4L-Navcart 与 V5-D 收尾后收敛主干架构，停止多线并行分散算力。
+2. **评测侧（AlpaSim NuPlan/MTGS Track）**：
+   - 放弃 WorldEngine 双线维护（既有 `work_dirs/worldengine_runtime/` 搁置），闭环考场统一采用 **AlpaSim（`OpenDriveLab/AlpasimChallenge2026_nuplan_track`）**，利用 SQP 控制器、独立物理约束与 TrafficSim/CAT-K 剥离 NAVSIM LQR 跟踪偏差，通过通用 gRPC Driver Wrapper 实现模型与考场解耦。
+   - 评测分层推进：先固定 30–50 个代表性高危/弯道/交互场景做快速闭环回归集（记录规划轨与 SQP 执行轨差值，并核验偏移视角 MTGS 渲染画质），里程碑节点再跑全量闭环评测。
+3. **算力分工与在线 RL 边界**：
+   - 8× RTX 5090 承担主线离线共训与 AlpaSim 闭环评测；4× PPU 4–7 承担大显存离线探索，权重经共享 PolarFS 统一进入 5090 AlpaSim 考场打分。
+   - 在线闭环 RL（如 AlpaGym）明确后置，仅在离线共训与安全/模仿解耦打稳闭环基本盘且遇到离线瓶颈后再评估。
+
+### 已识别的核心瓶颈与改动碎片库（跨版本沉淀）
+
+结合 V4 / V4-A / V4-B / V4-L / V5-C / V5-D 全系列实测，按“独立可插拔改动碎片”沉淀后续高价值演进方向（每次实验单变量接入、独立验证，不堆叠混改）：
+
+| 编号 | 暴露的核心困难（跨版本共性证据） | 改动碎片（可独立接入 V4-L / V5-D / SimScale 共训） | 可借鉴的跨领域论文思路 |
+|---|---|---|---|
+| **F1** | **安全头 logit 爆炸与 `I/S` 权重静默塌缩**（V5-D `mean z_col 3.07→8.99`、NC=0 帧 85.7% `C≥0.99`；V4 亦有 81.0% `C≥0.99`） | 训练期对安全头施加 **LogitNorm** 或 **Focal/Asymmetric Calibration**；推理期按验证集做安全头温度校准或 **Conformal Risk Control** 风险门控 | **LogitNorm** (Wei et al., ICML 2022)；**Focal Calibration** (Mukhoti et al., NeurIPS 2020)；**ASL** (Ridnik et al., ICCV 2021)；**Conformal Risk Control** (Angelopoulos et al., ICLR 2024) |
+| **F2** | **“刹车保安全”长度偏置与安全-进度锁死**（真安全候选内 `z_road` 与 4s 行程负相关：V5-D `r=−0.385`、V4 `r=−0.395`，>86% 帧为负；无独立进度头） | 增设独立 **Progress / Speed-Keeping 头**，或仿 **ODIN** 对安全表征做双头解耦（显式分离轨迹长度/进度因子与纯几何违规风险），打破线性加权对 EP 的拖累 | **ODIN** (Chen et al., ICML 2024，RLHF 长度偏置双头解耦)；**SimPO** (Meng et al., NeurIPS 2024，长度归一化隐式奖励) |
+| **F3** | **在策略候选自清洁导致评分器缺硬负例**（生成器把训练池洗到 97.5%+ 合规，评分器在偏移/近边界缺乏难负例） | 仿 **DN-DETR** 在评分器训练侧以掩码隔离注入**多维控制扰动硬负例**（同时覆盖路沿越界 + 动态贴近碰撞），并与 **SimScale** 离线偏移切片共训（`syn_imi=False`） | **DN-DETR** (Li et al., CVPR 2022，去噪查询 + 注意力掩码隔离)；**ChauffeurNet / DAgger**（偏移恢复反事实负样本） |
+| **F4** | **单帧动态盲区与 `t=0` 静态深度壳时空错配**（V5-D 56.8% NC=0 为运动目标、59.7% 在 `t≥3.5s`；`FineProbe` 查静态 `t=0` 壳） | ① 激活 V5-D 预留的 **Temporal Cross-Attn**，按 **StreamPETR** 刚体传播历史表面锚点 + MLN 运动编码；② 仿 **LAW / V-JEPA / WA-JEPA** 引入未来隐世界状态预测，使 `t>0` 碰撞查询读演化后的未来场而非 `t=0` 静态壳 | **StreamPETR** (Wang et al., ICCV 2023)；**LAW** (ICLR 2025)；**V-JEPA / Drive-JEPA / WA-JEPA** (2024–2026) |
+| **F5** | **开环标签与闭环跟踪失配 + 跨帧一致性（EC）抖动**（V4 val 112/118 漏标赢家仅在 LQR 跟踪后出界；无前帧状态导致 EC 掉分） | 训练标签接入**可微/离线跟踪前演**（或转入 AlpaSim SQP 考场剥离 LQR 失真）；推理端在验证集约束零分代价下引入受限**因果惯性重排**（λ∈[0.005, 0.05]） | **Differentiable MPC** (Amos et al., NeurIPS 2018)；**World4Scorer**（因果惯性重排） |
+| **F6** | **冻结离线特征过拟合与多头梯度量级悬殊**（V5-D 训练损失低于 V4-A 但 val 低 1.52 pp；`planner_grad=99` vs `probe=1.36` 经统一裁剪被压缩） | 冻结特征侧加入 **PatchDropout / 锚点遮蔽 / 相机丢弃 / DropPath** 正则化；规划-评分-探针改用**分组梯度裁剪**或 **PCGrad / Nash-MTL** 平衡共享编码器梯度；V5-D 规划器保留逐航点残差（取消 `step.mean(2)` 塌缩） | **PatchDropout** (Liu et al., WACV/CVPR 2023)；**PCGrad** (Yu et al., NeurIPS 2020)；**Nash-MTL** (Navon et al., ICML 2022) |
+
+### V4 单边进度评分
+
+[P1 联合配置](../configs/e2e/navsim_v4p1.json)只在 V4 Scorer 增加指令条件进度头。固定 V4 的视觉、64 候选生成损失和 NAVSIM 训练集，不混入 SimScale。先用两道门禁检查梯度边界、真实停车与行驶分切、100 步联合训练，再由原初始化启动 B1。按连续验证点比较完整 EMA val PDMS，连续两次严格下降早停，持平或回升清零。用完整 val 上同一权重、同一候选比较进度权重和 P0 温度、限幅组合，分别检查安全代价、行驶进度与静止误起步。间隔排序与只平滑安全正样本留给后续独立消融，B1 均关闭。
+
 旧 v1 与 nuScenes 作为兼容基线保留。
 运行证据见 [STATUS](STATUS.md)，命令见 [env](../env/README.md)。
+
+## V5-D-Temporal 四帧视觉
+
+按[四帧规格与执行阶梯](../reports/v5d_surf_field/design.md#10-v5-d-temporal-四帧视觉实验)验证历史表面对相对运动和道路判别的影响。以单帧 V5-D Ep9 为对照，仅训练 `configs/e2e/navsim_v5d_temporal.json` 三项全开的版本。用户确认 5090 使用 8 卡 × 4，PPU 的 4 卡 × 8 仅为原参照。保留 64 控制锚、原五项损失、默认 Energy 和每轮完整验证。按用户最新安排，保留准备结果，等待手动启动八卡 3,200 样本 DDP 门禁。通过后补齐缓存并从零开始正式训练。按完整 EMA val PDMS 连续两次严格下降早停。正式第 100 步生成逐轮时间预测，不持续跟踪。测试集只作后续独立验收。

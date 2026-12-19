@@ -353,6 +353,9 @@ class App:
         if not (job/'predictions'/(scene+'.json')).exists():
             raise ValueError('场景推理尚未完成')
         dest = job/'views'/(scene+'.json')
+        if read(job/'job.json')['dataset']=='NAVSIM':
+            from .research_import import validation_replay
+            return dict(state='ready',url=validation_replay(job,scene))
         if dest.exists():
             return dict(state='ready',url=f'/view/{key}/{scene}')
         with self.lock:
@@ -453,8 +456,15 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(f'/view/({JOB})/({SCENE})',path)
             if m:
                 job = self.app.root/m[1]
-                scene = read(job/'views'/(m[2]+'.json'))
                 meta = read(job/'job.json')
+                if meta['dataset']=='NAVSIM' and urlsplit(self.path).query!='classic=1':
+                    target = self.app.view_status(*m.groups())['url']
+                    self.send_response(302)
+                    self.send_header('Location',target)
+                    self.send_header('Content-Length','0')
+                    self.end_headers()
+                    return
+                scene = read(job/'views'/(m[2]+'.json'))
                 scene['checkpoint'] = meta.get('checkpoint_sha256') or read(next(job.glob('identity-*.json')))['checkpoint_sha256']
                 data = json.dumps(scene,ensure_ascii=False,allow_nan=False,separators=(',',':')).replace('<','\\u003c')
                 html = (HERE/'scene_replay.html').read_text().replace('<!--REPLAY_DATA-->',data)

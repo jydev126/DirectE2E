@@ -1,4 +1,9 @@
 """Exactly 100 navtrain updates. No continuation, evaluation set or checkpoint writer."""
+if __name__ == '__main__':
+    from env.e2e.v4_1.entry import main as launch
+    launch('a', 'gate')
+    raise SystemExit(0)
+
 import copy
 import json
 import time
@@ -196,7 +201,3 @@ def main():
     dist.destroy_process_group()
     if rank == 0 and not report['passed']:
         raise RuntimeError('Gate checks failed. Stopped without training continuation.')
-
-
-if __name__ == '__main__':
-    main()

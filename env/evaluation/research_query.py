@@ -286,10 +286,10 @@ def frame(run,split,token,context=None):
             from .research_scene import sensor_log
             _,lookup,_ = sensor_log(split,log)
             require(context in lookup, '非同一日志')
-            other = db.execute('select 1 from scenes where token=? and log_name=?',(context,log)).fetchone()
+            other = db.execute('select rowid,* from scenes where token=? and log_name=?',(context,log)).fetchone()
             if not other:
                 return dict(token=context,log_name=log,context=describe(split,log,context),unscored=True)
-            return frame(run,split,context)
+            token, row = context, other
         detail = db.execute('select * from details where id=?',(row['rowid'],)).fetchone()
         ctx = json.loads(detail['context'])
         arrays = unpack(detail['data'],m['fields'])

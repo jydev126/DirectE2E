@@ -1,5 +1,6 @@
 """CPU-only regression checks; generated inputs stay in an isolated temporary directory."""
 import csv
+import gzip
 import tempfile
 import time
 import unittest
@@ -14,6 +15,73 @@ from .research_import import candidates, align, attach_v1
 
 
 class Research(unittest.TestCase):
+    def test_navhard_separate_synthetic_start_and_log_reference(self):
+        from . import research_scene as scene
+        log = 'example'
+        rows = [dict(log_name=log,timestamp=i*500000,token=str(i)) for i in range(17)]
+        lookup = {r['token']:i for i,r in enumerate(rows)}
+        poses = np.zeros((17,3))
+        poses[8] = [10,10,0]
+        f = dict(timestamp=4000000,reference='8',parent='0',anns={})
+        ctx = dict(scene_id='s',pose=[11,8,.2])
+        with patch.object(scene,'source',return_value=(f,None)), \
+             patch.object(scene,'sensor_log',return_value=(rows,lookup,poses)), \
+             patch.object(scene,'cameras',return_value=[]),patch.object(scene,'actors',return_value=[]):
+            result = scene.render('navhard',log,'s2',ctx)
+            self.assertEqual(result['reference_parent'],'0')
+            np.testing.assert_allclose(result['reference_delta'],[1,-2,.2])
+            self.assertEqual([r['token'] for r in result['window']],['s2']+list(map(str,range(9,17))))
+            self.assertEqual(result['window'][-1]['dt'],4000000)
+            f['timestamp'] += 500000
+            with self.assertRaises(ValueError):
+                scene.render('navhard',log,'s2',ctx)
+
+    def test_sensor_window_uses_actual_times_and_drops_gaps(self):
+        from .research_scene import timeline
+        rows = [dict(log_name='L',timestamp=t,token=str(i)) for i,t in
+                enumerate([0,500305,999810,2000000])]
+        self.assertEqual(timeline(rows,1),[
+            dict(index=-1,dt=-500305,token='0'),dict(index=0,dt=0,token='1'),
+            dict(index=1,dt=499505,token='2')])
+        rows[2]['log_name']='other'
+        self.assertEqual(len(timeline(rows,1)),2)
+
+    def test_nearby_frames_reuse_world_geometry(self):
+        from . import research_scene as scene
+        with patch.object(scene,'map_layers',return_value={'lane':[]}) as layers:
+            scene.tile.cache_clear()
+            self.addCleanup(scene.tile.cache_clear)
+            for pose in ([1,3,0],[7,11,1.5]):
+                tile=scene.view_map(dict(location='L',pose=pose))
+                self.assertEqual(tile['origin'],[0,0])
+            self.assertEqual(layers.call_count,1)
+            scene.view_map(dict(location='L',pose=[100,0,0]))
+            self.assertEqual(layers.call_count,2)
+
+    def test_drift_requires_consistent_layers_and_times(self):
+        from .research_drift import classify
+        pair = [[.6,0,180,100],[.5,.1,175,100]]
+        reverse = [[-.6,0,180,100],[-.5,.1,175,100]]
+        self.assertEqual(classify([pair,pair]),'drift')
+        self.assertEqual(classify([pair,reverse]),'other')
+        self.assertEqual(classify([pair,[pair[0],reverse[0]]]),'uncertain')
+        self.assertEqual(classify([pair,pair],.7),'other')
+
+    def test_traffic_cache_isolated_by_snapshot_and_context(self):
+        from . import research_http as http, research_traffic as traffic
+        worker = http.TrafficWorker()
+        with patch.object(traffic, 'STORE', self.base), patch.object(http.subprocess, 'Popen') as start:
+            for snapshot, token in [('a', 'anchor'), ('a', 'context'), ('b', 'context')]:
+                path = traffic.cache_path(snapshot, token)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(gzip.compress(json.dumps([snapshot, token]).encode()))
+            for snapshot, token in [('a', 'anchor'), ('a', 'context'), ('b', 'context')]:
+                data = worker.get('v4', 'navtest', token, snapshot)
+                self.assertEqual(json.loads(gzip.decompress(data)), [snapshot, token])
+            with self.assertRaises(ValueError):
+                worker.get('v4', 'navtest', '../context', 'a')
+            start.assert_not_called()
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

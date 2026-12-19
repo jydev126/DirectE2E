@@ -244,3 +244,11 @@ OOF 避免在某个候选自身拟合的概率上评估校准，但超参数仍�
 | [总审计](../../eval_results/e2e/navsim_depth_scorer/audit.json) / [数值汇总](../../eval_results/e2e/navsim_depth_scorer/summary.json) | 主要结论的机器可读证据 |
 
 本轮给出的后续方向是用官方候选评分目标学习排序、显式检查候选分布迁移，并对收益做多种子验证；这些工作尚未实施。本轮三项实验及其诊断已完成，保留默认选轨的决定依据是当前实测结果。
+
+## NAVSIM 正式测试分项
+
+[navtest 同批评测](../../eval_results/e2e/navsim_v4_kinematic/navtest/epdms_epoch_8/summary.csv)共 12,146 帧，EC 使用 10,040 对相邻帧。
+
+| 数据 | v1.1 PDMS | NC | DAC | DDC | TLC | EP | TTC | LK | HC | EC | EPDMS | EPDMS 零分帧 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V2 Depth | 0.881682 | 0.985592 | 0.962045 | 0.994607 | 0.997695 | 0.869790 | 0.976865 | 0.953894 | 0.982875 | 0.855478 | 0.878879 | 649 |

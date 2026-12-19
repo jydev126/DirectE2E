@@ -79,7 +79,7 @@ async function prepare(){
  const scene=$('scene').value,job=current;
  if(!scene||shown===job+scene)return;
  resetView();shown=job+scene;const seq=viewGeneration;
- $('viewStatus').textContent='正在读取 '+(isNav()?'日志 '+scene.slice(-4):scene)+' 的地图、目标与伪 GT…';
+ $('viewStatus').textContent='正在读取 '+(isNav()?'日志 '+scene.slice(-4):scene)+' 的回放数据…';
  try{
   while(seq===viewGeneration){
    const result=await api('/api/prepare/'+job+'/'+scene,{});
@@ -92,7 +92,8 @@ async function prepare(){
   }
  }catch(e){if(seq===viewGeneration){$('viewStatus').textContent='回放准备失败：'+e.message;shown='';}}
 }
-$('screen').onload=()=>{const doc=$('screen').contentDocument;if(!doc||!doc.querySelector('canvas'))return;
+$('screen').onload=()=>{if(isNav()){$('screen').style.height='max(800px,100dvh)';return}
+ const doc=$('screen').contentDocument;if(!doc||!doc.querySelector('canvas'))return;
  doc.documentElement.classList.add('embedded');
  const fit=()=>{$('screen').style.height=Math.ceil(doc.body.getBoundingClientRect().height+4)+'px'};
  new ResizeObserver(fit).observe(doc.body);fit();

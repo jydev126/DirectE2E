@@ -6,6 +6,98 @@
 启动前核对设备选择；`CUDA_VISIBLE_DEVICES` 遮罩后的逻辑编号从 0 开始，
 而 `--gpus`、回放服务 `--devices` 会为子进程重新设置物理设备，不能仅依赖外层遮罩。
 
+## 双机共享权限
+
+PPU 与 5090 的 `yjy` 分别为 UID 1002、1004，项目共用 `yjy_shared`（GID 2000）。
+共享目录保留 setgid，使子目录和文件继承组。配合 `umask 002`，普通新目录为
+`2775`，普通新文件为 `0664`。私密资料、各自的虚拟环境、运行时和依赖目录保持隔离。
+共享文件发布时应让组权限与所有者一致。临时文件常以 `0600` 创建，外部复制也可能
+保留源权限。发布前检查组和权限，避免直接以私有权限重命名到公共路径。
+
+传入两端共用的源码或产物时，PPU 入口可用 `rsync -rtO --no-perms --chmod=g=u`，
+5090 无 rsync 时可在发送端用 `tar --mode=g=u -cf -`，接收端在目标共享目录用
+`tar --no-same-owner --no-overwrite-dir -xf -`。只传需要共享的路径。实测这两种方式
+在已设置组继承的目录新建文件时均让组权限与属主一致，已有文件的权限需另行核查。
+
+[权限工具](shared_permissions.py)默认只检查项目树，跳过软链接、独立环境、私密路径和特殊文件。
+多重硬链接若需要修改会单列并跳过。运行前检查新增的环境目录是否已包含在排除项中。
+需要修复时，在对应文件所属的机器上使用 `--apply`。两边都有待修项时分别执行，再从任一端复查。
+PolarFS 下显式设置目录 setgid 时要以共享组作为有效组，否则可能丢失该位。
+
+```bash
+cd /ada/yjy/DirectE2E
+/usr/bin/python3 -IB env/shared_permissions.py
+sg yjy_shared -c '/usr/bin/python3 -IB env/shared_permissions.py --apply'
+/usr/bin/python3 -IB env/shared_permissions.py
+```
+
+只读检查退出码 0 表示通过，2 表示仍有待处理项（`pending_1002` / `pending_1004`），
+1 表示遇到错误或需要单独核查的硬链接。修复不改文件内容、所有者或其他用户权限。
+同一数据库和实验目录仍应单端写入，训练期间只读使用已发布索引。
+
+## SimScale 与 AlpaSim（5090）
+
+以下命令均在 `ssh 5090` 的 `/ada/yjy/DirectE2E` 执行。存储、版本、当前验证范围见 [SERVER](../memory/SERVER.md#2-路径与存储) 和 [STATUS](../memory/STATUS.md)。禁止正式训练，不启动或修改 Navcart、PPU 或 WorldEngine 任务。
+
+### SimScale
+
+`env/simscale/cpu.sh` 强制 CPU，复用 5090 现有 V4 native 路径和 NAVSIM v1.1。只读共享地图，锁文件位于项目检查目录。V4.1 合成标签单独写入 `work_dirs/simscale/v4.1/cache/`，每包按实际最大目标数存储，混合批使用 `env.e2e.v4_1.data.collate`。先跑试片，扩量命令只接受明确列出的 Recovery-0 历史包号，按已有的 `hist.json` 和 `packages.json` 选包，复用已校验的文件。
+
+```bash
+bash env/simscale/cpu.sh env.simscale.cache recovery0-32
+bash env/simscale/cpu.sh env.simscale.projections
+bash env/simscale/cpu.sh env.simscale.review
+bash env/simscale/cpu.sh env.simscale.test_mixed
+bash env/simscale/cpu.sh env.simscale.expand 0 1 2
+bash env/simscale/cpu.sh env.simscale.expand 0 1 2 --apply
+bash env/simscale/cpu.sh env.simscale.audit 0 1 2
+```
+
+- `work_dirs/simscale_check/projections` 的 raw 是原图，calib 为标定投影，pinhole 是去掉畸变项的对照。黄色为三图层道路并集边界（假设局部 z=0），绿色为当前有效框。蓝色与粉色按当前相机投影 +1、+4 s 全量有效框，使用各时刻原始高度与 z，不应同当前车影重合。以日志位姿字段对齐，未使用底行全零的辅助变换矩阵。
+- `mixed(real_train, manifests, names, transform, empty_labels)` 接受真实训练 Dataset、官方清单目录、热分片名、AgentInput 特征函数与占位标签函数。V4 默认参数及 V4-L 双分辨率调用见 `env/simscale/test_mixed.py`。例如传入 `["recovery0-hist-000", "recovery0-hist-001", "recovery0-hist-002"]`，不要叠加有重复样本的试片。签名、哈希或来源冲突时拒绝读取。另传 `filter_anomalies=True` 只排除人工已标异常（当前 4 条），默认 False 保留风险标记。
+- 合成行始终有 `is_synthetic=True, depth_valid=False, render_risk=True`，`render_anomaly` 只标抽检已见异常。NAVSIM v1.1 即便关掉点云也会构造 Path，仅读取时在历史副本填空串，传感器配置关闭点云。用 `env.simscale.loss.training_forward(net, x, y, weights, syn_imi=False)` 传递掩码。合成行仅对安全头做 Road、NC、前向余量的 BCE 与排序，不使用合成目标轨迹、伪标签、平滑、模仿压制或深度监督。掩码拒绝开启合成模仿。共享表征仍可接收安全梯度。
+- 默认第三通道沿用 V4 的 headway。可显式传 `third_target="ttc"`，使混合批两种来源统一改用 1 秒内的离散碰撞时间标签。从当前状态和未来各轨迹节点按定速、航向不变外推 0.5 和 1 秒，检查相应有效动态框。该项还要求 NC 通过。只在 4 秒内有框处判断，不能替代官方 TTC 评测。该适配层没有改动原训练脚本。
+
+### AlpaSim
+
+官方挑战分支的 NuPlan 预设跳过 TrafficSim，默认非线性控制器。主线包含 SQP 和 CAT-K，原生入口要求 USDZ。Garage 可参考单机服务编排，但原预设未解决这两项。这里直接使用官方事件循环、渲染和评估服务，采用独立本机进程解决协议差异。仅作本地对照。参考 [官方挑战提交](https://github.com/NVlabs/alpasim/tree/c11c5f4b6255e8c5686ee70ae9fb2efdfe8c8280)、[主线服务提交](https://github.com/NVlabs/alpasim/tree/8f5b8941db56cf3aaaa6bfdb5f5a565ed35fc90d)、[Garage](https://github.com/valeoai/Alpasim_garage) 和 [NuPlan 资产](https://huggingface.co/datasets/OpenDriveLab/AlpasimChallenge2026_nuplan_track)。两套协议的描述符不能在同一 Python 进程注册。
+
+- `bash env/alpasim.sh <命令>` 默认隐藏所有 GPU。仅在 `auto/state.json`、任务队列、`nvidia-smi` 占用和计算进程都核实空闲时才用 `ALPASIM_GPU=<物理编号>`。启动器把单卡转为 UUID，拒绝已占用的卡。所有服务仅监听回环地址。首次准备空目录可运行 `bash env/alpasim/checkout.sh`，独立环境已存在时不要重装。
+- `work_dirs/alpasim_runtime` 的 `src` 为挑战提交，主线 `git archive` 导出到 `services` 并以 `COMMIT` 记录版本。独立 venv 的构建脚本为 `bootstrap.sh`、`extras.sh`，主线服务的单独目标目录由 `service-build.sh` 生成，均位于 `env/alpasim/`，通过上述入口运行。编译器由 `python -m env.alpasim.toolkit` 在项目内准备，`python -m env.alpasim.compile` 在隐藏设备的情况下编译 gsplat。
+- 下载器按 LFS 哈希回读。仅在另行决定全量同步时才给 `env.alpasim.assets` 传 `--fetch all`，该参数只同步归档。试验集选取挑战清单前 6 条。不要并发复用同一目标文件。遇到中断保留 `.part`，先排查写入者及哈希。确认写入进程结束后，下载与扩包均支持 `--resume`，重取末块并对新对象做完整校验。
+
+```bash
+bash env/alpasim.sh python -m env.alpasim.assets --fetch configs nuplan_test part001
+bash env/alpasim.sh python -m env.alpasim.catk_assets
+bash env/alpasim.sh python -m env.alpasim.subset cache
+bash env/alpasim.sh python -m env.alpasim.subset assets
+bash env/alpasim.sh bash env/alpasim/preflight.sh
+bash env/alpasim.sh python -m env.alpasim.v4
+bash env/simscale/cpu.sh env.alpasim.check_input
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.check_dynamics
+bash env/alpasim.sh bash env/alpasim/mode.sh bridge -m env.alpasim.scene 6
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.client cpu-wire-new
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.test_episode cpu-integration-new
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.check_mtgs
+# 只读 CPU 回放曝光几何。V4 使用已记录的局部规划重建回包，不重新推理
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.check_exposure work_dirs/alpasim_check/v4ema01
+# 两场 CPU 测试图及一场真实 V4 的送达和接管核验
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.check_delivery work_dirs/alpasim_runtime/cpu-trace{1,2} work_dirs/alpasim_check/v4ema01
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.check_tracks --handover work_dirs/alpasim_runtime/cpu-trace{1,2} work_dirs/alpasim_check/v4ema01
+```
+
+- `scene.py` 用挑战分支 trajdata 读取 NuPlan 场景，主线 CATKSceneAdapter 和 Rust 模块处理轨迹、地图和 ID。单场服务使用官方 CAT-K 权重和 16 步历史窗口。前两次回放仅取已有历史。全局预热截至 1.517 s，仍在场且历史足够的车辆在此时接管。余下车辆先用原始 10 Hz 观测初始化，快门终点插值不计数。满 5 点即从第 5 点单独预测，保留原生 5 点静止保护。预测前截断该车后续日志，未接管车辆不进入有效预测掩码。后续只提交 CAT-K 预测。全段不足 5 点记录在 `short_track_unhanded`。保留车道相对高程变化，以观测车框中心为高程基准。
+- `backend/handover.jsonl` 记录逐车交接、初始化和预测回包、每个窗口有效历史及合并前的官方 XY。用 `check_tracks --handover` 对照 ASL、各时刻的 `tracks.jsonl` 前缀、模型输出和回包，分阶段报告相邻速度差及适配误差。检查通过不能证明原始轨迹平滑。原日志跳动及模型输出的速度变化均不平滑或回填。旧 `dummy01` 送达失败、`dummy02` 静止保护失败，保留作对照。CPU 的 `test_episode` 使用测试图，仅核验运动及请求，默认场景索引 0，运行名后可加索引 1。
+- `Driver(policy, transform, log)` 接受可调用模型。默认变换用四个完整 2 Hz 时刻的八路 RGB、相机标定、后轴位姿、车身速度及加速度。MTGS 使用曝光开始的位姿，控制器在曝光结束时决策。以已收到的自车位姿在平面上线性插值并按最短圆弧插值航向。把起点到终点的变换左乘每帧相机安装外参，标定本身不变。自定义 transform 的第六个参数为这四个 4×4 矩阵。缺少时间覆盖、曝光不同步或相机重复即拒绝。去掉官方路由末尾的 NaN 填充，按最后有效点相对方位 ±20° 区分直行、左、右，无有效路由点时未知。策略返回 8×3 局部 SE2，回包附当前原点。保留挑战相机、地图路由和跳过地面物理的设置，将强制日志预热改为 1.5 s 以收齐历史。NuPlan 初始记录是车体系向量，在数据源层旋转进地图坐标以匹配运行时初始化，接收的速度和加速度按车体系使用。图像进模型前为 RGB uint8，V4 内部翻转通道后按权重的均值和标准差归一化一次。V4 通过私有 socketpair 调用只读 `.venv-5090` 子进程，EMA 权重 SHA-256 为 `bf3a9bdd51140004358631190a221444f2e175cb467eeb8a3398ab182aec5ba3`。
+- 0.54 客户端以本次查询位姿为回包末点。新车首帧还携带服务已提交的上一观测点，`ExposureSensors` 在运行时仅存终点时使用该点构造首帧曝光。要求与曝光起止时间精确一致，校验提交的终点，不修改 CAT-K 的内部预测。用 `check_delivery` 分别核对原运行和复测，测试图仅验证请求，不能证明渲染质量。
+- 真实渲染前先核对 `mtgs_alignment.json` 中各场景的 `unresolved`，存在缺少对应模型的动态目标时停下报告。首场因 4 个未匹配对象暂停。单场入口为 `ALPASIM_GPU=<空闲卡> bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.rollout dummy 1 <新运行名>`。本次仅在两场 CPU 核验后对索引 1 运行一次 `v4`，保留原始速度变化风险。输出目标为 `work_dirs/alpasim_check/<运行名>/` 中 `backend/{services.log,sqp.jsonl,tracks.jsonl}` 和 `rollouts/<场景>/<UUID>/{rollout.asl,metrics.parquet,observations.json,tracking.jsonl,summary.json,mtgs-*.jpg}`。抽取起点、中段、与原日志偏离最大及首点跟踪偏差最大时刻和安全异常帧。Driver 端的估计位移不作执行真值。执行对照取预热之后的控制器真实状态，0.5 s 为实际跟踪，长时距含后续重规划。舒适性用车身纵横加速度与差分 jerk RMS 描述。
+
+- 已完成的 `v4ema01` 可在 CPU 上从 ASL 重新导出抽帧。以下命令按已有 summary 中的时刻更新八路拼图和 `camera/<微秒>-<相机>.jpg` 原始 JPEG，不重跑闭环。
+
+```bash
+bash env/alpasim.sh bash env/alpasim/mode.sh challenge -m env.alpasim.evidence work_dirs/alpasim_check/v4ema01
+```
+
 ## RTX 5090 环境
 
 在 `ssh 5090` 的新会话中执行以下命令。每次启动 Python 前都要先加载环境，
@@ -36,6 +128,36 @@ uv pip install --dry-run --python .venv-5090/bin/python \
 ```bash
 OMP_NUM_THREADS=1 python -m torch.distributed.run --standalone --nproc-per-node=1 work_dirs/cuda5090/verify.py
 ```
+
+### NAVSIM V4.1 独立 GT
+
+5090 项目根目录下的 `work_dirs/navsim/v4.1/gt/release.json` SHA256 为 `77d89aa59ce4abd00d4cde264025db122069b1d6527103669e9c0f235c470243`。目录中有 SQLite、清单、原行序、真人与冻结伪 GT、权重及独立几何分片。生成过程中只读导入基线数据，日常读取无需 V2-A 缓存。原始传感器数据和 V5 教师特征保持共享。
+
+```bash
+cd /ada/yjy/DirectE2E
+sha256sum work_dirs/navsim/v4.1/gt/release.json
+bash env/e2e/v4_1/cpu.sh test_gt
+bash env/e2e/v4_1/cpu.sh check --full --workers 24
+```
+
+[核验](e2e/v4_1/check.py)在 CPU 上使用固定控制量和历史 V4 Ep8 候选，比较时才打开旧缓存。首次离线构建按 `cpu.sh build --workers 64`、`cpu.sh publish` 顺序完成，发布后禁止覆盖。首次生成的源码在 `work_dirs/navsim/v4.1/build_source/`，随后入口移至 [build.py](e2e/v4_1/build.py)，几何源码与首次生成时的 SHA256 一致。
+
+新训练入口需显式使用 [V41Dataset 和 collate_labels](e2e/v4_1/data.py) 与 [V4.1 损失](e2e/v4_1/losses.py)。未来框槽位按单时刻独立排列，不承担跨时刻 ID 对应。张量按批内最大框数补齐。R = −1 表示未知，使用 [metrics.py](e2e/v4_1/metrics.py) 排除未知值。独立[回放制标](e2e/v4_1/replay.py)从实际导出的 rank 分片读取。navhard 仅在有日志真值的阶段制标。历史模型的训练入口委托给同一[训练程序](e2e/v4_1/train.py)。`arch_version` 只表示视觉结构。原始图像、锚点和教师特征均不提供碰撞监督。
+
+在 5090 项目根目录，以下命令依次检查配置、运行 CPU 测试和查看队列。
+
+```bash
+bash env/e2e/v4_1/run.sh cpu -m env.e2e.v4_1.entry l check
+bash env/e2e/v4_1/run.sh cpu -m unittest env.e2e.v4_1.test_gt env.e2e.v4_1.test_pipeline
+Q=work_dirs/e2e/navsim_v4.1_kinematic/queue
+tail -n 6 "$Q"/worker{0,1}.log
+```
+
+已授权且两组空闲时，`bash env/e2e/v4_1/start.sh` 启动两个脱离终端的工作进程。独立单任务使用 `bash env/e2e/v4_1/run.sh cpu -m env.e2e.v4_1.entry l train --group 0`。单次调用只指定一组，内部按 GPU UUID 分配四卡并独立选端口。不要再外套 torchrun。键 `l c n d v a p t` 分别为 V4.1-L、V5.1-C、Navcart、单帧 D、V4.1、冻结 A、P1、Temporal。两组首选顺序为 `lnavdpt` 和 `cdvnapt`，共享领取记录，每个模型只由一组执行。
+
+每任务先独立 100 步，记录输入哈希、前后 20 步损失和显存，再从头训练。每轮 2,660 步，全局批量 32。Ep5 起每轮完整 EMA 验证，连续两次相邻 PDMS 严格下降停止。每轮保存完整训练状态与 `last.json`，验证后的最高分对应 `best.json`。断点按已完成的整轮恢复。单任务错误写入对应领取记录并继续其他任务。修复后可在原分组空闲时用单任务的 `resume --group <组号>` 恢复已通过门禁的任务，保留中断日志。训练中逐步损失以 `train/iterations.jsonl` 为准，训练结束后由评测入口补写 TensorBoard 事件。运行日志见各自的 `gate/`、`train/` 和 `accept/`，部署前的配置按原 SHA 保存于 `work_dirs/val_replay/research/sources/`，只用于核验历史快照。
+
+[评测程序](e2e/v4_1/post.py)按最佳 EMA 导出完整 val、navtest、navhard，校验四分片顺序，执行官方分数、几何重算与 SQLite 回放注册，每个 split 抽查三条。正式放行凭据是各模型评测目录的 `complete.json`。
 
 ### 5090 八卡 V4 复核
 
@@ -270,7 +392,7 @@ LOO 指六次“当前帧单相机替换为黑图”，此前历史保持 clean�
 
 | 实现文件 | 职责 |
 |---|---|
-| [data.py](navsim/data.py)、[audit_inputs.py](navsim/audit_inputs.py) | 官方 SceneLoader、后轴标签、train/val 索引、32 张图的标定与文件审计 |
+| [build_index.py](navsim/build_index.py)、[data.py](navsim/data.py)、[audit_inputs.py](navsim/audit_inputs.py) | 共享建库、官方 SceneLoader、后轴标签、train/val 索引、32 张图的标定与文件审计 |
 | [navsim_planner.py](../mmdet3d/models/navsim_planner.py) | 视觉 EMA 加载、逐帧 LSS、四帧 BEV 融合、command/status 与 8 点 SE2 损失 |
 | [训练配置](../configs/navsim/bev_planner.json)、[train.py](navsim/train.py) | 全量训练、DDP、累积、EMA 验证与 checkpoint |
 | [agent.py](navsim/agent.py)、[evaluate.py](navsim/evaluate.py) | AgentInput、官方 metric cache/PDMS、CSV token 完整性检查 |
@@ -283,8 +405,13 @@ LOO 指六次“当前帧单相机替换为黑图”，此前历史保持 clean�
 cd /ada/yjy/DirectE2E
 bash env/navsim/setup.sh
 source env/navsim-env.sh
-python -m env.navsim.data --index work_dirs/navsim/navtrain.sqlite
+python -m env.navsim.build_index --index work_dirs/navsim/navtrain.sqlite
 ```
+
+共享建库要求父目录对 `yjy_shared` 有读写和进入权限。新入口在私有临时目录调用
+V4 和 V5-D 锁定的 `data.py`，校验完成后以 `yjy_shared 0660` 原子发布，拒绝覆盖已有索引。
+直接调用旧的 `env.navsim.data` 仍会生成 `0600` 文件。权限回归用
+`/usr/bin/python3 -B -m unittest env.tests.test_shared_permissions`。
 
 索引逐日志调用 SceneLoader，要求 train/val 的并集覆盖官方全部 token，且两侧日志互斥。
 服务器完整索引含 85,109 个训练样本与 18,179 个验证样本。
@@ -407,6 +534,25 @@ python -m env.e2e.summarize_v4_navtest --val "$valroot/official_summary.json" \
 本地在项目根目录运行 `python -m env.e2e.plot_v4_navtest`，需要上述汇总、七组逐帧 CSV、
 第 8 轮 v1.1 的 `top1.csv`、NumPy、Matplotlib 和中文字体。输出速度分层、零分切换和失分分解
 到 `epdms_epoch_8/diagnostics.json`，图件在 `figure/e2e/navsim_epdms_navtest/v4_comparison.png`。
+
+## NAVSIM V4 P1 单边进度评分
+
+新任务用 [V4.1 P1](../configs/e2e/navsim_v4.1p1.json)，通过[共用入口](#navsim-v41-独立-gt)选择 `p`。以下仅用于读取旧 P1 冻结候选。
+
+- 完整 EMA 验证写 `eval_results/e2e/navsim_v4p1/epoch_<轮>/`。读已保存候选重排时使用 `--inference` 和 `--weights`，无需更改训练配置或重训。以下示例使用 P0 的 H 温度 2、加权模仿差限幅 0.4。仅温度档改用 `T_im`，Top-K 标准化档同时指定 `im_topk` 为 16 或 64、`im_clip` 为正数。未限幅时 `im_clip` 为 null。
+
+```bash
+source env/navsim-env.sh
+export CUDA_VISIBLE_DEVICES='' LD_PRELOAD="$DIRECTE2E_PPU_RUNTIME/navsim_device_guard.so:$LD_PRELOAD"
+python -m env.e2e.v4p1_eval --epoch 8 --weights 0 .05 .1 .2 .4 .8 \
+  --inference '{"T_hw":2,"im_clip":0.4}' --out eval_results/e2e/navsim_v4p1/epoch_8/scan.json
+```
+
+本次 B1 在训练进程外运行 `env.e2e.p1_watch`，CPU 环境同上。使用 `--pid <torchrun进程号> --start <该进程的/proc/stat第22字段>` 只做身份和评分自测，追加 `--enable` 才启用监控。验证点按配置顺序比较，连续两次严格下降触发，持平或回升清零。逐帧分数保存在工作目录 `watch/epoch_<轮>.npz`。触发后保留原始退出码和独立早停回执，不伪造 12 轮完成标记。原 `--official` 全池重排入口仍校验 12 轮完训，早停后不能直接使用该选项。
+
+本次用户指定停训的旧 GT Ep8 使用同一 CPU 环境。服务器工作目录 `work_dirs/e2e/navsim_v4p1/ep8_source/` 保留原 V4 配置、P1 训练、运行时和测试文件，按发布哈希核对。`python -m env.e2e.p1_ep8` 仅适用这次停训记录，已完成，不覆盖已有评分。复算统计用 `python -m env.e2e.p1_ep8_summary`，读取 `eval_results/e2e/navsim_v4p1/epoch_8/paired/scores.npz` 和 P0 折分，输出同目录 `summary.json`。
+
+默认输出全量、静止与行驶分切的几何及校准诊断。正式完训后单独加 `--official` 并指定新输出文件，按原 V4 的 v1.1 缓存算全候选 PDMS 或校验并复用同轮结果。全量评分只在正式评测获准时执行。
 
 ## NAVSIM V5-B 视角壳查询
 
@@ -788,19 +934,30 @@ python -m env.evaluation.plot_mmp_results --run work_dirs/fb_mmp/step5_fixed \
 
 本机运行 `bash env/evaluation/start_evaluation.sh`，打开[场景分析](http://127.0.0.1:18761/research)。
 已有结果按实验和 split 选择，直接读取相机、地图、轨迹与评分。页面没有模型推理入口。
-[验证集推理](http://127.0.0.1:18761/?dataset=NAVSIM)和 [nuScenes](http://127.0.0.1:18761/) 保留原流程。
+[验证集推理](http://127.0.0.1:18761/?dataset=NAVSIM)中的 NAVSIM 记录和旧在线链接也进入共用回放页。核对权重、选轨和轨迹后复用匹配的正式记录；只有预测的任务按日志单独导入，碰撞标注为“回放复算”。[nuScenes](http://127.0.0.1:18761/) 保留原流程。
 
 ### 从指标找到案例
 
 左栏选择主实验 A 和同协议对照 B、C，选预设或写 SQL 条件，按 Enter 查询。
+选择或移除 B、C 会自动刷新评分列与叠图，保留当前命中帧、上下文帧和规划进度。“对照”勾选框只控制叠图。蓝、橙、紫分别为 A、B、C，绿色为专家。勾选“对照”时，“选轨”（实线）、“跟踪”（长虚线）、“Oracle”（点线）和“上帧规划”对所有模型同时生效。Oracle 取各模型已存 v1 PDMS 最高分候选，缺数据时图例标明。全候选、手动点选、碰撞和评测交通按当前分析模型显示。
+“规划 4 秒”按 0.1 秒更新自车与评测交通。八路相机按真实时间戳选最近的 2 Hz 实拍帧，显示相对时间与 token，不插帧。画面来自日志中的人驾车辆，不能当作模型偏离人驾路线后的视角。没有对应实拍时明确提示。点击“责任碰撞”跳到首次接触该目标的采样点，红框和编号标出目标。切换“分析模型”可看另一模型的交通与碰撞。“传感器”模式按原帧推进规划起点，方括号键前后切换。相邻原帧预取八路拼图与模型数据，点单路看大图。地图按区域读取，每帧使用自己的真实位姿变换。
+交通加载期间可先播放相机和已有轨迹，待交通框就绪后再核对接触。首次打开时独立 CPU 进程从官方缓存和已保存的选轨重放控制器、交通及评分，可能需要等待。结果按快照和帧缓存。navtest 使用非反应式交通，navhard 使用反应式交通。
 上方为当前集合的统计。点命中行加载相机和地图，右栏把官方评分与模型预测分开。
 切换“分析模型”查看对应候选池，点表头排序，点多行或 BEV 上的轨迹比较加权项。
-分差为选轨减备选，正数支持选轨。点击“检查车身越界与接触”查看首个命中采样点。
+分差为选轨减备选，正数支持选轨。“检查道路与原日志接触”只做原日志的几何抽样，判断责任碰撞请看“评测交通”。
 复制调试 JSON 会带上 URL、原始数值、诊断字段和图层状态。标签、备注和收藏绑定主实验的快照。
 
 - [V4 与 V5-C 同帧对照](http://127.0.0.1:18761/research?run=v4&split=navtest&compare=v5c&where=a.epdms%3E0+AND+b.epdms%3D0&token=00016f8b45c25a1d&inspect=1&candidates=22)中，V5-C 原选 #38，R 约 0.962，DAC、DDC 同时归零。64 条里有 28 条满足 v1 NC、DAC、TTC 均为 1，Oracle #22 的 v1 PDMS 为 0.9988。扣除模仿项后，#10 的分数超过 #38，且 #10 的 R 为 0.9744、v1 PDMS 为 0.9097。这是固定候选上的分数诊断，#10 和 Oracle #22 是两条不同的备选。
 - [navhard 第二阶段偏移碰撞](http://127.0.0.1:18761/research?run=v4&split=navhard&compare=v4b&stage=2&where=abs%28a.lateral_m%29%3E%3D1+AND+a.nc%3D0&token=2fb3e2d50e23c577b)可返回父帧，再点任一后继。蓝点为第一阶段跟踪终点，橙点大小表示后继权重，表格对照距离、权重、得分和违规。第二阶段均值、官方加权分、链乘积、双侧均值和全集成绩分别显示。左栏均值按命中输入计算，不能当作双阶段总分。
-- 左右键切换命中，上下键切换候选，X 交换 A/B，方括号查同日志原帧，空格播放。三种模式分别推进当前规划 4 s、原传感器时间、命中列表。原帧显示实际时间差，超过 1 s 暂停，未评测帧只显示上下文。合成后继没有连续播放。可单看 EC 对应前帧及变换到当前坐标的前帧规划。
+- 左右键切换命中，上下键切换候选，X 交换 A/B，方括号查同日志原帧，空格播放。三种模式分别推进当前规划 4 s、原传感器时间、命中列表。原帧显示实际时间差，超过 1 s 暂停，未评测帧只显示上下文。S2 不将相邻合成分支串成连续帧。S2 的 0 秒显示合成输入，未来影像按元数据匹配同一日志的原始相机，仅供参考，视角与合成起点不同。鸟瞰图始终按该后继自己的 IDM 仿真更新。如果已打开的旧页面将 S2 起点标成“实拍 GT”、后续显示“实拍 GT 缺失”，刷新保留当前 URL。新版顶部显示“v2.2 双阶段 IDM”，未来相机通过 S1 父帧读取同时间戳的原日志参考。可单看 EC 对应前帧及变换到当前坐标的前帧规划。
+
+### navtest 碰撞帧的背景漂移筛查
+
+在服务器项目根目录沿用 `evaluation/research.sh` 的 CPU 环境，把最后的模块名换成 `env.evaluation.research_drift`，不传参数。输出位于 `work_dirs/val_replay/research/drift/`。脚本读取所有已建投影的完整 navtest 结果，按 token 合并 NC<1 帧。每条日志缓存一次，变更配准算法时应切换缓存目录。
+
+- `summary.csv` 按实验、NC、阈值统计。`frames.csv` 中未扣分的实验留空。以起点为参考，使用完整三维位姿将 LiDAR 变到世界系，剔除标注框外扩 0.6 m 的点。比较 2、3、4 s 的低层与高层背景（相对起点 0.6–2.5、2.5–10 m），在 0.1 m 栅格上搜索 ±2 m 平移。dx、dy 是世界坐标下的偏移，peak、overlap0 是最佳平移和零平移时重叠的格数。
+- 两层峰值均至少 100 格且不在搜索边界，位移向量差 ≤0.35 m 才可用。少于两个可用时刻标作 uncertain。至少两个时刻满足两层位移均 ≥0.5 m、峰值相对零平移提升 ≥15%，且跨时刻方向余弦 >0.8，标作 drift。other 表示没有达到判据。该诊断不修改官方 NC。
+- `vehicles.csv` 按 track 复核初速 ≤0.2 m/s、对应时刻速度 ≤0.5 m/s 的车辆。evidence 每项为秒数、可核对车辆数、与背景平移之差 ≤0.35 m 的车辆数。不同时间可由不同车辆印证。
 
 ### CLI 和 Python
 
@@ -896,7 +1053,7 @@ Listwise v1 的轮次和 EMA/raw 只切换 Scorer，固定原 Depth 第 8 轮 EM
 按验证清单、分片 SHA256、token 和输入逐项校验。普通模型 raw 读 `model`，Listwise raw 读 `raw`。
 注册要求完整训练记录与最终权重，未注册短训版和已停止的 Listwise v2。V2-A 仅在加载时去掉训练辅助头。
 
-每帧显示当前八相机、后轴坐标下的 4 s / 8 点专家与预测轨迹、64 条候选、有效伪 GT、地图、
+独立 HTML 导出每帧显示当前八相机、后轴坐标下的 4 s / 8 点专家与预测轨迹、64 条候选、有效伪 GT、地图、
 目标框和速度。调试 JSON 同时保留候选与专家航向。日志内的验证样本可能不连续，超过 1 s 的间隔
 按 0.5 s 播放并标注实际间隔，时钟显示原始相对时间。模型分项概率不能作为官方 PDMS。
 原始相机按清单内的日志读取，地图按 nuPlan 的投影坐标裁剪。跨帧、跨轴色标上限固定为 0.0005715。
@@ -995,20 +1152,16 @@ nuScenes 独立补算单场景归因使用 `python -m env.evaluation.replay_attr
 
 ## V4-L 与 V4L-Navcart 无人值守流程
 
-在个人电脑项目根目录运行。依次为查状态、跟随日志、断点恢复、请求安全停止和单独恢复下载。关闭实时日志不影响后台进程。
-
-```bash
-bash env/e2e/navcart/control.sh status
-bash env/e2e/navcart/control.sh logs
-bash env/e2e/navcart/control.sh resume
-bash env/e2e/navcart/control.sh stop
-bash env/e2e/navcart/control.sh pull
-```
-
-[调度器](e2e/navcart/pipeline.py)在 5090 接管已绑定的 V4-L，ppu 主机仅执行白名单 CPU 操作。状态、子进程、watch、交接标记、完成回执和逐阶段日志位于服务器 `work_dirs/e2e/navsim_v4l_navcart/auto/`。原训练日志在 `work_dirs/e2e/navsim_v4l/train/run.log`。恢复沿用同一项目目录和源码，先核验已有回执与哈希。请先处理 `state.json` 中的 failure 或 pending。不要删除回执、重跑旧版接受脚本或手动向训练进程组发信号。
-
-V4-L 的最高完整验证 EMA 依次执行 navtest 两项官方评分、全候选分析、navhard 32 帧检查与 5912 帧全量双阶段评分、回放注册。Navcart 等待八卡空闲，先做 100 步门禁，通过后从 nuImages 独立训练，按相同协议评测。两版在验证分数持平或回升时清零下降次数。人工 stop 对 V4-L 由已绑定监控在安全窗口结束训练并保留最近完整轮，恢复后进入评测。Navcart 训练在轮边界暂停，可从完整 checkpoint 恢复。执行中的评测等待本阶段返回。
-
-评测证据在各自配置 eval_dir 的 `navtest/`、`navhard/full/` 与其中的 `replay_manifest.json`。单独重试注册可在 ppu 项目根目录运行 `bash env/e2e/navcart/cpu.sh configs/e2e/navsim_v4l_navcart.json navcart register_navtest`，双阶段改用 `register_navhard`，原模型对应 `configs/e2e/navsim_v4l.json v4l`。仅在该阶段不运行时操作。独立失败记入 pending，恢复调度补齐，全部通过后发布 complete.json。
+使用[共享队列](#navsim-v41-独立-gt)的 `l` 和 `n`。配置检查可用 `bash env/e2e/v4l_run.sh check`、`bash env/e2e/navcart/start.sh check`。旧 ONNX 的交付不随重训自动覆盖。
 
 [ONNX 交付](../onnx/README.md)在服务器 `work_dirs/e2e/navsim_v4l_navcart/onnx/{preview,best}/`。本机按 manifest 核验后原子发布至 `onnx/models/V4L-Navcart/{preview,best}/`，最终汇总为本机该模型目录下的 summary.json 和 report.md。断网、休眠或关机不影响远端任务。
+
+## NAVSIM V5-D-Temporal 四帧视觉
+
+[设计、覆盖和诊断](../reports/v5d_surf_field/design.md#10-v5-d-temporal-四帧视觉实验)与[独立入口](e2e/v5dt/run.sh)。在 `ssh 5090` 的 `/ada/yjy/DirectE2E` 执行。V5.1-D Temporal 使用[共享队列](#navsim-v41-独立-gt)的 `t`。读取 V4.1 SQLite 与标签，复用已核验的单帧及历史教师特征。门禁通过后补 45,951 个历史特征，新增缓存写入 `work_dirs/e2e/navsim_v5.1d_temporal/cache/`。既有服务器已装下列依赖，空目录复现时先做隔离安装。
+
+```bash
+source env/e2e/v5dt/runtime.sh
+uv pip install --only-binary :all: --no-deps --target "$W/packages" --index-url https://mirrors.aliyun.com/pypi/simple av==15.1.0 pillow-heif==0.22.0
+uv pip install --only-binary :all: --no-deps --target "$W/v2packages" --index-url https://mirrors.aliyun.com/pypi/simple pytorch-lightning==2.5.5 torchmetrics==1.8.2 lightning-utilities==0.15.2
+```

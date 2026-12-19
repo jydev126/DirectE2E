@@ -252,3 +252,11 @@ Oracle−Selected断层由10.2968分变为9.6930分，缩减+0.6038分（PDMS×1
 全流水线实测9.4948小时：训练及逐轮验证（含启动）9.3177小时，navtest推理进程569.19s，独立官方复算55.50s。状态complete；后续只读审计与文档整理不计入这段模型流水线耗时。
 
 交付入口：[锁定配置](../../configs/e2e/navsim_depth_listwise_scorer.json)、[最优Scorer checkpoint](../../work_dirs/e2e/navsim_depth_listwise_scorer/stage3_train/best_ema.pth)（加载ema键，冻结底座复用原depth epoch8 EMA）、[独立审计程序](../../env/e2e/audit_navsim_listwise_stage3.py)。
+
+## NAVSIM 正式测试分项
+
+[navtest 同批评测](../../eval_results/e2e/navsim_v4_kinematic/navtest/epdms_epoch_8/summary.csv)共 12,146 帧，EC 使用 10,040 对相邻帧。
+
+| 数据 | v1.1 PDMS | NC | DAC | DDC | TLC | EP | TTC | LK | HC | EC | EPDMS | EPDMS 零分帧 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V2 Listwise v1 | 0.887721 | 0.972913 | 0.963609 | 0.982134 | 0.993002 | 0.931169 | 0.963198 | 0.945167 | 0.971266 | 0.465239 | 0.832796 | 929 |

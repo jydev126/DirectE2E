@@ -1,4 +1,9 @@
-"""V5-C training and isolated 100-update DDP gate on the immutable V5-B full dataset."""
+"""NAVSIM V4.1 GT training entry. Shared helpers remain importable."""
+if __name__ == '__main__':
+    from env.e2e.v4_1.entry import main as launch
+    launch('c', 'train')
+    raise SystemExit(0)
+
 import argparse
 import copy
 from datetime import timedelta
@@ -43,7 +48,7 @@ def release(path, full=False, *, coverage=False):
         raise RuntimeError('Missing, stale or incomplete V5-C CPU tests')
     v4 = read(cfg['v4_config'])
     files = [WORK/'units.json', WORK/'val_probe.json', Path(cfg['control_anchors']),
-             Path(v4['cache'])/'identity.json', Path(v4['cache'])/'sample_weight.npy',
+             Path(v4['cache'])/'release.json', Path(v4['cache'])/'sample_weight.npy',
              Path(v4['road_cache'])/'manifest.json', Path(v4['metric_index']),
              Path('work_dirs/navsim/v2a/physical_device_guard.json')]
     if full:
@@ -150,158 +155,3 @@ def resume_epoch(out, cfg, provenance, model, ema, opt, rank):
             log.write_text(''.join(lines[:step]))
     dist.barrier()
     return state['epoch']
-
-
-def train(path, stage, resume=False):
-    cfg = config(path)
-    probe = stage == 'gate'
-    if resume and probe:
-        raise ValueError('The gate must start from scratch')
-    out = WORK/stage
-    out.mkdir(exist_ok=True, parents=True)
-    device, proof = setup()
-    rank = device.index
-    dist.init_process_group('nccl', timeout=timedelta(hours=3))
-    if rank == 0:
-        current = release(path, full=not probe, coverage=True)
-        from env.e2e.v5c_val import val_batch
-        val_batch(cfg)
-        if not probe:
-            require_gate(path, current)
-        if resume:
-            if current != read(out/'release.json'):
-                raise ValueError('Resume source drift')
-        else:
-            if (out/'iterations.jsonl').exists() or (out/'last.ckpt').exists():
-                raise FileExistsError('Existing run, refusing to overwrite')
-            save(out/'release.json', current)
-    dist.barrier()
-    provenance = read(out/'release.json')
-    torch.manual_seed(cfg['seed'])
-    net = build(cfg)
-    initial = parameter_digest(net)
-    if not probe and initial != read(WORK/'gate/summary.json')['devices'][rank]['initial_sha256']:
-        raise RuntimeError('Scratch initialization differs from the gate')
-    net.to(device)
-    names = audit(net)
-    proof.update(modules_checked=len(names), sampling=sampling_probe(device), indices=[])
-    cross = planner_attention(net)
-    ddp = torch.nn.parallel.DistributedDataParallel(net, device_ids=[rank])
-    ema = copy.deepcopy(net).eval().requires_grad_(False)
-    opt = make_optimizer(net, cfg)
-    proof.update(initialization=cfg['initialization'], initial_sha256=initial, anchors_sha256=cfg['anchors_sha256'],
-                 optimizer_groups=len(opt.param_groups), base_lr=opt.param_groups[0]['lr'],
-                 trainable=sum(p.numel() for p in net.parameters() if p.requires_grad))
-    first = resume_epoch(out, cfg, provenance, net, ema, opt, rank) if resume else 0
-    step = first*2660
-    if rank == 0:
-        stream = (out/'iterations.jsonl').open('a' if resume else 'x', buffering=1)
-        save(out/'modules.json', names)
-        print('scratch', initial, 'AdamW base lr', proof['base_lr'], 'start step', step, flush=True)
-    save(out/f'rank_{rank}.json', proof)
-    monitor = TrainingMonitor(out, device, rank, 4)
-    data = PackedDataset(cfg, 'train')
-    indices = (gate_indices() if probe else epoch_indices(first))[rank::4]
-    # Worker creation must not advance the planner's dropout RNG on resume.
-    options = dict(batch_size=8, num_workers=cfg['workers'],
-                   pin_memory=True, persistent_workers=True,
-                   generator=torch.Generator().manual_seed(0))
-    loader = DataLoader(data, sampler=indices, **options)
-    if len(loader) != (100 if probe else 2660):
-        raise ValueError('Wrong number of updates')
-    if not probe:
-        from env.e2e.v5c_val import validate, val_batch
-        val = PackedDataset(cfg, 'val')
-        val_loader = DataLoader(val, sampler=range(rank, len(val), 4),
-                                **dict(options, num_workers=cfg['val_workers'], batch_size=val_batch(cfg), prefetch_factor=1))
-    rows = []
-    dist.barrier()
-    for epoch in range(first+1, 2 if probe else cfg['epochs']+1):
-        if not probe:
-            indices[:] = epoch_indices(epoch-1)[rank::4]
-        torch.manual_seed(4*(epoch-1)+rank)
-        ddp.train()
-        start = time.monotonic()
-        for x, y in loader:
-            if probe:
-                proof['indices'].extend(y['index'].tolist())
-            x, y = move(x, device), move(y, device)
-            factor = rate(step, cfg)
-            step += 1
-            opt.param_groups[0]['lr'] = cfg['lr']*factor
-            opt.zero_grad(set_to_none=True)
-            pred, raw, loss = training_forward(ddp, x, y, cfg)
-            values = torch.stack([loss.detach(), *[raw[k].detach() for k in KEYS]])
-            dist.all_reduce(values)
-            values /= 4
-            monitor.check_finite(values, step, epoch)
-            loss.backward()
-            gradients = dict(sampler_grad=norm(net.sampler.parameters()),
-                             encoder_grad=norm(net.encoder.parameters()),
-                             attention_grad=norm(cross), projection_grad=norm(net.vis_proj.parameters()))
-            gradients['grad_preclip'] = torch.nn.utils.clip_grad_norm_(net.parameters(), cfg['grad_clip'])
-            norms = torch.stack(list(gradients.values()))
-            monitor.check_finite(norms, step, epoch, 'gradients')
-            opt.step()
-            with torch.no_grad():
-                torch._foreach_lerp_(list(ema.parameters()), list(net.parameters()), 1.-cfg['ema_decay'])
-            valid = check_outputs(pred) & (norms > 0).all()
-            if probe:
-                valid = valid & torch.stack([torch.isfinite(p.detach()).all() for p in net.parameters()]).all()
-                verify_device_nodes()
-            peak = torch.cuda.max_memory_allocated()/2**30
-            health = torch.stack([(~valid).float(), norms.new_tensor(peak)])
-            dist.all_reduce(health, op=dist.ReduceOp.MAX)
-            if health[0] or health[1] >= cfg['peak_gib']:
-                monitor.stop('output_gradient_or_memory', step, epoch, details={'health': health.tolist()})
-            if rank == 0:
-                fields = dict(zip(['total', *['raw/'+k for k in KEYS]], values.tolist()))
-                fields.update(zip(gradients, norms.tolist()))
-                fields.update(lr=opt.param_groups[0]['lr'], peak_gib=float(health[1]))
-                row = dict(step=step, epoch=epoch, finite=True, seconds=time.monotonic()-start, **fields)
-                stream.write(json.dumps(row, allow_nan=False)+'\n')
-                for key, value in fields.items():
-                    monitor.writer.add_scalar(key if key.startswith('raw/') else 'train/'+key, value, step)
-                if probe:
-                    rows.append(row)
-                if step <= 2 or step % 20 == 0:
-                    print(json.dumps(row), flush=True)
-                    monitor.writer.flush()
-            del pred, raw, loss
-        if probe:
-            torch.cuda.synchronize(device)
-            proof['seconds'] = time.monotonic()-start
-            proof['blind'] = blind_probe(net, x)
-            proof['reserved_gib'] = torch.cuda.max_memory_reserved()/2**30
-            proof.update(peak_gib=torch.cuda.max_memory_allocated()/2**30, nodes=verify_device_nodes())
-            save(out/f'rank_{rank}.json', proof)
-            dist.barrier()
-            if rank == 0:
-                stream.close()
-                if provenance != release(path):
-                    raise RuntimeError('Source or inputs changed during gate')
-                summary = gate_decision(rows, [read(out/f'rank_{i}.json') for i in range(4)])
-                summary.update(release=provenance, log_sha256=sha(out/'iterations.jsonl'),
-                               test_sha256=sha('env/e2e/test_v5c.py'))
-                save(out/'summary.json', summary)
-                for k, value in proof['blind'].items():
-                    monitor.writer.add_scalar('blind/'+k, value, step)
-                print(json.dumps(summary['checks']), flush=True)
-            dist.barrier()
-            break
-        validate(net, ema, opt, val_loader, device, cfg, out, epoch, step, monitor.writer)
-    monitor.close()
-    if rank == 0 and not probe:
-        stream.close()
-    dist.destroy_process_group()
-    if probe and not read(out/'summary.json')['passed']:
-        raise SystemExit(2)
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--config', type=Path, required=True)
-    parser.add_argument('--stage', choices=('gate', 'train'), required=True)
-    parser.add_argument('--resume', action='store_true')
-    a = parser.parse_args()
-    train(a.config, a.stage, a.resume)

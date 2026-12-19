@@ -1,4 +1,9 @@
 """100-step NCCL gate for V4-A BN-fixed frozen ConvNeXt-Small (fresh init, PPU 4-7)."""
+if __name__ == '__main__':
+    from env.e2e.v4_1.entry import main as launch
+    launch('a', 'gate')
+    raise SystemExit(0)
+
 import copy
 import json
 import os
@@ -346,7 +351,3 @@ def main():
     monitor.close()
     dist.barrier()
     dist.destroy_process_group()
-
-
-if __name__ == '__main__':
-    main()

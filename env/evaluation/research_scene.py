@@ -1,5 +1,7 @@
 """Read-only NAVSIM sensor access. No network, model, devkit or scoring dependency."""
 from functools import lru_cache
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 import json
 import math
 import os
@@ -67,6 +69,8 @@ def synthetic(scene, sha):
     ann = frame['annotations']
     ego = frame['ego_status']
     return dict(token=frame['token'], timestamp=frame['timestamp'], map_location=scene['scene_metadata']['map_name'],
+                reference=scene['scene_metadata']['corresponding_original_scene'],
+                parent=scene['scene_metadata']['corresponding_original_initial_token'],
                 log_name=scene['scene_metadata']['log_name'], pose=ego['ego_pose'].tolist(),
                 ego_dynamic_state=[*ego['ego_velocity'], *ego['ego_acceleration']], driving_command=ego['driving_command'],
                 cams={k.upper(): dict(data_path=str(v['data_path'])) for k,v in frame['camera_dict'].items()},
@@ -117,9 +121,70 @@ def image(split, log, token, ctx, camera):
     return photo(cameras(f, log)[CAMERAS.index(camera)]['path'], root)
 
 
+_photos = ThreadPoolExecutor(8, thread_name_prefix='replay-camera')
+
+
+def _thumbnail(path):
+    from PIL import Image
+    with Image.open(path) as im:
+        im.draft('RGB', (384,216))
+        im.thumbnail((384,216), Image.Resampling.BILINEAR)
+        return im.convert('RGB')
+
+
+@lru_cache(128)
+def preview(split, log, token, stamp, scene, sha):
+    from PIL import Image
+    ctx = dict(time_us=stamp, scene_id=scene, scene_sha256=sha)
+    f, root = source(split, log, token, ctx)
+    sheet = Image.new('RGB',(1536,432))
+    paths = [root/c['path'] for c in cameras(f,log)]
+    for j,im in enumerate(_photos.map(_thumbnail, paths)):
+        sheet.paste(im, (384*(j%4)+(384-im.width)//2,216*(j//4)+(216-im.height)//2))
+    out = BytesIO()
+    sheet.save(out,'JPEG',quality=86)
+    return out.getvalue()
+
+
+def timeline(rows, i):
+    start = int(rows[i]['timestamp'])
+    result = []
+    for n in range(max(0,i-2),min(len(rows),i+10)):
+        dt = int(rows[n]['timestamp'])-start
+        if abs(dt-(n-i)*500000)<=120000 and rows[n]['log_name']==rows[i]['log_name']:
+            result.append(dict(token=rows[n]['token'],dt=dt,index=n-i))
+    return result
+
+
 def render(split, log, token, ctx):
     f, _ = source(split, log, token, ctx)
-    return dict(**ctx, cameras=cameras(f, log), actors=actors(f['anns']))
+    rows, lookup, poses = sensor_log(split, log)
+    reference = {}
+    if ctx['scene_id']:
+        # A synthetic history ends at t=0. Never present a sibling branch as its future.
+        start = lookup[f['reference']]
+        parent = lookup[f['parent']]
+        if start!=parent+8 or rows[start]['timestamp']!=f['timestamp']:
+            raise ValueError('合成帧与原日志时间不一致')
+        delta = relative([ctx['pose']],poses[start])[0]
+        reference = dict(reference_parent=f['parent'],reference_token=f['reference'],
+                         reference_delta=delta.tolist())
+        window = [dict(token=token,dt=0,index=0)]
+        window.extend(item for item in timeline(rows,start) if item['index']>0)
+    else:
+        window = timeline(rows, lookup[token])
+    return dict(**ctx, **reference, cameras=cameras(f, log), actors=actors(f['anns']), window=window)
+
+
+@lru_cache(32)
+def tile(location, x, y):
+    return dict(layers=map_layers(location,np.array([[x,y]],dtype=float),radius=125),
+                origin=[x,y],location=location)
+
+
+def view_map(ctx):
+    x,y,_ = ctx['pose']
+    return tile(ctx['location'],round(x/80)*80,round(y/80)*80)
 
 
 def geometry(ctx):

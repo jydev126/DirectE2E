@@ -125,7 +125,11 @@ def validate(cfg):
     from env.e2e.v3_road_dac import no_device
     no_device()
     root = Path(cfg['road_cache'])
-    road,smoke = read(root/'manifest.json'),read(root/'smoke.json')
+    from env.e2e.v4_1.migration import SOURCE
+    from env.e2e.v4_1.recipes import GT
+    road = read(root/'manifest.json')
+    assert sha(Path(cfg['cache'])/'release.json') == GT
+    smoke = dict(passed=sha(root/'manifest.json')==read(Path(cfg['cache'])/'release.json')['manifest'], release=GT)
     assert road['complete'] and road['passed'] and smoke['passed']
     path = Path(cfg['control_anchors'])
     fit_info = read(path.parent/'fit.json')
@@ -139,10 +143,10 @@ def validate(cfg):
     with np.load(path) as data:
         z = latent(torch.from_numpy(data['anchors']))
         np.testing.assert_array_equal(z.numpy(),data['z0'])
-    static_path = Path(cfg['cache'])/'navtrain_anchors_64_disp.npy'
+    static_path = Path(SOURCE['cache'])/'navtrain_anchors_64_disp.npy'
     old = torch.from_numpy(np.load(static_path)).cumsum(1)
     STATIC = torch.cat([old,headings(old)[...,None]],-1).numpy()
-    np.testing.assert_allclose(STATIC[...,:2],np.load(Path(cfg['cache'])/'navtrain_anchors_64.npy'),atol=1e-5)
+    np.testing.assert_allclose(STATIC[...,:2],np.load(Path(SOURCE['cache'])/'navtrain_anchors_64.npy'),atol=1e-5)
     bike = KinematicBicycle().eval()
     batches = []
     for vx in torch.from_numpy(SPEED[:,0]).split(128):

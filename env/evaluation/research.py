@@ -21,6 +21,11 @@ def discover():
         yield marker.stem,marker.parent.name,load_export,(marker,),[marker]
     for model,slug in MODELS.items():
         root = EVAL/('navsim_'+slug)
+        if model == 'v5d':
+            from env.e2e.v5d.finish import admitted
+            if not admitted(WORK/root.name/'train', root):
+                continue
+            curve = read(WORK/root.name/'train/completed.json')['curve']
         nav = root/'navtest'
         tests = sorted(nav.glob('epdms_epoch_*'))+[nav] if model=='v4' else [nav]
         registered = set()
@@ -68,6 +73,12 @@ def discover():
                 marker = folder/'geometry.json'
             epoch = folder.name.split('_')[-1]
             if marker.exists() and epoch.isdigit():
+                if model == 'v5d':
+                    if not 1 <= int(epoch) <= len(curve):
+                        continue
+                    verified = curve[int(epoch)-1]
+                    if verified != dict(epoch=int(epoch), step=int(epoch)*2660, **read(marker)):
+                        continue
                 name = 'v4' if model=='v4' and epoch=='8' else model+'-ep'+epoch
                 oracle = root/folder.name/'official.json'
                 markers = [marker]

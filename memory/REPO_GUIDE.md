@@ -35,7 +35,7 @@
   - `reports/v2_direct_e2e/`：DirectE2E 纯规划基线、V2-A、Depth 与 Scorer 系列
   - `reports/v3_potential/`：V3-A 物理势场规划器与能量 Scorer
   - `reports/v4_kinematic/`：V4 运动学控制、EPDMS 七组对照、5090 跨平台验证与 nuScenes 迁移
-  - `reports/v4a_mixed_res/`：V4-A 混分辨率视觉对照（含 BN 修复与对 V4 独立对照）
+  - `reports/v4a_frozen_convnext/`：V4-A 冻结 ConvNeXt-Small 主干对照（含 BN 修复与对 V4 独立对照）
   - `reports/v4b_road_margin/`：V4-B 逐时刻道路余量回归（含对 V4 对照与 Ep7 离线诊断）
   - `reports/v4l_large_bev/`：V4-L 大 BEV 道路监督覆盖、门禁与训练记录
   - `reports/v5a_ego3d/`：V5-A 八摄线性 3D RoPE 及对 V4 逐帧对比

@@ -300,3 +300,22 @@ CPU 使用原始 SDF 与同一采样实现重放全部候选，标签翻转 0 �
 | ≥10 | 968 | V3-A val 适配 | 0.846253 | 0.992252 | 0.894628 | 0.819644 | 0.954545 | 0.785706 |
 
 [完整终评统计](../../eval_results/e2e/navsim_v3_potential/navtest/delivery.json) · [锁定记录](../../eval_results/e2e/navsim_v3_potential/navtest/frozen.json) · [逐项最大误差](../../eval_results/e2e/navsim_v3_potential/navtest/verified.json) · [默认逐帧结果](../../eval_results/e2e/navsim_v3_potential/navtest/default.csv) · [适配逐帧结果](../../eval_results/e2e/navsim_v3_potential/navtest/adapted.csv)。候选、logits、两档索引和分数保存在 eval_results/e2e/navsim_v3_potential/navtest/v3_all64.npz，配对数组为同目录 paired.npz。复现入口为 env/e2e/v3_test_export.py、v3_test_score.py 和 v3_test_report.py，实际代码哈希见锁定及交付记录。
+
+## NAVSIM 正式测试分项
+
+[navtest 同批评测](../../eval_results/e2e/navsim_v4_kinematic/navtest/epdms_epoch_8/summary.csv)共 12,146 帧，EC 使用 10,040 对相邻帧。
+
+| 数据 | v1.1 PDMS | NC | DAC | DDC | TLC | EP | TTC | LK | HC | EC | EPDMS | EPDMS 零分帧 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V3-A | 0.881573 | 0.984892 | 0.965091 | 0.992549 | 0.997695 | 0.867897 | 0.976865 | 0.952248 | 0.982134 | 0.860757 | 0.878763 | 644 |
+| V3-A 验证适配 | 0.883434 | 0.983040 | 0.964597 | 0.992425 | 0.996377 | 0.881056 | 0.974807 | 0.951589 | 0.981805 | 0.860159 | 0.879013 | 690 |
+
+navhard v2.2 共 76 个日志、225 对场景。450 个起点各自匹配加权后继（共 5,462 帧），逐链相乘后按场景平均。双阶段分数不能用两行均值直接相乘。
+
+| 数据 | NC | DAC | DDC | TLC | EP | TTC | LK | HC | EC | EPDMS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 第一阶段 | 0.964444 | 0.920000 | 0.983333 | 0.993333 | 0.819736 | 0.964444 | 0.937778 | 0.975556 | 0.751111 | 0.777628 |
+| 加权第二阶段 | 0.844371 | 0.802014 | 0.893174 | 0.977976 | 0.844614 | 0.807905 | 0.519090 | 0.967901 | 0.641683 | 0.485834 |
+| 双阶段 | 0.826075 | 0.750494 | 0.880462 | 0.973531 | 0.703933 | 0.790794 | 0.487828 | 0.943456 | 0.504792 | 0.380378 |
+
+[双阶段全量记录](../../eval_results/e2e/navsim_navhard_two_stage/full/v3/passed.json)仅对应默认档。

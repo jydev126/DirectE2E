@@ -12,6 +12,7 @@ sys.path.extend(str(Path("work_dirs/navsim_runtime", part).resolve()) for part i
 
 import numpy as np
 import torch
+from env.e2e.v4_1.geometry import EXTENT, SHAPE, RESOLUTION
 
 from mmdet3d.models.fbbev.planner_head.kinematic_bicycle import KinematicBicycle, latent
 from mmdet3d.models.fbbev.planner_head.navsim_v4_planner_head import (
@@ -28,11 +29,14 @@ def counts(poses, verify):
     cx, cy = c.unbind(-1)
     old_circle = cx.square() + cy.square() > (50. - GEOMETRY[2])**2
     old_box = (cx < -19.875) | (cx > 51.875) | (cy.abs() > 35.875)
-    common = (cx < -19.875) | (cy.abs() > 35.875)
-    outside = common | (cx > 75.875)
+    left, right, bottom, top = EXTENT
+    half = RESOLUTION / 2
+    side = (cy < bottom+half) | (cy > top-half)
+    common = (cx < left+half) | side
+    outside = common | (cx > right-half)
     if verify:
         # The returned mask is independent of pixel values. Verify against production.
-        _, valid = road_distance(poses, dict(sdf=torch.zeros(len(x), 288, 384),
+        _, valid = road_distance(poses, dict(sdf=torch.zeros(len(x), *SHAPE),
                                              has_valid_map=torch.ones(len(x))))
         assert torch.equal(outside, ~valid)
     masks = dict(
@@ -42,8 +46,8 @@ def counts(poses, verify):
         rear_rect76=((x < -20) | (x >= 76) | (y < -36) | (y >= 36)).any(-1),
         old_circle=old_circle.any((-2,-1)), old_box=old_box.any((-2,-1)),
         old_union=(old_circle | old_box).any((-2,-1)),
-        actual=outside.any((-2,-1)), actual_front=(cx > 75.875).any((-2,-1)),
-        actual_side=(cy.abs() > 35.875).any((-2,-1)),
+        actual=outside.any((-2,-1)), actual_front=(cx > right-half).any((-2,-1)),
+        actual_side=side.any((-2,-1)),
         x100=(common | (cx > 99.875)).any((-2,-1)),
         full_bev=((cx < -51.875) | (cy.abs() > 51.875) | (cx > 99.875)).any((-2,-1)),
     )
@@ -63,14 +67,13 @@ def summarize(rows, select, k):
 
 @torch.inference_mode()
 def main():
-    cfg = read('configs/e2e/navsim_v4l.json')
-    cfg['index'] = 'work_dirs/cuda5090/v4/navtrain.sqlite'
+    cfg = read('configs/e2e/navsim_v4.1l.json')
     root = Path(cfg['road_cache'])
     ident = read(root/'identity.json')
     meta = read(root/'manifest.json')
     assert meta['passed'] and meta['complete'] and meta['binding'] == sha(root/'identity.json')
     assert meta['stats']['all']['valid'] == meta['frames'] == 103288
-    assert ident['index_sha256'] == sha(cfg['index']) and ident['extent'] == [-20,76,-36,36]
+    assert ident['index_sha256'] == sha(cfg['index']) and ident['extent'] == list(EXTENT)
     fit = read(Path(cfg['control_anchors']).parent/'fit.json')
     assert fit['sha256'] == sha(cfg['control_anchors'])
     with np.load(cfg['control_anchors']) as f:

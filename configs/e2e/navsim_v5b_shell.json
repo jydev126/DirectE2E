@@ -2,8 +2,8 @@
   "planner": "V5-B",
   "v4_config": "configs/e2e/navsim_v4_kinematic.json",
   "v4_ema_sha256": "bf3a9bdd51140004358631190a221444f2e175cb467eeb8a3398ab182aec5ba3",
-  "index": "work_dirs/navsim/navtrain.sqlite",
-  "manifests": "work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3",
+  "index": "work_dirs/navsim/v4.1/gt/navtrain.sqlite",
+  "manifests": "work_dirs/navsim/v4.1/gt",
   "work_dir": "work_dirs/e2e/navsim_v5b_shell",
   "eval_dir": "eval_results/e2e/navsim_v5b_shell",
   "teachers": {

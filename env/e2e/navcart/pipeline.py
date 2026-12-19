@@ -1,4 +1,9 @@
 """One coordinator on 5090 and one command-whitelisted CPU worker on shared storage."""
+if __name__ == '__main__':
+    from env.e2e.v4_1.entry import main as launch
+    launch('n', 'train')
+    raise SystemExit(0)
+
 import hashlib
 import json
 import os
@@ -481,7 +486,3 @@ def main():
         driver.state.update(status='failed',failure=traceback.format_exc())
         driver.persist()
         raise
-
-
-if __name__=='__main__':
-    main()

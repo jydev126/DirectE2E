@@ -29,21 +29,33 @@ METHOD = 'v5d_best'
 
 
 def lock_best():
-    # The training loop deliberately reuses V5-C's fixed 12-epoch validation implementation.
     from env.e2e.v5c_navtest import checkpoint
-    from env.e2e.v5d_train import require_gate, release
+    from env.e2e.v5d.finish import REQUEST, inspect_stop, verify_release
     cfg = config()
-    require_gate()
-    result = checkpoint(SimpleNamespace(ckpt=BEST), cfg)
-    assert release(full=True) == read(TRAIN/'release.json')
+    verify_release()
+    result = read(TRAIN/'completed.json')
+    if result.get('reason') == 'user_early_stop':
+        if result != inspect_stop(read(REQUEST), cfg):
+            raise ValueError('Unverified early stop')
+    else:
+        result = checkpoint(SimpleNamespace(ckpt=BEST), cfg)
     lock = dict(checkpoint=result['sha256'], epoch=result['best']['epoch'], score=result['best']['val_score'],
-                release=digest(TRAIN/'release.json'), source=digest(__file__))
+                release=digest(TRAIN/'release.json'), source=digest(__file__),
+                completion=digest(TRAIN/'completed.json'))
     immutable_json(EVAL/'best.json', lock)
     print('Locked best EMA', lock)
 
 
 def get_best():
     lock = read(EVAL/'best.json')
+    assert lock['completion'] == digest(TRAIN/'completed.json')
+    result = read(TRAIN/'completed.json')
+    if result['reason'] == 'user_early_stop':
+        from env.e2e.v5d.finish import REQUEST, check_stop
+        check_stop(read(REQUEST), result['curve'], config()['epochs'])
+        assert read(REQUEST) == result['stop']
+    else:
+        assert result['reason'] == 'epoch_limit' and len(result['curve']) == config()['epochs']
     assert lock['source'] == digest(__file__) and digest(BEST) == lock['checkpoint']
     assert lock['release'] == digest(TRAIN/'release.json')
     return lock
@@ -253,6 +265,7 @@ def export(mode):
             values = {k: pred[k] for k in ('poses', 'selected', 'score')}
             # Keep the same replay contract for real and synthetic inputs. Cross scoring stays separate.
             values.update(controls=pred['layers'][-1]['z'], candidates=pred['candidates'],
+                          ego=x['ego_status'], traj_20=pred['layers'][-1]['traj_20'],
                           traj_40=pred['layers'][-1]['traj_40'], z_safe=pred['z_safe'], z_im=pred['z_im'],
                           jerk_norm=pred['jerk_norm'], progress=pred['progress'], fixed=pred['fixed'],
                           log_im=pred['log_im'])

@@ -75,6 +75,11 @@ class Evidence:
 def verify(files, deep=False):
     def check(item):
         f, (stamp, sha) = item
+        if stat(f) != stamp and sha and Path(f).parent == Path('configs/e2e'):
+            # Historical snapshots pin the original bytes, independent of live training defaults.
+            archived = STORE / 'sources' / sha / Path(f).name
+            require(archived.is_file() and digest(archived) == sha, f'历史配置校验失败 {f}')
+            return
         require(stat(f) == stamp and (not deep or not sha or digest(f) == sha), f'来源变化，需核查后重新导入 {f}')
     with ThreadPoolExecutor(4) as workers:
         list(workers.map(check, files.items()))

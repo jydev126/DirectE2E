@@ -78,7 +78,7 @@ def check_verified_cache(split):
 def inputs(cfg):
     v4 = read(cfg['v4_config'])
     files = [WORK/'units.json', WORK/'raw_audit.json', CACHE/'identity.json', CACHE/'gate_train.json',
-             Path(v4['cache'])/'identity.json', Path(v4['cache'])/'sample_weight.npy',
+             Path(v4['cache'])/'release.json', Path(v4['cache'])/'sample_weight.npy',
              Path(v4['road_cache'])/'manifest.json', Path(v4['metric_index']),
              Path('work_dirs/navsim/v2a/physical_device_guard.json')]
     return {str(f): sha(f) for f in files}

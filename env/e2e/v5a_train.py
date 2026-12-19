@@ -87,7 +87,7 @@ def release(config):
               'navsim_mmp_head.py', 'physical_potential_losses.py', 'navsim_losses.py',
               'v3_sampling.py', 'mmp_geometry.py', 'navsim_listwise_scorer.py')]
     files += [Path('env/e2e/v4_data.py'), Path(v4['road_cache'])/'manifest.json',
-              Path(v4['cache'])/'identity.json']
+              Path(v4['cache'])/'release.json']
     return {str(f.resolve().relative_to(Path.cwd())): sha(f) for f in files}
 
 

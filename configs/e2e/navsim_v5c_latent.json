@@ -5,8 +5,8 @@
   "anchors_sha256": "67f325ecb41557d9f1a1eb95b886cccca39238b863280b60a454302a9aad2e18",
   "v4_config": "configs/e2e/navsim_v4_kinematic.json",
   "v4_ema_sha256": "bf3a9bdd51140004358631190a221444f2e175cb467eeb8a3398ab182aec5ba3",
-  "index": "work_dirs/navsim/navtrain.sqlite",
-  "manifests": "work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3",
+  "index": "work_dirs/navsim/v4.1/gt/navtrain.sqlite",
+  "manifests": "work_dirs/navsim/v4.1/gt",
   "work_dir": "work_dirs/e2e/navsim_v5c_scratch",
   "eval_dir": "eval_results/e2e/navsim_v5c_scratch",
   "teachers": {

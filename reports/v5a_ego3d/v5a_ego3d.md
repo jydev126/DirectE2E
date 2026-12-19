@@ -60,3 +60,16 @@ DAC 为零的帧数从 334 增至 565，两类有重叠。总分为零的帧数�
 [第 7 轮分项与配对区间](../../eval_results/e2e/navsim_v5a_ego3d/eight_cam/val/epoch_7.json) ·
 [逐帧复核数据](../../eval_results/e2e/navsim_v5a_ego3d/eight_cam/val/epoch_7.npz)
 
+## Ep7 EMA 正式测试分项
+
+navtest 共 136 个日志、12,146 帧，单阶段 EPDMS 零分 607 帧，EC 使用 10,040 对相邻帧。未找到 navhard 全量评分。
+
+| 数据 | NC | DAC | EP | TTC | Comfort | DDC | PDMS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| v1.1 | 0.982216 | 0.971102 | 0.814610 | 0.941709 | 0.999835 | 0.972131 | 0.879548 |
+
+| 数据 | NC | DAC | DDC | TLC | EP | TTC | LK | HC | EC | EPDMS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| v2 | 0.982216 | 0.971102 | 0.990408 | 0.998106 | 0.860571 | 0.972995 | 0.944591 | 0.982710 | 0.781673 | 0.869055 |
+
+服务器证据见 `eval_results/e2e/navsim_v5a_ego3d/eight_cam/navtest/` 下的 `predictions.npz` 和 `verified.json`。

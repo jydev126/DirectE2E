@@ -132,14 +132,8 @@ def gt20(target):
 
 
 def road_distance(poses,labels):
-    centers,_ = body_circles(poses[...,:2],GEOMETRY,poses[...,2])
-    x,y = centers.unbind(-1)
-    valid = ((x>=-19.875)&(x<=75.875)&(y>=-35.875)&(y<=35.875)
-             & labels['has_valid_map'][:,None,None,None].bool())
-    grid = torch.stack((2.*(x+20.)/96.-1.,2.*(y+36.)/72.-1.),-1)
-    sdf = F.grid_sample(labels['sdf'][:,None].float(),grid.reshape(len(grid),-1,1,2),
-                        align_corners=False,mode='bilinear',padding_mode='border')
-    return sdf.reshape_as(x)-1.318203797,valid
+    from env.e2e.v4_1.losses import road_distance as current
+    return current(poses,labels)
 
 
 def vehicle_distance(poses,labels,evaluation=False):
@@ -158,30 +152,19 @@ def vehicle_distance(poses,labels,evaluation=False):
 
 @torch.no_grad()
 def references(labels):
-    target = labels['target'].float()
-    road,valid = road_distance(gt20(target)[:,None],labels)
-    col,hw,_ = vehicle_distance(target[:,None],labels)
-    return road.masked_fill(~valid,torch.inf).amin(-1,keepdim=True),col.amin(-2,keepdim=True),hw
+    from env.e2e.v4_1.losses import references as current
+    return current(labels)
 
 
 def potentials(layer,labels,ref):
-    road,valid = road_distance(layer['traj_20'],labels)
-    col,hw,good = vehicle_distance(layer['traj_8'],labels)
-    cr = relative_cost(road,ref[0],.5)
-    cc = relative_cost(col,ref[1],.4).amax(-2)
-    ch = relative_cost(hw,ref[2],.5)
-    return (global_mean((cr*valid).sum(),valid.sum(),1e-6),
-            (cc*good).sum(-1).mean()+.5*(ch*good).sum(-1).mean())
+    from env.e2e.v4_1.losses import potentials as current
+    return current(layer,labels,ref)
 
 
 @torch.no_grad()
 def geometric_targets(layer,labels,ego):
-    road,valid = road_distance(layer['traj_20'].detach(),labels)
-    col,hw,good = vehicle_distance(layer['traj_8'].detach(),labels,True)
-    yr = ~((road<0)&valid).any((2,3))
-    yc = ~((col<0)&good.unsqueeze(-2)).any((2,3,4))
-    yh = yc & ((ego[:,:1].clamp_min(0)<.5) | ~((hw<0)&good).any((2,3)))
-    return torch.stack([yr,yc,yh],-1).float()
+    from env.e2e.v4_1.losses import geometric_targets as current
+    return current(layer,labels,ego)
 
 
 @torch.no_grad()
@@ -220,23 +203,11 @@ def reconstruction(pred,labels):
 
 
 def generation_losses(pred,labels):
-    ref = references(labels)
-    terms = []
-    for w,l in zip((.2,.4,1.),pred['layers']):
-        road,veh = potentials(l,labels,ref)
-        terms.append(w*torch.stack([road,veh,control_costs(l)[0]]))
-    road,veh,smooth = (sum(terms)/1.6).unbind()
-    return dict(rec=reconstruction(pred,labels),road=road,veh=veh,smooth=smooth)
+    from env.e2e.v4_1.losses import generation_losses as current
+    return current(pred,labels)
 
 
 def scorer_loss(pred,labels,ego):
-    last = pred['layers'][-1]
-    y = geometric_targets(last,labels,ego)
-    z,im = pred['z_safe'].float(),pred['z_im'].float()
-    bce = F.binary_cross_entropy_with_logits(z,y,reduction='none').sum(-1).mean()
-    pair = sum(pair_loss(z[...,i],y[...,i]) for i in range(3))/3.
-    ade = (last['traj_8'].detach()[...,:2]-labels['target'][:,None,:,:2]).norm(dim=-1).mean(-1)
-    imit = -((-ade.square()/(2.*.5**2)).softmax(-1)*im.log_softmax(-1)).sum(-1).mean()
-    suppress = (-torch.log(1.-im.softmax(-1)+1e-6)*(y[...,:2]==0).any(-1)).mean()
-    return bce+.5*pair+imit+.25*suppress
+    from env.e2e.v4_1.losses import scorer_loss as current
+    return current(pred,labels,ego)
 

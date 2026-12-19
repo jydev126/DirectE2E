@@ -28,7 +28,8 @@
 <select id="mode" aria-label="时间轴"><option value="plan">规划 4 秒</option><option value="log">传感器</option><option value="hits">命中轮播</option></select>
 <select id="rate" aria-label="倍速"><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select><button id="play">▶</button></div>
 <div id="clock" class="mono pad"></div>
-<div id="cams"></div>
+<div class="pad" id="traffic" aria-live="polite"></div>
+<div id="cameraTime" class="muted pad"></div><div id="cams"></div>
 <div id="viewport"><canvas id="bev"></canvas><div class="overlay" id="legend"></div><button id="fit">复位</button></div>
 <div class="line pad"><span>规划</span><input id="time" type="range" min="0" max="40" value="0"><output id="future">0.0 s</output>
 <select id="color" aria-label="候选着色"><option value="score">模型分</option><option value="pdms">v1 PDMS</option><option value="imitation">模仿 I</option><option value="road_pred">道路 R</option><option value="failure">违规类型</option></select></div>

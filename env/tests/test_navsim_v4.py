@@ -27,7 +27,7 @@ def scene():
     gt = torch.zeros(1,8,3)
     gt[...,0] = torch.arange(1,9)
     boxes = torch.tensor([4.,.7,4.,2.,.3]).expand(1,1,8,5).clone()
-    ramp = (torch.arange(288)*.25-35.875+1.1)[:,None].expand(288,384)
+    ramp = (torch.arange(480)*.25-59.875+1.1)[:,None].expand(480,880)
     return dict(target=gt,sdf=ramp[None].clone(),has_valid_map=torch.ones(1,dtype=torch.bool),
                 future_boxes=boxes,future_valid=torch.ones(1,1,8,dtype=torch.bool),
                 pseudo=torch.zeros(1,6,8,2),pseudo_valid=torch.zeros(1,6,dtype=torch.bool),
@@ -133,7 +133,7 @@ class Contracts(unittest.TestCase):
         d,ok = p.road_distance(poses,labels)
         torch.testing.assert_close(d,torch.full_like(d,2.-1.318203797))
         self.assertTrue(ok.all())
-        poses[...,1] = 35.875
+        poses[...,1] = 59.875
         self.assertTrue(p.road_distance(poses,labels)[1].all())
         poses[...,1] += .001
         self.assertFalse(p.road_distance(poses,labels)[1].any())

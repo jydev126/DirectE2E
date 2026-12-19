@@ -1,4 +1,9 @@
 """Execute validated stages in one locked process. Never manage another job's processes."""
+if __name__ == '__main__':
+    from env.e2e.v4_1.entry import main as launch
+    launch('a', 'train')
+    raise SystemExit(0)
+
 import csv
 import fcntl
 import io
@@ -301,9 +306,3 @@ def main(reviewed=False):
         write(AUTO/'pipeline.exit', str(rc)+'\n')
         fcntl.flock(9, fcntl.LOCK_UN)
     return rc
-
-
-if __name__ == '__main__':
-    if sys.argv[1:] not in ([], ['--reviewed-frozen']):
-        raise SystemExit('Expected no arguments or --reviewed-frozen')
-    sys.exit(main(reviewed=bool(sys.argv[1:])))

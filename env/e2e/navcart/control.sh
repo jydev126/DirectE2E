@@ -2,7 +2,7 @@
 set -eo pipefail
 cd "$(dirname "$0")/../../.."
 localdir=onnx/models/V4L-Navcart
-root='cd /ada/yjy/DirectE2E && A=work_dirs/e2e/navsim_v4l_navcart/auto && '
+root='cd /ada/yjy/DirectE2E && A=work_dirs/e2e/navsim_v4.1_kinematic/queue && '
 pull() {
   mkdir -p "$localdir"
   if flock -n "$localdir/pull.lock" true; then
@@ -13,17 +13,13 @@ pull() {
 case "$1" in
   pull) pull;;
   status)
-    ssh -o BatchMode=yes 5090 "${root}"'source env/cuda5090-env.sh && python -Bu -m env.e2e.navcart.pipeline status'
-    if flock -n "$localdir/pull.lock" true; then echo 'local pull idle'; else echo 'local pull active'; fi
-    tail -n 4 "$localdir/pull.log";;
+    ssh -o BatchMode=yes 5090 "${root}"'for k in l n; do if [[ -f $A/$k.json ]]; then cat "$A/$k.json"; else echo "$k pending"; fi; done; tail -n 3 "$A"/worker?.log';;
   logs)
-    ssh -o BatchMode=yes 5090 "${root}"'tail -n 4 -F "$A"/{pipeline,watch,cpu}.log work_dirs/e2e/navsim_v4l/train/run.log "$A"/live.log';;
+    ssh -o BatchMode=yes 5090 "${root}"'tail -n 4 -F "$A"/worker?.log work_dirs/e2e/navsim_v4.1l{,_navcart}/train/run.log';;
   resume)
-    ssh -o BatchMode=yes ppu "${root}"'bash env/e2e/navcart/start.sh cpu'
-    ssh -o BatchMode=yes 5090 "${root}"'bash env/e2e/navcart/start.sh main'
-    pull;;
+    ssh -o BatchMode=yes 5090 "${root}"'test -f "$A/n.json" && id=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))[\"group\"])" "$A/n.json") && [[ $id =~ ^[01]$ ]] && { nohup setsid bash env/e2e/navcart/start.sh resume --group "$id" </dev/null >>"$A/worker$id.log" 2>&1 & }';;
   stop)
-    ssh -o BatchMode=yes 5090 "${root}"'touch "$A/STOP"'
-    mkdir -p "$localdir"; touch "$localdir/STOP";;
+    mkdir -p "$localdir"; touch "$localdir/STOP"
+    echo "Only the local ONNX transfer is stopped. Training belongs to the shared queue.";;
   *) echo 'status | logs | resume | stop | pull'; exit 2;;
 esac

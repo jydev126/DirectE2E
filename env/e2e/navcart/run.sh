@@ -10,7 +10,13 @@ export PYTHONPATH="$V/native:$V/devkit:$V/packages:$PWD:$PWD/onnx/ort:$NAVSIM_DE
 export PYTHONUNBUFFERED=1
 case "$1" in
   cpu) shift; export CUDA_VISIBLE_DEVICES=''; exec python -Bu "$@";;
-  ddp) shift; exec torchrun --standalone --nproc_per_node=8 -m "$@";;
+  ddp)
+    shift
+    if [[ "$1" == env.e2e.navcart.train ]]; then
+        shift
+        exec bash env/e2e/navcart/start.sh "$@"
+    fi
+    exec torchrun --standalone --nproc_per_node=8 -m "$@";;
   hard|hard_cpu)
     mode=$1
     shift

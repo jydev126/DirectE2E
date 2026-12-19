@@ -1,4 +1,9 @@
 """100-step 8x RTX 5090 NCCL gate for V4-L: stability, loss trend, memory, throughput, blind-drive."""
+if __name__ == '__main__':
+    from env.e2e.v4_1.entry import main as launch
+    launch('l', 'gate')
+    raise SystemExit(0)
+
 import json
 import os
 import time
@@ -221,7 +226,3 @@ def main():
     if world_size > 1:
         dist.barrier()
         dist.destroy_process_group()
-
-
-if __name__ == '__main__':
-    main()

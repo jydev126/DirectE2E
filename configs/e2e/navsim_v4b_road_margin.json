@@ -68,9 +68,9 @@
     "w_jerk": 0.02,
     "alpha_road": 1.5
   },
-  "index": "work_dirs/cuda5090/v4/navtrain.sqlite",
-  "cache": "work_dirs/navsim/v2a/cache",
-  "manifests": "work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3",
+  "index": "work_dirs/navsim/v4.1/gt/navtrain.sqlite",
+  "cache": "work_dirs/navsim/v4.1/gt",
+  "manifests": "work_dirs/navsim/v4.1/gt",
   "global_batch_size": 32,
   "per_device_batch_size": 4,
   "detach_history": true,
@@ -232,7 +232,7 @@
       "out_channels": 256
     }
   },
-  "road_cache": "work_dirs/navsim/road_sdf_v4_76m",
+  "road_cache": "work_dirs/navsim/v4.1/gt/geometry",
   "control_anchors": "work_dirs/e2e/navsim_v4_kinematic/anchors/anchors_v4_64.npz",
   "eval_dir": "eval_results/e2e/navsim_v4b_road_margin",
   "work_dir": "work_dirs/e2e/navsim_v4b_road_margin",

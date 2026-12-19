@@ -65,8 +65,8 @@ PYTHON
     nohup setsid "$root/.venv/bin/python" -BS -m env.evaluation.val_replay_server --devices 6,7 \
         --socket "$sock" --out eval_results/val_replay \
         --e2e-cache work_dirs/e2e/nuscenes_cache \
-        --navsim-manifest work_dirs/e2e/navsim_depth_listwise_scorer/manifests_v3/val_manifest.json \
-        --navsim-cache work_dirs/navsim/v2a/cache \
+        --navsim-manifest work_dirs/navsim/v4.1/gt/val_manifest.json \
+        --navsim-cache work_dirs/navsim/v4.1/gt \
         --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v3_depth_filter \
         --model configs/e2e/nuscenes_base.json work_dirs/e2e/nuscenes_base_train_v2 \
         --model configs/e2e/nuscenes_gtrs_scorer.json work_dirs/e2e/nuscenes_gtrs_scorer_train \

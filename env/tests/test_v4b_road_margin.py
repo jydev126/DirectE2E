@@ -48,8 +48,8 @@ def _synthetic_scene(batch_size: int = 2, device: torch.device = torch.device('c
     gt[..., 0] = torch.arange(1, 9, device=device, dtype=torch.float32) * 2.0
     boxes = torch.tensor([8.0, 0.7, 4.0, 2.0, 0.3], device=device).expand(batch_size, 1, 8, 5).clone()
     # SDF ramp along y so trajectories with |y| > ~1.5 m violate road boundary
-    y_grid = torch.arange(288, device=device, dtype=torch.float32) * 0.25 - 35.875
-    sdf = (3.5 - y_grid.abs())[:, None].expand(288, 384)
+    y_grid = torch.arange(480, device=device, dtype=torch.float32) * 0.25 - 59.875
+    sdf = (3.5 - y_grid.abs())[:, None].expand(480, 880)
     return dict(
         target=gt,
         sdf=sdf[None].expand(batch_size, -1, -1).clone(),

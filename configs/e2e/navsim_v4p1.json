@@ -1,0 +1,25 @@
+{
+  "base": "configs/e2e/navsim_v4_kinematic.json",
+  "work_dir": "work_dirs/e2e/navsim_v4p1",
+  "eval_dir": "eval_results/e2e/navsim_v4p1",
+  "nuimages": "ckpts/cascade_mask_rcnn_r50_fpn_coco-20e_20e_nuim_20201009_124951-40963960.pth",
+  "freeze_non_scorer": false,
+  "finetune_checkpoint": "work_dirs/e2e/navsim_v4_kinematic/train/epoch_8.pth",
+  "use_progress_head": true,
+  "progress_detach_shared_feat": false,
+  "rho": 1.0,
+  "w_loss_prog": 1.0,
+  "use_margin_ranking": false,
+  "pair_margin": 3.0,
+  "unilateral_label_smooth_eps": 0.0,
+  "inference": {
+    "w_prog": 0.1,
+    "T_road": 1.0,
+    "T_col": 1.0,
+    "T_hw": 1.0,
+    "T_im": 1.0,
+    "im_clip": null,
+    "im_topk": 0,
+    "std_floor": 0.5
+  }
+}

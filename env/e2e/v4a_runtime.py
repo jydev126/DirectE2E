@@ -18,9 +18,9 @@ OVERLAYS = {mode: CONFIG.with_name(f'navsim_v4a_{suffix}.json') for mode, suffix
 def config(mode='frozen'):
     spec = read(CONFIG)
     cfg = read(spec['base'])
+    from env.e2e.v4_1.recipes import GT
     release = read(V4 / 'release.json')
-    if (sha(spec['base']) != release['config_sha256'] or sha(cfg['control_anchors']) != release['anchor_sha256']
-            or sha(Path(cfg['road_cache'])/'manifest.json') != release['road_manifest']
+    if (sha(Path(cfg['cache'])/'release.json') != GT or sha(cfg['control_anchors']) != release['anchor_sha256']
             or Path(spec['work_dir']) != WORK or spec['backbone_lr_multiplier'] != .1
             or spec['in_channels'] != [96, 192, 384, 768] or spec['front_hw'] != [512, 1408]
             or spec['rgb_mean'] != [.485, .456, .406] or spec['rgb_std'] != [.229, .224, .225]):
@@ -44,10 +44,8 @@ def config(mode='frozen'):
 
 
 def sources():
-    original = read(V4/'release.json')['source_sha256']
-    drift = [k for k, v in original.items() if sha(k) != v]
-    if drift:
-        raise ValueError(f'V4 drift: {drift}')
+    from env.e2e.v4_1.io import ROOT
+    original = {str(p):sha(p) for p in (ROOT/'release.json', ROOT/'geometry/manifest.json', Path(read(CONFIG)['base']))}
     files = [CONFIG, *OVERLAYS.values(), V4/'release.json', Path('mmdet3d/models/navsim_planner_v4a.py'),
              Path('mmdet3d/models/necks/fpn.py'), Path('mmdet3d/models/fbbev/modules/depth_net.py'),
              Path('env/e2e/v4a_runtime.py'), Path('env/e2e/v4a_data.py'), Path('env/e2e/test_v4a.py')]

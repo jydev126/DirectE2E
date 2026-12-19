@@ -26,6 +26,8 @@
 
 ## 主线指标总表（NAVSIM）
 
+[按测试分数查看排名](benchmark.md)
+
 | 版本 | 核心配置 | navtrain-val PDMS | navtest v1.1 PDMS | navtest v2 单阶段 EPDMS | navhard 双阶段 EPDMS | 详细报告 |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | **V2-A**（历史对照，含辅助头） | `configs/navsim/bev_planner_v2a.json` | — | 0.8863 | 0.8836 | 0.3760 | [v2a_raw_analysis.md](v2_direct_e2e/v2a_raw_analysis.md) |
@@ -34,14 +36,14 @@
 | **V2 Depth + Listwise v1** | `configs/e2e/navsim_depth_listwise_scorer.json` | 0.8818 | 0.8877 | 0.8328 | — | [depth_listwise_scorer.md](v2_direct_e2e/depth_listwise_scorer.md) |
 | **V3-A**（物理势场 + 能量 Scorer） | `configs/e2e/navsim_v3_potential.json` | 0.8823 | 0.8816 | 0.8788 | 0.3804 | [v3a_potential.md](v3_potential/v3a_potential.md) |
 | **V4**（运动学控制 + 76 m SDF） | `configs/e2e/navsim_v4_kinematic.json` | 0.8946 | 0.9004 | 0.8932 | **0.4202** | [v4_kinematic_and_epdms.md](v4_kinematic/v4_kinematic_and_epdms.md) |
-| **V4-A**（混分辨率 + BN 修复 Ep9） | `configs/e2e/navsim_v4a_frozen.json` | 0.8972 | 0.9036 | 0.8958 | 0.4119 | [v4a_mixed_res.md](v4a_mixed_res/v4a_mixed_res.md) |
+| **V4-A**（冻结 ConvNeXt-Small，BN 修复 Ep9） | `configs/e2e/navsim_v4a_frozen.json` | 0.8972 | 0.9036 | 0.8958 | 0.4119 | [v4a_frozen_convnext.md](v4a_frozen_convnext/v4a_frozen_convnext.md) |
 | **V4-B**（Ep7 默认 / 验证集标定） | `configs/e2e/navsim_v4b_road_margin.json` | 0.8943 / 0.8962 | 0.9008 / 0.9018 | 0.8887 / 0.8935 | 0.3982 / 0.3995 | [v4b_road_margin.md](v4b_road_margin/v4b_road_margin.md) |
 | **V4-B**（Ep7 离线平顶 / 负偏置） | `configs/e2e/navsim_v4b_road_margin.json` | 0.8953 / 0.8961 | 0.8992 / 0.9004 | 0.8924 / 0.8938 | 0.3692 / 0.3741 | [冻结重排、10 步余量与新增碰撞审计](v4b_road_margin/v4b_road_margin.md#6-冻结-ep7-的道路映射诊断) |
-| **V4-L**（大 BEV） | `configs/e2e/navsim_v4l.json` | 0.897559（截至 Ep9） | — | — | — | [v4l_large_bev.md](v4l_large_bev/v4l_large_bev.md) |
-| **V4L-Navcart** | `configs/e2e/navsim_v4l_navcart.json` | — | — | — | — | [统一八摄与部署验证](v4l_large_bev/v4l_large_bev.md#3-v4l-navcart-统一八摄与部署验证) |
+| **V4-L**（Ep9） | `configs/e2e/navsim_v4l.json` | 0.897559 | 0.901981 | 0.894255 | 0.407553 | [V4-L](v4l_large_bev/v4l_large_bev.md) |
+| **V4L-Navcart**（Ep9） | `configs/e2e/navsim_v4l_navcart.json` | 0.895202 | 0.901929 | 0.895209 | 0.385833 | [V4L-Navcart](v4l_navcart/v4l_navcart.md) |
 | **V5-A**（八摄 3D RoPE） | `configs/e2e/navsim_v5a_ego3d.json` | 0.8720 | 0.8795 | 0.8691 | — | [v5a_ego3d.md](v5a_ego3d/v5a_ego3d.md) |
 | **V5-C**（全规划头从零训练） | `configs/e2e/navsim_v5c_latent.json` | 0.8776（Ep7） | 0.8879 | 0.8752 | — | [v5c_latent.md](v5c_latent/v5c_latent.md) |
-| **V5-D**（表面锚定双层三维特征场） | `configs/e2e/navsim_v5d_surf_field.json` | — | — | — | — | [design.md](v5d_surf_field/design.md) |
+| **V5-D**（Ep9） | `configs/e2e/navsim_v5d_surf_field.json` | 0.881959 | 0.890759 | 0.884132 | 0.374027 | [结果与诊断](v5d_surf_field/results.md) |
 
 > **V4 迁移 nuScenes**：直推 Avg L2 `0.6037 m` → 微调 3 轮 EMA Avg L2 **`0.3795 m`**（CR `0.1563%` / CCR `0.3321%`），见 [v4_nuscenes_transfer.md](v4_kinematic/v4_nuscenes_transfer.md)。
 
@@ -51,13 +53,14 @@
 - **`v1_fb_mmp/`**：FB-BEV 无 Ego 多模态规划（[design.md](v1_fb_mmp/design.md)、[results.md](v1_fb_mmp/results.md)）
 - **`v2_direct_e2e/`**：DirectE2E 纯规划基线、V2-A 与 Scorer 系列（[direct_e2e_baseline.md](v2_direct_e2e/direct_e2e_baseline.md)、[v2a_raw_analysis.md](v2_direct_e2e/v2a_raw_analysis.md)、[depth_scorer_experiments.md](v2_direct_e2e/depth_scorer_experiments.md)、[depth_listwise_scorer.md](v2_direct_e2e/depth_listwise_scorer.md)）
 - **`v3_potential/`**：V3-A 物理势场规划器（[v3a_potential.md](v3_potential/v3a_potential.md)）
-- **`v4_kinematic/`**：V4 运动学控制、EPDMS 七组对照、5090 环境验证与 nuScenes 迁移（[v4_kinematic_and_epdms.md](v4_kinematic/v4_kinematic_and_epdms.md)、[v4_nuscenes_transfer.md](v4_kinematic/v4_nuscenes_transfer.md)）
-- **`v4a_mixed_res/`**：V4-A 混分辨率视觉、BN 修复及对 V4 独立对照（[v4a_mixed_res.md](v4a_mixed_res/v4a_mixed_res.md)）
+- **`v4_kinematic/`**：V4 运动学控制、EPDMS 七组对照、5090 环境验证、[P1 单边进度评分与门禁](v4_kinematic/v4_kinematic_and_epdms.md#3-v4-p1-单边进度评分)与 nuScenes 迁移（[v4_kinematic_and_epdms.md](v4_kinematic/v4_kinematic_and_epdms.md)、[v4_nuscenes_transfer.md](v4_kinematic/v4_nuscenes_transfer.md)）
+- **`v4a_frozen_convnext/`**：V4-A 冻结 ConvNeXt-Small 主干、BN 修复及与 V4 的独立对照（[v4a_frozen_convnext.md](v4a_frozen_convnext/v4a_frozen_convnext.md)）
 - **`v4b_road_margin/`**：V4-B 逐时刻道路余量回归、对 V4 双指标/双阶段对照与 Ep7 离线诊断（[v4b_road_margin.md](v4b_road_margin/v4b_road_margin.md)）
-- **`v4l_large_bev/`**：V4-L 大 BEV 道路监督覆盖、真实数据 100 步门禁与训练协议（[v4l_large_bev.md](v4l_large_bev/v4l_large_bev.md)）
+- **`v4l_large_bev/`**：V4-L 大 BEV 道路监督覆盖、真实数据 100 步门禁与[最佳轮评测](v4l_large_bev/v4l_large_bev.md)
+- **`v4l_navcart/`**：[统一八摄最佳轮评测与部署验证](v4l_navcart/v4l_navcart.md)
 - **`v5a_ego3d/`**：V5-A 八摄线性 3D RoPE 及对 V4 逐帧对比（[v5a_ego3d.md](v5a_ego3d/v5a_ego3d.md)）
 - **`v5c_latent/`**：V5-C 场景编码、道路合规选轨及对 V4 零分与重加权诊断，含[因果惯性重排、训练道路标签和 64 候选质量分布](v5c_latent/v5c_latent.md#冻结-64-候选的三项诊断)
-- **`v5d_surf_field/`**：V5-D 表面锚定双层连续三维特征场架构设计规格书（[design.md](v5d_surf_field/design.md)）
+- **`v5d_surf_field/`**：V5-D 表面锚定双层连续三维特征场架构设计规格书（[design.md](v5d_surf_field/design.md)）及 Ep9 训练、验证及测试结果与暴露问题定量诊断（[results.md](v5d_surf_field/results.md)）
 - **`weekly/`** 外发周报与阶段汇报
   - [2026-12-17 · V4 从 ONNX 导出到 SA8797P 实板部署](weekly/2026-12-17_onnx_8797_weekly.md)
   - [2026-12-14 · 纯视觉端到端规划阶段进展](weekly/2026-12-14_v4_weekly.md)

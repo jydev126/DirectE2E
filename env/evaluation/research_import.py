@@ -539,3 +539,66 @@ def validation(ev, run, model, root):
                 ev.add(path)
     meta['attribution_frames'] = sum('attribution' in c for c in ctx)
     return meta,rows,ctx,arrays
+
+
+def validation_replay(job, scene):
+    """Adapt a completed NAVSIM prediction shard to the shared, read-only replay UI."""
+    from .navsim_contract import quality_names
+    from .research_query import catalog, connect
+    from .research_store import path_for, manifest
+    from .research_traffic import VAL
+    from urllib.parse import urlencode
+
+    started = time.monotonic()
+    ev = Evidence()
+    task = read(job/'job.json')
+    ident = ev.json(next(job.glob('identity-*.json')))
+    require(task['dataset']==ident['dataset']=='NAVSIM' and task.get('scope') in (None,scene)
+            and all(task[k]==ident[k] for k in ('model','weight_key','manifest_sha256'))
+            and task.get('checkpoint_sha256',ident['checkpoint_sha256'])==ident['checkpoint_sha256'],
+            '验证任务身份不一致')
+    source = job/'predictions'/(scene+'.json')
+    parts = ev.json(source)
+    log = parts[0]['log']
+    tokens = [p['token'] for p in parts]
+    ids = np.array([p['selected_index'] for p in parts])
+    poses = np.concatenate([np.asarray([p['proposals'] for p in parts]),
+                            np.asarray([p['proposal_yaws'] for p in parts])[...,None]],axis=-1).astype('f')
+    require(poses.shape[2:]==(8,3) and all(p['scene']==scene and p['log']==log and
+            p['conditions']['normal']==p['proposals'][p['selected_index']] for p in parts),'验证帧不一致')
+    pred = poses[np.arange(len(ids)),ids]
+    run = 'job-'+job.name+'-'+scene
+    sha = ident['checkpoint_sha256']
+    def url(name):
+        return '/research?'+urlencode(dict(run=name,split='val',token=tokens[0],where=f"a.log_name='{log}'"))
+    path = path_for(run,'val')
+    if path.is_file() and path.with_suffix('.json').is_file():
+        old = manifest(path)
+        if old['checkpoint_sha256']==sha and old['files'].get(str(source))==ev.files[str(source)]:
+            return url(run)
+    # Reuse the official scores only if the exact checkpoint, selection and poses match.
+    for m in catalog()['runs']:
+        if (m['split']!='val' or m.get('legacy_job') or m.get('checkpoint_sha256')!=sha
+                or m.get('weight')!=task['weight_key']):
+            continue
+        with connect(m['run_id'],'val') as (db,_):
+            matches = {r['token']:(r['selected'],r['trajectory']) for r in db.execute(
+                'select token,selected,trajectory from scenes where log_name=?',(log,))}
+            if all(matches.get(t)==(int(idx),p.astype('<f4').tobytes()) for t,idx,p in zip(tokens,ids,pred)):
+                return url(m['run_id'])
+    validation = ev.json(DEFAULT_MANIFEST,ident['manifest_sha256'])
+    expected = {r['token']:r['index'] for r in validation['records'] if r['log']==log}
+    require(all(expected.get(p['token'])==p['index'] for p in parts),'验证集清单不一致')
+    ctx = [describe('val',log,t) for t in tokens]
+    heat = job/'attribution'/(scene+'.json.gz')
+    for p,c in zip(parts,ctx):
+        c['quality'] = dict(zip(quality_names(task['model']),p['quality_probs'],strict=True))
+        if heat.exists():
+            c['attribution'] = f'/attribution/{job.name}/{scene}'
+    cache = ev.add(VAL)
+    meta = dict(run_id=run,split='val',model=task['model'],method='验证推理',weight=task['weight_key'],
+                checkpoint_sha256=sha,legacy_job=job.name,legacy_scene=scene,log=log,
+                protocol='val-v1.1-'+identity([ident['manifest_sha256'],cache]),metric_cache=cache)
+    publish(meta,frame_rows(tokens,[log]*len(parts),ids,ids),ctx,
+            dict(prediction=pred,candidates=poses),ev,started)
+    return url(run)
